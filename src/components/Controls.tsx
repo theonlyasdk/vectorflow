@@ -75,23 +75,26 @@ export function CustomSelect<T extends string | number>({
   align?: 'left' | 'right';
 }) {
   const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>('closed');
-  const [openUpward, setOpenUpward] = useState(false);
+  const [menuTopOffset, setMenuTopOffset] = useState<number>(0);
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const selectedItemRef = useRef<HTMLButtonElement | null>(null);
   const timerRef = useRef<number | null>(null);
 
   const openMenu = () => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
     window.dispatchEvent(new CustomEvent('vectorflow:close-menus', { detail: menuId }));
     const rect = rootRef.current?.getBoundingClientRect();
+    const selIdx = Math.max(0, options.findIndex((o) => o.value === value));
+    const estMenuH = Math.min(224, options.length * 28 + 8);
+    const estItemCenter = 4 + selIdx * 28 + 14;
     if (rect) {
-      const estHeight = Math.min(228, options.length * 28 + 10);
-      const spaceBelow = window.innerHeight - rect.bottom - 8;
-      const spaceAbove = rect.top - 8;
-      setOpenUpward(spaceBelow < estHeight && spaceAbove > spaceBelow);
+      const idealTop = rect.top + rect.height / 2 - estItemCenter;
+      const clampedTop = Math.max(8, Math.min(window.innerHeight - estMenuH - 8, idealTop));
+      setMenuTopOffset(Math.round(clampedTop - rect.top));
     } else {
-      setOpenUpward(false);
+      setMenuTopOffset(0);
     }
     setPhase('open');
   };
@@ -106,15 +109,23 @@ export function CustomSelect<T extends string | number>({
 
   useLayoutEffect(() => {
     if (phase !== 'open' || !rootRef.current || !menuRef.current) return;
+    const menuEl = menuRef.current;
     const triggerRect = rootRef.current.getBoundingClientRect();
-    const menuRect = menuRef.current.getBoundingClientRect();
-    const spaceBelow = window.innerHeight - triggerRect.bottom - 8;
-    const spaceAbove = triggerRect.top - 8;
-    const shouldFlip = spaceBelow < menuRect.height && spaceAbove > spaceBelow;
-    if (shouldFlip !== openUpward) {
-      setOpenUpward(shouldFlip);
+    const selectedEl = selectedItemRef.current;
+    if (selectedEl && menuEl.scrollHeight > menuEl.clientHeight) {
+      menuEl.scrollTop = Math.max(
+        0,
+        selectedEl.offsetTop + selectedEl.offsetHeight / 2 - menuEl.clientHeight / 2
+      );
     }
-  }, [phase, openUpward]);
+    const menuRect = menuEl.getBoundingClientRect();
+    const itemCenter = selectedEl
+      ? selectedEl.offsetTop - menuEl.scrollTop + selectedEl.offsetHeight / 2
+      : menuRect.height / 2;
+    const idealTop = triggerRect.top + triggerRect.height / 2 - itemCenter;
+    const clampedTop = Math.max(8, Math.min(window.innerHeight - menuRect.height - 8, idealTop));
+    setMenuTopOffset(Math.round(clampedTop - triggerRect.top));
+  }, [phase, value, options.length]);
 
   useEffect(() => {
     const onGlobalClose = (e: Event) => {
@@ -177,9 +188,8 @@ export function CustomSelect<T extends string | number>({
       {phase !== 'closed' && (
         <div
           ref={menuRef}
+          style={{ top: menuTopOffset }}
           className={`absolute ${
-            openUpward ? 'bottom-[calc(100%+4px)]' : 'top-[calc(100%+4px)]'
-          } ${
             align === 'right' ? 'right-0' : 'left-0'
           } min-w-full w-max max-w-[240px] max-h-56 overflow-y-auto panel-scroll bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[6px] py-1 z-50 ${
             phase === 'closing' ? 'menu-closing' : 'menu-open'
@@ -190,6 +200,7 @@ export function CustomSelect<T extends string | number>({
             return (
               <button
                 key={String(opt.value)}
+                ref={active ? selectedItemRef : undefined}
                 type="button"
                 disabled={opt.disabled}
                 onClick={() => {
