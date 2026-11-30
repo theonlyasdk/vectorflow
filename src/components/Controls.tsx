@@ -119,12 +119,23 @@ export function CustomSelect<T extends string | number>({
       );
     }
     const menuRect = menuEl.getBoundingClientRect();
-    const itemCenter = selectedEl
-      ? selectedEl.offsetTop - menuEl.scrollTop + selectedEl.offsetHeight / 2
-      : menuRect.height / 2;
-    const idealTop = triggerRect.top + triggerRect.height / 2 - itemCenter;
-    const clampedTop = Math.max(8, Math.min(window.innerHeight - menuRect.height - 8, idealTop));
-    setMenuTopOffset(Math.round(clampedTop - triggerRect.top));
+    const triggerCenter = triggerRect.top + triggerRect.height / 2;
+    const targetCenter = selectedEl
+      ? (() => {
+          const sr = selectedEl.getBoundingClientRect();
+          return sr.top + sr.height / 2;
+        })()
+      : menuRect.top + menuRect.height / 2;
+    const delta = triggerCenter - targetCenter;
+    const desiredMenuTop = menuRect.top + delta;
+    const clampedMenuTop = Math.max(
+      8,
+      Math.min(window.innerHeight - menuRect.height - 8, desiredMenuTop)
+    );
+    const appliedDelta = clampedMenuTop - menuRect.top;
+    const zoomScale =
+      menuEl.offsetHeight > 0 ? menuRect.height / menuEl.offsetHeight : 1;
+    setMenuTopOffset((prev) => Math.round(prev + appliedDelta / zoomScale));
   }, [phase, value, options.length]);
 
   useEffect(() => {
