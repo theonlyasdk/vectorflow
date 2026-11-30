@@ -576,8 +576,15 @@ export const ExportModal: React.FC<{
                 />
               ) : (
                 <div className="flex flex-col items-center justify-center text-center px-4">
-                  <IconEmptyBox className="text-[var(--text-muted)] mb-1.5" />
-                  <span className="text-[11px] text-[var(--text-muted)]">Nothing to export on this page</span>
+                  <div className="w-10 h-10 rounded-[10px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-secondary)] mb-2">
+                    <IconEmptyBox />
+                  </div>
+                  <span className="text-[12px] font-medium text-[var(--text-primary)]">
+                    Nothing to export
+                  </span>
+                  <span className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                    Add layers to this page to preview and export
+                  </span>
                 </div>
               )}
             </div>

@@ -114,6 +114,8 @@ export interface AppPreferences {
   uiContrast: number;
   showGridDefault: boolean;
   snapToGuides: boolean;
+  smoothScroll: boolean;
+  smoothZoom: boolean;
   snapThresholdPx: number;
   nudgeSmall: number;
   nudgeLarge: number;
@@ -134,6 +136,8 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   uiContrast: 0,
   showGridDefault: false,
   snapToGuides: true,
+  smoothScroll: true,
+  smoothZoom: true,
   snapThresholdPx: 6,
   nudgeSmall: 1,
   nudgeLarge: 10,
@@ -186,6 +190,8 @@ export function loadPreferences(): AppPreferences {
         uiContrast: clampNum(p.uiContrast, -50, 50, DEFAULT_PREFERENCES.uiContrast),
         showGridDefault: typeof p.showGridDefault === 'boolean' ? p.showGridDefault : DEFAULT_PREFERENCES.showGridDefault,
         snapToGuides: typeof p.snapToGuides === 'boolean' ? p.snapToGuides : DEFAULT_PREFERENCES.snapToGuides,
+        smoothScroll: typeof p.smoothScroll === 'boolean' ? p.smoothScroll : DEFAULT_PREFERENCES.smoothScroll,
+        smoothZoom: typeof p.smoothZoom === 'boolean' ? p.smoothZoom : DEFAULT_PREFERENCES.smoothZoom,
         snapThresholdPx: clampNum(p.snapThresholdPx, 2, 16, DEFAULT_PREFERENCES.snapThresholdPx),
         nudgeSmall: clampNum(p.nudgeSmall, 1, 5, DEFAULT_PREFERENCES.nudgeSmall),
         nudgeLarge: clampNum(p.nudgeLarge, 4, 25, DEFAULT_PREFERENCES.nudgeLarge),

@@ -1,28 +1,28 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  ArrowUpRight,
+  ChevronDown,
+  Circle,
+  Eraser,
+  Frame,
+  Hand,
+  Lasso,
+  MousePointer2,
+  Paintbrush,
+  Pencil,
+  Pentagon,
+  PenTool,
+  Pipette,
+  Ruler,
+  Search,
+  Slash,
+  Square,
+  Star,
+  Type,
+} from 'lucide-react';
 import { DesignStore } from '../engine/store';
 import { FRAME_PRESETS, ShortcutBinding, ToolType } from '../engine/types';
 import { formatShortcutDisplay } from '../engine/shortcuts';
-import {
-  IconToolArrow,
-  IconToolBrush,
-  IconToolCaretDown,
-  IconToolCursor,
-  IconToolEllipse,
-  IconToolEraser,
-  IconToolEyedropper,
-  IconToolFrame,
-  IconToolHand,
-  IconToolLasso,
-  IconToolLine,
-  IconToolPen,
-  IconToolPencil,
-  IconToolPolygon,
-  IconToolRect,
-  IconToolRuler,
-  IconToolStar,
-  IconToolText,
-  IconToolZoom,
-} from './Icons';
 
 interface BottomToolbarProps {
   store: DesignStore;
@@ -33,18 +33,31 @@ interface BottomToolbarProps {
   toolbarBoxRef?: React.RefObject<HTMLDivElement | null>;
 }
 
-const SELECT_TOOLS: { tool: ToolType; label: string; icon: React.ReactNode; shortcutId: string }[] = [
-  { tool: 'select', label: 'Move', icon: <IconToolCursor />, shortcutId: 'tool.select' },
-  { tool: 'lasso', label: 'Lasso Select', icon: <IconToolLasso />, shortcutId: 'tool.lasso' },
+const TOOL_ICON_PROPS = { size: 20, strokeWidth: 1.75 } as const;
+const MENU_ICON_PROPS = { size: 16, strokeWidth: 1.75 } as const;
+
+const SELECT_TOOLS: {
+  tool: ToolType;
+  label: string;
+  renderIcon: (props: { size: number; strokeWidth: number }) => React.ReactNode;
+  shortcutId: string;
+}[] = [
+  { tool: 'select', label: 'Move', renderIcon: (p) => <MousePointer2 {...p} />, shortcutId: 'tool.select' },
+  { tool: 'lasso', label: 'Lasso Select', renderIcon: (p) => <Lasso {...p} />, shortcutId: 'tool.lasso' },
 ];
 
-const SHAPE_TOOLS: { tool: ToolType; label: string; icon: React.ReactNode; shortcutId?: string }[] = [
-  { tool: 'rect', label: 'Rectangle', icon: <IconToolRect />, shortcutId: 'tool.rect' },
-  { tool: 'ellipse', label: 'Ellipse', icon: <IconToolEllipse />, shortcutId: 'tool.ellipse' },
-  { tool: 'line', label: 'Line', icon: <IconToolLine />, shortcutId: 'tool.line' },
-  { tool: 'arrow', label: 'Arrow', icon: <IconToolArrow />, shortcutId: 'tool.arrow' },
-  { tool: 'polygon', label: 'Polygon', icon: <IconToolPolygon /> },
-  { tool: 'star', label: 'Star', icon: <IconToolStar /> },
+const SHAPE_TOOLS: {
+  tool: ToolType;
+  label: string;
+  renderIcon: (props: { size: number; strokeWidth: number }) => React.ReactNode;
+  shortcutId?: string;
+}[] = [
+  { tool: 'rect', label: 'Rectangle', renderIcon: (p) => <Square {...p} />, shortcutId: 'tool.rect' },
+  { tool: 'ellipse', label: 'Ellipse', renderIcon: (p) => <Circle {...p} />, shortcutId: 'tool.ellipse' },
+  { tool: 'line', label: 'Line', renderIcon: (p) => <Slash {...p} />, shortcutId: 'tool.line' },
+  { tool: 'arrow', label: 'Arrow', renderIcon: (p) => <ArrowUpRight {...p} />, shortcutId: 'tool.arrow' },
+  { tool: 'polygon', label: 'Polygon', renderIcon: (p) => <Pentagon {...p} /> },
+  { tool: 'star', label: 'Star', renderIcon: (p) => <Star {...p} /> },
 ];
 
 type ToolbarMenuKind = 'select' | 'frame' | 'shape';
@@ -220,8 +233,8 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
       <div
         ref={assignRootRefs}
         onPointerDown={(e) => e.stopPropagation()}
-        /* Concentric radius formula: inner items are 40px circles (r_inner = 20px) + padding 6px (p-1.5) => outer radius = 26px */
-        className={`relative pointer-events-auto flex items-center border border-[var(--border-hairline)] shadow-[var(--shadow-float)] p-1.5 rounded-[26px] gap-1 max-w-full transition-[background-color,backdrop-filter] duration-150 ${
+        /* Concentric radius formula: inner items are 44px circles (r_inner = 22px) + padding 8px (p-2) => outer radius = 30px */
+        className={`relative pointer-events-auto flex items-center border border-[var(--border-hairline)] shadow-[var(--shadow-float)] p-2 rounded-[30px] gap-1 max-w-full transition-[background-color,backdrop-filter] duration-150 ${
           isLayerUnderToolbar
             ? 'bg-[var(--bg-panel)]/72 backdrop-blur-md'
             : 'bg-[var(--bg-panel)]'
@@ -235,12 +248,12 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
               width: pillStyle.width,
               transform: `translateX(${pillStyle.left}px)`,
             }}
-            className="absolute top-1.5 left-0 h-10 rounded-full bg-[var(--accent)] pointer-events-none transition-[transform,width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className="absolute top-2 left-0 h-11 rounded-full bg-[var(--accent)] pointer-events-none transition-[transform,width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
           />
         )}
 
         {/* Move / Lasso Select + Flyout */}
-        <div className="relative flex items-center gap-0.5 z-10">
+        <div className="relative flex items-center z-10">
           <ToolBtn
             btnRef={setBtnRef('selectGroup')}
             title={`${currentSelectDef.label}${getKey(currentSelectDef.shortcutId)}`}
@@ -250,7 +263,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
               closeMenu();
             }}
           >
-            {currentSelectDef.icon}
+            {currentSelectDef.renderIcon(TOOL_ICON_PROPS)}
           </ToolBtn>
           <button
             type="button"
@@ -260,9 +273,9 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
               e.preventDefault();
               toggleMenu('select');
             }}
-            className="w-5 h-10 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors duration-120"
+            className="w-5 h-11 -ml-0.5 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors duration-120"
           >
-            <IconToolCaretDown />
+            <ChevronDown size={13} strokeWidth={2} />
           </button>
 
           {visibleMenu === 'select' && (
@@ -284,8 +297,8 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
                     activeTool === s.tool ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'
                   }`}
                 >
-                  <span className="flex items-center gap-2.5 [&>svg]:!w-4 [&>svg]:!h-4">
-                    {s.icon}
+                  <span className="flex items-center gap-2.5">
+                    {s.renderIcon(MENU_ICON_PROPS)}
                     <span>{s.label}</span>
                   </span>
                   <span className="font-mono-num text-[10.5px] text-[var(--text-muted)]">
@@ -298,7 +311,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
         </div>
 
         {/* Frame + Presets Flyout */}
-        <div className="relative flex items-center gap-0.5 z-10">
+        <div className="relative flex items-center z-10">
           <ToolBtn
             btnRef={setBtnRef('frame')}
             title={`Frame${getKey('tool.frame')}`}
@@ -308,7 +321,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
               closeMenu();
             }}
           >
-            <IconToolFrame />
+            <Frame {...TOOL_ICON_PROPS} />
           </ToolBtn>
           <button
             type="button"
@@ -318,9 +331,9 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
               e.preventDefault();
               toggleMenu('frame');
             }}
-            className="w-5 h-10 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors duration-120"
+            className="w-5 h-11 -ml-0.5 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors duration-120"
           >
-            <IconToolCaretDown />
+            <ChevronDown size={13} strokeWidth={2} />
           </button>
 
           {visibleMenu === 'frame' && (
@@ -337,7 +350,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
                   className="w-full h-8 px-3 flex items-center justify-between gap-2 text-[12px] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white text-[var(--text-primary)]"
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
-                    <IconToolFrame className="!w-4 !h-4 text-[var(--text-secondary)]" />
+                    <Frame {...MENU_ICON_PROPS} className="text-[var(--text-secondary)] shrink-0" />
                     <span className="truncate">{p.name}</span>
                   </span>
                   <span className="font-mono-num text-[10.5px] text-[var(--text-muted)] shrink-0">
@@ -350,7 +363,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
         </div>
 
         {/* Shapes + Arrow Flyout */}
-        <div className="relative flex items-center gap-0.5 z-10">
+        <div className="relative flex items-center z-10">
           <ToolBtn
             btnRef={setBtnRef('shapeGroup')}
             title={`${currentShapeDef.label}${getKey(currentShapeDef.shortcutId)}`}
@@ -360,7 +373,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
               closeMenu();
             }}
           >
-            {currentShapeDef.icon}
+            {currentShapeDef.renderIcon(TOOL_ICON_PROPS)}
           </ToolBtn>
           <button
             type="button"
@@ -370,9 +383,9 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
               e.preventDefault();
               toggleMenu('shape');
             }}
-            className="w-5 h-10 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors duration-120"
+            className="w-5 h-11 -ml-0.5 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors duration-120"
           >
-            <IconToolCaretDown />
+            <ChevronDown size={13} strokeWidth={2} />
           </button>
 
           {visibleMenu === 'shape' && (
@@ -394,8 +407,8 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
                     activeTool === s.tool ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'
                   }`}
                 >
-                  <span className="flex items-center gap-2.5 [&>svg]:!w-4 [&>svg]:!h-4">
-                    {s.icon}
+                  <span className="flex items-center gap-2.5">
+                    {s.renderIcon(MENU_ICON_PROPS)}
                     <span>{s.label}</span>
                   </span>
                   {s.shortcutId && (
@@ -419,7 +432,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
             closeMenu();
           }}
         >
-          <IconToolPen />
+          <PenTool {...TOOL_ICON_PROPS} />
         </ToolBtn>
 
         {/* Freehand Pencil */}
@@ -432,7 +445,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
             closeMenu();
           }}
         >
-          <IconToolPencil />
+          <Pencil {...TOOL_ICON_PROPS} />
         </ToolBtn>
 
         {/* Text */}
@@ -445,10 +458,10 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
             closeMenu();
           }}
         >
-          <IconToolText />
+          <Type {...TOOL_ICON_PROPS} />
         </ToolBtn>
 
-        <div className="relative z-10 w-px h-6 bg-[var(--border-hairline)] mx-1.5 shrink-0" />
+        <div className="relative z-10 w-px h-7 bg-[var(--border-hairline)] mx-1.5 shrink-0" />
 
         {/* Brush */}
         <ToolBtn
@@ -460,7 +473,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
             closeMenu();
           }}
         >
-          <IconToolBrush />
+          <Paintbrush {...TOOL_ICON_PROPS} />
         </ToolBtn>
 
         {/* Eraser */}
@@ -473,7 +486,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
             closeMenu();
           }}
         >
-          <IconToolEraser />
+          <Eraser {...TOOL_ICON_PROPS} />
         </ToolBtn>
 
         {/* Eyedropper */}
@@ -486,7 +499,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
             closeMenu();
           }}
         >
-          <IconToolEyedropper />
+          <Pipette {...TOOL_ICON_PROPS} />
         </ToolBtn>
 
         {/* Measure Ruler */}
@@ -499,10 +512,10 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
             closeMenu();
           }}
         >
-          <IconToolRuler />
+          <Ruler {...TOOL_ICON_PROPS} />
         </ToolBtn>
 
-        <div className="relative z-10 w-px h-6 bg-[var(--border-hairline)] mx-1.5 shrink-0" />
+        <div className="relative z-10 w-px h-7 bg-[var(--border-hairline)] mx-1.5 shrink-0" />
 
         {/* Hand */}
         <ToolBtn
@@ -514,7 +527,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
             closeMenu();
           }}
         >
-          <IconToolHand />
+          <Hand {...TOOL_ICON_PROPS} />
         </ToolBtn>
 
         {/* Zoom */}
@@ -527,7 +540,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
             closeMenu();
           }}
         >
-          <IconToolZoom />
+          <Search {...TOOL_ICON_PROPS} />
         </ToolBtn>
       </div>
     </div>
@@ -550,7 +563,7 @@ const ToolBtn: React.FC<{
       e.preventDefault();
       onSelect();
     }}
-    className={`relative z-10 w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-colors duration-150 ${
+    className={`relative z-10 w-11 h-11 rounded-full flex items-center justify-center shrink-0 transition-colors duration-150 ${
       active
         ? 'text-white'
         : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'

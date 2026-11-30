@@ -9,11 +9,10 @@ import {
   PAGE_BG_PRESETS,
 } from '../engine/preferences';
 import { ServerHealthStatus } from '../engine/serverHealth';
-import { CustomCheckbox, SlidingSegmentedControl } from './Controls';
+import { CustomCheckbox, CustomSelect, SlidingSegmentedControl } from './Controls';
 import {
   IconAlert,
   IconCheck,
-  IconChevronDown,
   IconClose,
   IconCode,
   IconEye,
@@ -351,6 +350,32 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                       onChange={(v) => onChangePrefs((p) => ({ ...p, snapThresholdPx: v }))}
                     />
                   </div>
+
+                  <div className="border-t border-[var(--border-hairline)] pt-4 space-y-3.5">
+                    <PrefRow
+                      label="Smooth Scrolling"
+                      description="Interpolate wheel and trackpad panning smoothly across the canvas."
+                    >
+                      <CustomCheckbox
+                        checked={prefs.smoothScroll}
+                        onChange={(checked) =>
+                          onChangePrefs((p) => ({ ...p, smoothScroll: checked }))
+                        }
+                      />
+                    </PrefRow>
+
+                    <PrefRow
+                      label="Smooth Zooming"
+                      description="Interpolate Ctrl/Cmd + wheel zoom transitions smoothly at the cursor."
+                    >
+                      <CustomCheckbox
+                        checked={prefs.smoothZoom}
+                        onChange={(checked) =>
+                          onChangePrefs((p) => ({ ...p, smoothZoom: checked }))
+                        }
+                      />
+                    </PrefRow>
+                  </div>
                 </SettingCard>
 
                 <SettingCard>
@@ -457,24 +482,20 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                       <label className="block text-[11px] font-medium text-[var(--text-secondary)]">
                         Provider
                       </label>
-                      <div className="relative">
-                        <select
-                          value={prefs.aiProvider}
-                          onChange={(e) => handleProviderChange(e.target.value as AiProviderId)}
-                          className="w-full h-8 pl-2.5 pr-7 rounded-[6px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] focus:border-[var(--accent)] outline-none text-[12px] appearance-none cursor-pointer"
-                        >
-                          {AI_PROVIDER_PRESETS.map((preset) => {
-                            const builtinOffline =
-                              preset.id === 'builtin' && serverHealth.checked && !serverHealth.online;
-                            return (
-                              <option key={preset.id} value={preset.id} disabled={builtinOffline}>
-                                {builtinOffline ? `${preset.label} (Server Offline)` : preset.label}
-                              </option>
-                            );
-                          })}
-                        </select>
-                        <IconChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
-                      </div>
+                      <CustomSelect
+                        value={prefs.aiProvider}
+                        options={AI_PROVIDER_PRESETS.map((preset) => {
+                          const builtinOffline =
+                            preset.id === 'builtin' && serverHealth.checked && !serverHealth.online;
+                          return {
+                            value: preset.id,
+                            label: builtinOffline ? `${preset.label} (Server Offline)` : preset.label,
+                            disabled: builtinOffline,
+                          };
+                        })}
+                        onChange={(val) => handleProviderChange(val as AiProviderId)}
+                        triggerClassName="w-full h-8 px-2.5 flex items-center justify-between gap-2 rounded-[6px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] focus-visible:border-[var(--accent)] text-[12px] text-[var(--text-primary)] cursor-pointer"
+                      />
                     </div>
 
                     <div className="space-y-1.5">
@@ -496,27 +517,24 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                         )}
                       </div>
                       {!customModelMode ? (
-                        <div className="relative">
-                          <select
-                            value={prefs.aiModel}
-                            onChange={(e) => {
-                              if (e.target.value === '__custom__') {
-                                setCustomModelMode(true);
-                              } else {
-                                onChangePrefs((p) => ({ ...p, aiModel: e.target.value }));
-                              }
-                            }}
-                            className="w-full h-8 pl-2.5 pr-7 rounded-[6px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] focus:border-[var(--accent)] outline-none text-[11.5px] font-mono-num appearance-none cursor-pointer"
-                          >
-                            {aiPreset.suggestedModels.map((m) => (
-                              <option key={m.id} value={m.id}>
-                                {m.label}
-                              </option>
-                            ))}
-                            <option value="__custom__">Custom model ID...</option>
-                          </select>
-                          <IconChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
-                        </div>
+                        <CustomSelect
+                          value={prefs.aiModel}
+                          options={[
+                            ...aiPreset.suggestedModels.map((m) => ({
+                              value: m.id,
+                              label: m.label,
+                            })),
+                            { value: '__custom__', label: 'Custom model ID...' },
+                          ]}
+                          onChange={(val) => {
+                            if (val === '__custom__') {
+                              setCustomModelMode(true);
+                            } else {
+                              onChangePrefs((p) => ({ ...p, aiModel: String(val) }));
+                            }
+                          }}
+                          triggerClassName="w-full h-8 px-2.5 flex items-center justify-between gap-2 rounded-[6px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] focus-visible:border-[var(--accent)] text-[11.5px] font-mono-num text-[var(--text-primary)] cursor-pointer"
+                        />
                       ) : (
                         <input
                           type="text"
@@ -811,7 +829,7 @@ const SliderField: React.FC<{
         <div className="relative w-full h-1.5 rounded-full bg-[var(--bg-input)] border border-[var(--border-hairline)] overflow-hidden">
           <div
             style={{ width: `${pct}%` }}
-            className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-75"
+            className="h-full rounded-full bg-[var(--accent)]"
           />
         </div>
 

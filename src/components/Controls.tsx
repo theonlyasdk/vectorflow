@@ -1,11 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Check } from 'lucide-react';
 import { DropShadowEffect, FillStyle } from '../engine/types';
 import { KitColorToken, MATERIAL_3_KIT } from '../engine/kits';
 import { NumberField } from './NumberField';
 import { IconCheck, IconChevronDown, IconEyedropper } from './Icons';
 
 /* -------------------------------------------------------------------------- */
-/* 1. CUSTOM CHECKBOX (Circle + exact Apple HIG checkmark SVG)                 */
+/* 1. CUSTOM CHECKBOX (Apple-style rounded square + optically centered check) */
 /* -------------------------------------------------------------------------- */
 export const CustomCheckbox: React.FC<{
   checked: boolean;
@@ -23,29 +24,19 @@ export const CustomCheckbox: React.FC<{
     className={`inline-flex items-center gap-2 text-left cursor-pointer select-none group ${className}`}
   >
     <span
-      className={`w-[22px] h-[22px] rounded-full flex items-center justify-center shrink-0 transition-colors duration-120 border ${
+      className={`w-[18px] h-[18px] rounded-[5px] flex items-center justify-center shrink-0 transition-all duration-150 border ${
         checked
-          ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
-          : 'bg-[var(--bg-input)] border-[var(--border-strong)] group-hover:border-[var(--accent)] text-transparent'
+          ? 'bg-[var(--accent)] border-[var(--accent)] text-white shadow-[0_1px_2px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.2)]'
+          : 'bg-[var(--bg-input)] border-[var(--border-strong)] group-hover:border-[var(--accent)] text-transparent shadow-[inset_0_1px_2px_rgba(0,0,0,0.08)]'
       }`}
     >
-      {/* Exact Apple HIG circular checkbox checkmark */}
-      <svg
-        width="13"
-        height="13"
-        viewBox="0 0 12 12"
-        fill="none"
-        shapeRendering="geometricPrecision"
-        className={`block transition-opacity duration-100 ${checked ? 'opacity-100' : 'opacity-0'}`}
-      >
-        <path
-          d="M2.6 6.35L4.95 8.75L9.45 3.45"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <Check
+        size={12}
+        strokeWidth={2.75}
+        className={`block transition-transform duration-150 ${
+          checked ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
+        }`}
+      />
     </span>
     {label && (
       <span className="text-[11px] text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] leading-none">
@@ -63,6 +54,7 @@ export interface CustomSelectOption<T extends string | number = string> {
   label: string;
   icon?: React.ReactNode;
   meta?: string;
+  disabled?: boolean;
 }
 
 export function CustomSelect<T extends string | number>({
@@ -70,14 +62,18 @@ export function CustomSelect<T extends string | number>({
   options,
   onChange,
   title,
+  disabled = false,
   className = '',
+  triggerClassName = '',
   align = 'left',
 }: {
   value: T;
   options: CustomSelectOption<T>[];
   onChange: (val: T) => void;
   title?: string;
+  disabled?: boolean;
   className?: string;
+  triggerClassName?: string;
   align?: 'left' | 'right';
 }) {
   const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>('closed');
@@ -147,13 +143,17 @@ export function CustomSelect<T extends string | number>({
       <button
         type="button"
         title={title}
+        disabled={disabled}
         onPointerDown={(e) => {
-          if (e.button !== 0) return;
+          if (disabled || e.button !== 0) return;
           e.preventDefault();
           if (phase === 'open') closeMenu();
           else openMenu();
         }}
-        className="w-full h-7 px-2 flex items-center justify-between gap-1.5 bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-hairline)] focus-visible:border-[var(--accent)] rounded-[4px] text-[11px] text-[var(--text-primary)]"
+        className={
+          triggerClassName ||
+          'w-full h-7 px-2 flex items-center justify-between gap-1.5 bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-hairline)] focus-visible:border-[var(--accent)] rounded-[4px] text-[11px] text-[var(--text-primary)] disabled:opacity-55 disabled:pointer-events-none'
+        }
       >
         <span className="flex items-center gap-1.5 min-w-0 truncate">
           {current?.icon && <span className="shrink-0 text-[var(--text-secondary)]">{current.icon}</span>}
@@ -179,11 +179,13 @@ export function CustomSelect<T extends string | number>({
               <button
                 key={String(opt.value)}
                 type="button"
+                disabled={opt.disabled}
                 onClick={() => {
+                  if (opt.disabled) return;
                   onChange(opt.value);
                   closeMenu();
                 }}
-                className={`w-full h-7 px-2 flex items-center justify-between gap-2 text-[11px] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white ${
+                className={`w-full h-7 px-2 flex items-center justify-between gap-2 text-[11px] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white disabled:opacity-45 disabled:pointer-events-none ${
                   active
                     ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                     : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'

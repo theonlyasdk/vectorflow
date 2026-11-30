@@ -1581,6 +1581,8 @@ export default function App() {
           accentColor={resolvedAccent}
           snapToGuides={prefs.snapToGuides}
           snapThresholdPx={prefs.snapThresholdPx}
+          smoothScroll={prefs.smoothScroll}
+          smoothZoom={prefs.smoothZoom}
           draggedKitItem={draggedKitItem}
           activeColorMap={activeColorMap}
           onDragKitItemEnd={() => setDraggedKitItem(null)}

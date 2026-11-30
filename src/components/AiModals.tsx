@@ -20,7 +20,7 @@ import {
 } from '../engine/preferences';
 import { ServerHealthStatus } from '../engine/serverHealth';
 import { Page, ProjectDocument } from '../engine/types';
-import { CustomCheckbox, LerpHeightBox, SlidingSegmentedControl } from './Controls';
+import { CustomCheckbox, CustomSelect, LerpHeightBox, SlidingSegmentedControl } from './Controls';
 import {
   IconAlert,
   IconCheck,
@@ -1025,51 +1025,46 @@ export const AiDesignerModal: React.FC<{
             {/* Provider & Model Selector Bar */}
             <div className="rounded-[6px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-2 space-y-2">
               <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
-                <div className="relative shrink-0">
-                  <select
-                    aria-label="AI Provider"
-                    disabled={loading}
-                    value={effectiveConfig.provider}
-                    onChange={(e) => handleProviderChange(e.target.value as AiProviderId)}
-                    className="h-7 pl-2 pr-6 rounded-[5px] bg-[var(--bg-input)] border border-[var(--border-hairline)] focus:border-[var(--accent)] outline-none text-[11px] font-medium appearance-none cursor-pointer disabled:opacity-60"
-                  >
-                    {AI_PROVIDER_PRESETS.map((preset) => {
-                      const builtinDisabled = preset.id === 'builtin' && serverOffline;
-                      return (
-                        <option key={preset.id} value={preset.id} disabled={builtinDisabled}>
-                          {builtinDisabled ? `${preset.label} (Server Offline)` : preset.label}
-                        </option>
-                      );
-                    })}
-                  </select>
-                  <IconChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2" />
-                </div>
+                <CustomSelect
+                  value={effectiveConfig.provider}
+                  disabled={loading}
+                  title="AI Provider"
+                  className="shrink-0 min-w-[140px]"
+                  options={AI_PROVIDER_PRESETS.map((preset) => {
+                    const builtinDisabled = preset.id === 'builtin' && serverOffline;
+                    return {
+                      value: preset.id,
+                      label: builtinDisabled ? `${preset.label} (Server Offline)` : preset.label,
+                      disabled: builtinDisabled,
+                    };
+                  })}
+                  onChange={(val) => handleProviderChange(val as AiProviderId)}
+                  triggerClassName="w-full h-7 px-2.5 flex items-center justify-between gap-1.5 rounded-[5px] bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] focus-visible:border-[var(--accent)] text-[11px] font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-60"
+                />
 
                 {!customModelMode ? (
-                  <div className="relative flex-1 min-w-[160px]">
-                    <select
-                      aria-label="AI Model"
-                      disabled={loading}
-                      value={effectiveConfig.model}
-                      onChange={(e) => {
-                        if (e.target.value === '__custom__') {
-                          setCustomModelMode(true);
-                        } else {
-                          updateConfig({ ...effectiveConfig, model: e.target.value });
-                        }
-                        if (error) setError(null);
-                      }}
-                      className="w-full h-7 pl-2 pr-6 rounded-[5px] bg-[var(--bg-input)] border border-[var(--border-hairline)] focus:border-[var(--accent)] outline-none text-[11px] font-mono-num appearance-none cursor-pointer disabled:opacity-60"
-                    >
-                      {activePreset.suggestedModels.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.label}
-                        </option>
-                      ))}
-                      <option value="__custom__">Custom model ID...</option>
-                    </select>
-                    <IconChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2" />
-                  </div>
+                  <CustomSelect
+                    value={effectiveConfig.model}
+                    disabled={loading}
+                    title="AI Model"
+                    className="flex-1 min-w-[160px]"
+                    options={[
+                      ...activePreset.suggestedModels.map((m) => ({
+                        value: m.id,
+                        label: m.label,
+                      })),
+                      { value: '__custom__', label: 'Custom model ID...' },
+                    ]}
+                    onChange={(val) => {
+                      if (val === '__custom__') {
+                        setCustomModelMode(true);
+                      } else {
+                        updateConfig({ ...effectiveConfig, model: String(val) });
+                      }
+                      if (error) setError(null);
+                    }}
+                    triggerClassName="w-full h-7 px-2.5 flex items-center justify-between gap-1.5 rounded-[5px] bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] focus-visible:border-[var(--accent)] text-[11px] font-mono-num text-[var(--text-primary)] cursor-pointer disabled:opacity-60"
+                  />
                 ) : (
                   <div className="flex-1 min-w-[160px] flex items-center gap-1">
                     <input

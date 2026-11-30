@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Layers } from 'lucide-react';
 import { DesignStore } from '../engine/store';
 import { NodeType } from '../engine/types';
 import {
@@ -661,13 +662,15 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
           {/* Layer Tree or Empty State */}
           <div className="flex-1 overflow-y-auto py-1.5 panel-scroll">
             {page.rootIds.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center px-4 py-8 text-center">
-                <div className="w-9 h-9 rounded-[6px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-muted)] mb-2.5">
-                  <IconEmptyBox />
+              <div className="h-full flex flex-col items-center justify-center px-5 py-8 text-center">
+                <div className="w-12 h-12 rounded-[12px] bg-gradient-to-b from-[var(--bg-surface)] to-[var(--bg-input)] border border-[var(--border-hairline)] shadow-xs flex items-center justify-center text-[var(--accent)] mb-3">
+                  <Layers size={20} strokeWidth={1.75} />
                 </div>
-                <div className="text-[12px] font-medium text-[var(--text-primary)]">No layers yet</div>
-                <div className="text-[11px] text-[var(--text-muted)] mt-1">
-                  Draw on canvas or drop from Kits
+                <div className="text-[12.5px] font-semibold text-[var(--text-primary)] tracking-[-0.01em]">
+                  No layers yet
+                </div>
+                <div className="text-[11.5px] font-normal text-[var(--text-secondary)] mt-1 leading-[1.45] max-w-[190px]">
+                  Draw on the canvas or drag a component from Kits
                 </div>
               </div>
             ) : (

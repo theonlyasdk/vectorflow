@@ -59,6 +59,8 @@ interface CanvasStageProps {
   accentColor?: string;
   snapToGuides?: boolean;
   snapThresholdPx?: number;
+  smoothScroll?: boolean;
+  smoothZoom?: boolean;
   draggedKitItem: KitItemDefinition | null;
   activeColorMap?: Record<string, string>;
   onDragKitItemEnd: () => void;
@@ -137,6 +139,8 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   accentColor,
   snapToGuides = true,
   snapThresholdPx = ENGINE_CONSTANTS.SNAP_THRESHOLD_PX,
+  smoothScroll = true,
+  smoothZoom = true,
   draggedKitItem,
   activeColorMap,
   onDragKitItemEnd,
@@ -353,47 +357,122 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
     ta.style.height = `${ta.scrollHeight}px`;
   }, [textDraft, editingTextId, version]);
 
-  // Wheel pan + cursor-centered pinch/Ctrl zoom
+  // Wheel pan + cursor-centered pinch/Ctrl zoom (with optional smooth interpolation)
+  const wheelTargetRef = useRef<{
+    x: number;
+    y: number;
+    zoom: number;
+    anchorSx: number;
+    anchorSy: number;
+    active: boolean;
+  }>({ x: 0, y: 0, zoom: 1, anchorSx: 0, anchorSy: 0, active: false });
+  const wheelRafRef = useRef<number | null>(null);
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
+
+    const stepSmoothWheel = () => {
+      const target = wheelTargetRef.current;
+      if (!target.active) {
+        wheelRafRef.current = null;
+        return;
+      }
+      const cam = store.getActivePage().camera;
+      const dx = target.x - cam.x;
+      const dy = target.y - cam.y;
+      const dz = target.zoom - cam.zoom;
+      const done =
+        Math.abs(dx) < 0.25 && Math.abs(dy) < 0.25 && Math.abs(dz) < 0.0005;
+
+      if (done) {
+        target.active = false;
+        wheelRafRef.current = null;
+        store.setCamera(
+          { x: target.x, y: target.y, zoom: target.zoom },
+          Math.abs(dz) > 0.0001
+        );
+        return;
+      }
+
+      const nextZoom = cam.zoom + dz * 0.26;
+      const nextX = cam.x + dx * 0.26;
+      const nextY = cam.y + dy * 0.26;
+      store.setCamera(
+        { x: nextX, y: nextY, zoom: nextZoom },
+        Math.abs(dz) >= 0.0005
+      );
+      wheelRafRef.current = window.requestAnimationFrame(stepSmoothWheel);
+    };
+
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const rect = el.getBoundingClientRect();
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
-      const page = store.getActivePage();
-      const cam = page.camera;
+      const cam = store.getActivePage().camera;
+      const target = wheelTargetRef.current;
 
       if (e.ctrlKey || e.metaKey) {
+        const baseZoom = target.active ? target.zoom : cam.zoom;
+        const baseX = target.active ? target.x : cam.x;
+        const baseY = target.active ? target.y : cam.y;
         const factor = Math.exp(-e.deltaY * 0.008);
         const nextZoom = Math.max(
           ENGINE_CONSTANTS.MIN_ZOOM,
-          Math.min(ENGINE_CONSTANTS.MAX_ZOOM, cam.zoom * factor)
+          Math.min(ENGINE_CONSTANTS.MAX_ZOOM, baseZoom * factor)
         );
-        const wx = (sx - cam.x) / cam.zoom;
-        const wy = (sy - cam.y) / cam.zoom;
-        store.setCamera(
-          {
-            zoom: nextZoom,
-            x: sx - wx * nextZoom,
-            y: sy - wy * nextZoom,
-          },
-          true
-        );
+        const wx = (sx - baseX) / baseZoom;
+        const wy = (sy - baseY) / baseZoom;
+        const nextX = sx - wx * nextZoom;
+        const nextY = sy - wy * nextZoom;
+
+        if (!smoothZoom) {
+          target.active = false;
+          store.setCamera({ zoom: nextZoom, x: nextX, y: nextY }, true);
+          return;
+        }
+
+        target.zoom = nextZoom;
+        target.x = nextX;
+        target.y = nextY;
+        target.anchorSx = sx;
+        target.anchorSy = sy;
+        target.active = true;
+        if (wheelRafRef.current === null) {
+          wheelRafRef.current = window.requestAnimationFrame(stepSmoothWheel);
+        }
       } else {
-        store.setCamera(
-          {
-            x: cam.x - e.deltaX,
-            y: cam.y - e.deltaY,
-          },
-          false
-        );
+        const baseX = target.active ? target.x : cam.x;
+        const baseY = target.active ? target.y : cam.y;
+        const baseZoom = target.active ? target.zoom : cam.zoom;
+        const nextX = baseX - e.deltaX;
+        const nextY = baseY - e.deltaY;
+
+        if (!smoothScroll) {
+          target.active = false;
+          store.setCamera({ x: nextX, y: nextY }, false);
+          return;
+        }
+
+        target.x = nextX;
+        target.y = nextY;
+        target.zoom = baseZoom;
+        target.active = true;
+        if (wheelRafRef.current === null) {
+          wheelRafRef.current = window.requestAnimationFrame(stepSmoothWheel);
+        }
       }
     };
     el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [store]);
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      if (wheelRafRef.current !== null) {
+        window.cancelAnimationFrame(wheelRafRef.current);
+        wheelRafRef.current = null;
+      }
+    };
+  }, [store, smoothScroll, smoothZoom]);
 
   // Update cursor and clear measure ruler when switching away from measure tool
   useEffect(() => {
@@ -1612,71 +1691,76 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
         </div>
       )}
 
-      {/* Floating Brush / Eraser Options Bar (integer flex centering) */}
+      {/* Floating Brush / Eraser Options Bar (positioned cleanly above BottomToolbar) */}
       {isBrushActive && (
-        <div className="absolute bottom-15 inset-x-0 z-20 flex justify-center pointer-events-none">
+        <div className="absolute bottom-[88px] inset-x-0 z-20 flex justify-center pointer-events-none px-3">
           <div
             onPointerDown={(e) => e.stopPropagation()}
-            className="pointer-events-auto flex items-center gap-3 h-9 px-3 rounded-[8px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)]"
+            className="pointer-events-auto flex items-center gap-3.5 h-11 px-4 rounded-full bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)]"
           >
-          {store.state.activeTool === 'brush' && (
-            <label className="flex items-center gap-1.5 cursor-pointer" title="Brush Color">
-              <input
-                type="color"
-                value={store.state.brush.color}
-                onChange={(e) => {
-                  store.state.brush.color = e.target.value;
-                  store.emit(true);
-                }}
-                className="w-5 h-5 border border-[var(--border-hairline)] bg-transparent p-0 cursor-pointer"
-              />
-            </label>
-          )}
-          <div className="flex items-center gap-1.5">
-            <span className="text-[11px] text-[var(--text-secondary)]">Size</span>
-            <input
-              type="range"
+            {store.state.activeTool === 'brush' && (
+              <>
+                <label
+                  className="relative w-6 h-6 rounded-full border border-[var(--border-strong)] shadow-xs cursor-pointer shrink-0 overflow-hidden hover:scale-105 transition-transform"
+                  style={{ backgroundColor: store.state.brush.color }}
+                  title="Brush Color"
+                >
+                  <input
+                    type="color"
+                    value={store.state.brush.color}
+                    onChange={(e) => {
+                      store.state.brush.color = e.target.value;
+                      store.emit(true);
+                    }}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                </label>
+                <div className="w-px h-5 bg-[var(--border-hairline)] shrink-0" />
+              </>
+            )}
+
+            <BrushSlider
+              label="Size"
+              value={store.state.brush.size}
               min={1}
               max={120}
-              value={store.state.brush.size}
-              onChange={(e) => {
-                store.state.brush.size = Number(e.target.value);
+              unit="px"
+              widthClass="w-24"
+              onChange={(val) => {
+                store.state.brush.size = val;
                 store.emit(true);
               }}
-              className="w-20 accent-[var(--accent)]"
             />
-            <span className="font-mono-num text-[11px] w-6 text-right">{store.state.brush.size}</span>
-          </div>
-          <div className="w-px h-4 bg-[var(--border-hairline)]" />
-          <div className="flex items-center gap-1.5">
-            <span className="text-[11px] text-[var(--text-secondary)]">Hard</span>
-            <input
-              type="range"
+
+            <div className="w-px h-5 bg-[var(--border-hairline)] shrink-0" />
+
+            <BrushSlider
+              label="Hardness"
+              value={Math.round(store.state.brush.hardness * 100)}
               min={10}
               max={100}
-              value={Math.round(store.state.brush.hardness * 100)}
-              onChange={(e) => {
-                store.state.brush.hardness = Number(e.target.value) / 100;
+              unit="%"
+              widthClass="w-20"
+              onChange={(val) => {
+                store.state.brush.hardness = val / 100;
                 store.emit(true);
               }}
-              className="w-16 accent-[var(--accent)]"
             />
-          </div>
-          <div className="w-px h-4 bg-[var(--border-hairline)]" />
-          <div className="flex items-center gap-1.5">
-            <span className="text-[11px] text-[var(--text-secondary)]">Alpha</span>
-            <input
-              type="range"
+
+            <div className="w-px h-5 bg-[var(--border-hairline)] shrink-0" />
+
+            <BrushSlider
+              label="Opacity"
+              value={Math.round(store.state.brush.opacity * 100)}
               min={5}
               max={100}
-              value={Math.round(store.state.brush.opacity * 100)}
-              onChange={(e) => {
-                store.state.brush.opacity = Number(e.target.value) / 100;
+              unit="%"
+              widthClass="w-20"
+              onChange={(val) => {
+                store.state.brush.opacity = val / 100;
                 store.emit(true);
               }}
-              className="w-16 accent-[var(--accent)]"
             />
-          </div>
           </div>
         </div>
       )}
@@ -1881,3 +1965,46 @@ function smoothPathPoints(pts: Point2D[]): PathPoint[] {
     };
   });
 }
+
+const BrushSlider: React.FC<{
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  unit: string;
+  widthClass?: string;
+  onChange: (val: number) => void;
+}> = ({ label, value, min, max, unit, widthClass = 'w-20', onChange }) => {
+  const span = Math.max(1, max - min);
+  const pct = Math.max(0, Math.min(100, ((value - min) / span) * 100));
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-[11px] font-medium text-[var(--text-secondary)] shrink-0">
+        {label}
+      </span>
+      <div className={`relative h-5 ${widthClass} flex items-center group`}>
+        <div className="relative w-full h-1.5 rounded-full bg-[var(--bg-input)] border border-[var(--border-hairline)] overflow-hidden">
+          <div style={{ width: `${pct}%` }} className="h-full rounded-full bg-[var(--accent)]" />
+        </div>
+        <div
+          aria-hidden="true"
+          style={{ left: `${pct}%` }}
+          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-white border-2 border-[var(--accent)] shadow-xs pointer-events-none transition-transform duration-100 group-hover:scale-110"
+        />
+        <input
+          type="range"
+          aria-label={label}
+          min={min}
+          max={max}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer m-0"
+        />
+      </div>
+      <span className="font-mono-num text-[11px] font-medium text-[var(--text-primary)] w-9 text-right shrink-0">
+        {value}
+        {unit}
+      </span>
+    </div>
+  );
+};
