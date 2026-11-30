@@ -1,6 +1,6 @@
 # VectorFlow
 
-High-performance local vector illustration and Material 3 design workspace with custom keyboard shortcuts and multi-format export.
+High-performance local vector illustration and UI design workspace with custom keyboard shortcuts, built-in design kits, and multi-format export.
 
 ## Setup
 
