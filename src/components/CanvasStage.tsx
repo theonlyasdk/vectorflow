@@ -193,12 +193,23 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
       if (!main || !overlay) return;
       const page = store.getActivePage();
       const accent = accentColor || (isDark ? '#2979FF' : '#0B63F6');
+      const now = performance.now();
+      if (store.fadingDeletes.length > 0) {
+        store.fadingDeletes = store.fadingDeletes.filter(
+          (entry) => now - entry.startTime < entry.duration
+        );
+      }
 
       renderMainCanvas(main, page, {
         showGrid: store.state.showGrid,
         editingTextId: store.state.editingTextId,
         onAssetLoad: schedule,
+        fadingDeletes: store.fadingDeletes,
       });
+
+      if (store.fadingDeletes.length > 0) {
+        schedule();
+      }
 
       renderOverlayCanvas(overlay, {
         page,

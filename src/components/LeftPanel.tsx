@@ -663,9 +663,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
           <div className="flex-1 overflow-y-auto py-1.5 panel-scroll">
             {page.rootIds.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center px-5 py-8 text-center">
-                <div className="w-12 h-12 rounded-[12px] bg-gradient-to-b from-[var(--bg-surface)] to-[var(--bg-input)] border border-[var(--border-hairline)] shadow-xs flex items-center justify-center text-[var(--accent)] mb-3">
-                  <Layers size={20} strokeWidth={1.75} />
-                </div>
+                <Layers size={32} strokeWidth={1.5} className="text-[var(--accent)] mb-2.5" />
                 <div className="text-[12.5px] font-semibold text-[var(--text-primary)] tracking-[-0.01em]">
                   No layers yet
                 </div>
@@ -822,94 +820,91 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                 ))}
               </div>
             )}
+          </div>
 
-            {/* Kit Color Palette Presets & Editable Swatches */}
-            {activeKit && activeKit.tokens.length > 0 && (
-              <>
-                <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
-                <div className="p-2 space-y-2">
-                  <CustomSelect
-                    value={activePresetValue}
-                    options={paletteOptions}
-                    title="Color Palette Preset"
-                    onChange={(presetId) => {
-                      const preset = COLOR_PALETTE_PRESETS.find((p) => p.id === presetId);
-                      if (!preset) return;
-                      onUpdateKitTokens(
-                        activeKit.id,
-                        preset.tokens.map((t) => ({ ...t }))
-                      );
-                      setEditingSwatch(null);
-                    }}
-                  />
-                  <div className="grid grid-cols-7 gap-1">
-                    {activeKit.tokens.map((tok, idx) => {
-                      const isEditing =
-                        editingSwatch?.kitId === activeKit.id && editingSwatch.index === idx;
-                      return (
-                        <button
-                          key={tok.role}
-                          type="button"
-                          title={`${tok.name} (${tok.hex})`}
-                          onPointerDown={(e) => {
-                            if (e.button !== 0) return;
-                            e.preventDefault();
-                            e.stopPropagation();
-                            const rect = e.currentTarget.getBoundingClientRect();
-                            if (isEditing) {
-                              setEditingSwatch(null);
-                            } else {
+          {/* Pinned Kit Color Palette Presets & Editable Swatches */}
+          {activeKit && activeKit.tokens.length > 0 && (
+            <div className="shrink-0 bg-[var(--bg-panel)] border-t border-[var(--border-hairline)] p-2 space-y-2">
+              <CustomSelect
+                value={activePresetValue}
+                options={paletteOptions}
+                title="Color Palette Preset"
+                onChange={(presetId) => {
+                  const preset = COLOR_PALETTE_PRESETS.find((p) => p.id === presetId);
+                  if (!preset) return;
+                  onUpdateKitTokens(
+                    activeKit.id,
+                    preset.tokens.map((t) => ({ ...t }))
+                  );
+                  setEditingSwatch(null);
+                }}
+              />
+              <div className="grid grid-cols-7 gap-1">
+                {activeKit.tokens.map((tok, idx) => {
+                  const isEditing =
+                    editingSwatch?.kitId === activeKit.id && editingSwatch.index === idx;
+                  return (
+                    <button
+                      key={tok.role}
+                      type="button"
+                      title={`${tok.name} (${tok.hex})`}
+                      onPointerDown={(e) => {
+                        if (e.button !== 0) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        if (isEditing) {
+                          setEditingSwatch(null);
+                        } else {
+                          setEditingSwatch({
+                            kitId: activeKit.id,
+                            index: idx,
+                            top: Math.max(44, Math.min(window.innerHeight - 360, rect.top - 180)),
+                          });
+                        }
+                      }}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        onOpenContextMenu(e.clientX, e.clientY, [
+                          {
+                            label: 'Edit Color',
+                            icon: <IconM3Kit />,
+                            action: () =>
                               setEditingSwatch({
                                 kitId: activeKit.id,
                                 index: idx,
                                 top: Math.max(44, Math.min(window.innerHeight - 360, rect.top - 180)),
-                              });
-                            }
-                          }}
-                          onContextMenu={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            const rect = e.currentTarget.getBoundingClientRect();
-                            onOpenContextMenu(e.clientX, e.clientY, [
-                              {
-                                label: 'Edit Color',
-                                icon: <IconM3Kit />,
-                                action: () =>
-                                  setEditingSwatch({
-                                    kitId: activeKit.id,
-                                    index: idx,
-                                    top: Math.max(44, Math.min(window.innerHeight - 360, rect.top - 180)),
-                                  }),
-                              },
-                              {
-                                label: 'Apply to Selected Fill',
-                                icon: <IconLayers />,
-                                disabled: store.state.selectedIds.length === 0,
-                                action: () => applyTokenColor(tok.hex),
-                              },
-                              {
-                                label: 'Copy Hex',
-                                icon: <IconCopy />,
-                                action: () => {
-                                  void navigator.clipboard?.writeText(tok.hex.toUpperCase());
-                                },
-                              },
-                            ]);
-                          }}
-                          style={{ backgroundColor: tok.hex }}
-                          className={`h-6 rounded-[4px] border ${
-                            isEditing
-                              ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]'
-                              : 'border-[var(--border-hairline)] hover:border-[var(--accent)]'
-                          }`}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
+                              }),
+                          },
+                          {
+                            label: 'Apply to Selected Fill',
+                            icon: <IconLayers />,
+                            disabled: store.state.selectedIds.length === 0,
+                            action: () => applyTokenColor(tok.hex),
+                          },
+                          {
+                            label: 'Copy Hex',
+                            icon: <IconCopy />,
+                            action: () => {
+                              void navigator.clipboard?.writeText(tok.hex.toUpperCase());
+                            },
+                          },
+                        ]);
+                      }}
+                      style={{ backgroundColor: tok.hex }}
+                      className={`h-6 rounded-[4px] border ${
+                        isEditing
+                          ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]'
+                          : 'border-[var(--border-hairline)] hover:border-[var(--accent)]'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

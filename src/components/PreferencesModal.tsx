@@ -265,6 +265,38 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                       onChange={(v) => onChangePrefs((p) => ({ ...p, uiContrast: v }))}
                     />
                   </div>
+
+                  <div className="border-t border-[var(--border-hairline)] pt-4 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-[12px] font-medium text-[var(--text-primary)]">
+                          Display Size
+                        </div>
+                        <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                          Scale the entire workspace interface for high-DPI or 1080p screens.
+                        </div>
+                      </div>
+                      {prefs.uiScale !== 100 && (
+                        <button
+                          type="button"
+                          onClick={() => onChangePrefs((p) => ({ ...p, uiScale: 100 }))}
+                          className="text-[11px] text-[var(--accent)] hover:underline"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                    <SliderField
+                      label="UI Scale"
+                      value={prefs.uiScale}
+                      min={90}
+                      max={125}
+                      step={5}
+                      unit="%"
+                      ticks={[90, 100, 110, 120, 125]}
+                      onChange={(v) => onChangePrefs((p) => ({ ...p, uiScale: v }))}
+                    />
+                  </div>
                 </SettingCard>
 
                 <SettingCard>

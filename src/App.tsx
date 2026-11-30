@@ -222,7 +222,9 @@ export default function App() {
     document.documentElement.classList.toggle('dark', isDark);
     applyAccentCssVariables(prefs.accentColor, isDark);
     applyUiContrastCssVariables(prefs.uiContrast, isDark);
-  }, [isDark, prefs.accentColor, prefs.uiContrast]);
+    (document.documentElement.style as CSSStyleDeclaration & { zoom?: string }).zoom =
+      prefs.uiScale === 100 ? '' : `${prefs.uiScale}%`;
+  }, [isDark, prefs.accentColor, prefs.uiContrast, prefs.uiScale]);
 
   const [serverHealth, setServerHealth] = useState<ServerHealthStatus>(INITIAL_SERVER_HEALTH);
 
@@ -1227,24 +1229,24 @@ export default function App() {
                   <MenuRow icon={<IconImport />} label="Import Kit JSON..." onClick={() => { kitImportInputRef.current?.click(); closeFileMenu(); }} />
                   <MenuRow icon={<IconExport />} label="Export..." shortcut={keyFor('file.export')} onClick={() => { setExportOpen(true); closeFileMenu(); }} />
                   <hr className="my-1 border-0 border-t border-[var(--border-hairline)]" />
-                  <MenuRow icon={<IconSparkles />} label="AI Designer..." onClick={() => { setAiDesignerInitialPrompt(''); setAiModalMode('page'); closeFileMenu(); }} />
+                  <MenuRow icon={<IconSparkles />} label="AI Designer" onClick={() => { setAiDesignerInitialPrompt(''); setAiModalMode('page'); closeFileMenu(); }} />
                   <MenuRow
                     icon={<IconSparkles />}
-                    label="Modify Selected with AI..."
+                    label="Modify Selection"
                     disabled={store.state.selectedIds.length === 0}
                     onClick={() => { setAiDesignerInitialPrompt(''); setAiModalMode('modify'); closeFileMenu(); }}
                   />
                   <MenuRow
                     icon={<IconImageSparkle />}
-                    label={selectedImageSource ? 'Edit Selected Image with AI...' : 'Create & Edit Images (AI)...'}
+                    label={selectedImageSource ? 'Edit Image' : 'Image Studio'}
                     onClick={() => { setAiImageModalMode(selectedImageSource ? 'edit' : 'create'); closeFileMenu(); }}
                   />
                   <MenuRow
                     icon={<IconGlobeSearch />}
-                    label="Web Research (Google Search)..."
+                    label="Web Research"
                     onClick={() => { setAiSearchOpen(true); closeFileMenu(); }}
                   />
-                  <MenuRow icon={<IconCode />} label="AI Schema & JSON Guide..." onClick={() => { setSchemaModalTab('prompt'); closeFileMenu(); }} />
+                  <MenuRow icon={<IconCode />} label="JSON Schema" onClick={() => { setSchemaModalTab('prompt'); closeFileMenu(); }} />
                   <hr className="my-1 border-0 border-t border-[var(--border-hairline)]" />
                   <MenuRow icon={<IconPage />} label="New Page" onClick={() => { store.addPage(prefs.defaultPageBg); closeFileMenu(); }} />
                   <MenuRow icon={<IconDuplicate />} label="Duplicate Page" onClick={() => { store.duplicatePage(page.id); closeFileMenu(); }} />

@@ -80,37 +80,65 @@ export function paintRasterStroke(
   ctx.globalAlpha = brush.opacity;
 
   const dist = Math.hypot(toLocal.x - fromLocal.x, toLocal.y - fromLocal.y);
-  const step = Math.max(1, brush.size * 0.2);
-  const steps = Math.max(1, Math.ceil(dist / step));
   const radius = Math.max(0.5, brush.size / 2);
+
+  if (brush.hardness >= 0.92) {
+    // Crisp, continuous anti-aliased stroke for hard brushes
+    const color = isEraser ? '#000000' : brush.color;
+    if (dist < 0.25) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(toLocal.x, toLocal.y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = brush.size;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(fromLocal.x, fromLocal.y);
+      ctx.lineTo(toLocal.x, toLocal.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  // Soft airbrush: use matching RGB at alpha 0 so there is never a dark outline
+  const rgb = isEraser ? { r: 0, g: 0, b: 0 } : hexToRgb(brush.color);
+  const step = Math.max(0.5, brush.size * 0.08);
+  const steps = Math.max(1, Math.ceil(dist / step));
+  const innerR = radius * Math.max(0.05, brush.hardness);
 
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const x = fromLocal.x + (toLocal.x - fromLocal.x) * t;
     const y = fromLocal.y + (toLocal.y - fromLocal.y) * t;
-
-    if (brush.hardness >= 0.96) {
-      ctx.fillStyle = isEraser ? '#000000' : brush.color;
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      const innerR = radius * Math.max(0.05, brush.hardness);
-      const grad = ctx.createRadialGradient(x, y, innerR, x, y, radius);
-      if (isEraser) {
-        grad.addColorStop(0, 'rgba(0,0,0,1)');
-        grad.addColorStop(1, 'rgba(0,0,0,0)');
-      } else {
-        grad.addColorStop(0, brush.color);
-        grad.addColorStop(1, 'rgba(0,0,0,0)');
-      }
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    const grad = ctx.createRadialGradient(x, y, innerR, x, y, radius);
+    grad.addColorStop(0, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 1)`);
+    grad.addColorStop(1, `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0)`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
+}
+
+function hexToRgb(hex: string): { r: number; g: number; b: number } {
+  const clean = hex.replace('#', '');
+  if (clean.length === 3) {
+    return {
+      r: parseInt(clean[0] + clean[0], 16) || 0,
+      g: parseInt(clean[1] + clean[1], 16) || 0,
+      b: parseInt(clean[2] + clean[2], 16) || 0,
+    };
+  }
+  return {
+    r: parseInt(clean.slice(0, 2), 16) || 0,
+    g: parseInt(clean.slice(2, 4), 16) || 0,
+    b: parseInt(clean.slice(4, 6), 16) || 0,
+  };
 }
 
 export function serializeRasterCanvas(nodeId: string): string | undefined {
@@ -545,6 +573,14 @@ export function renderMainCanvas(
     showGrid: boolean;
     editingTextId: string | null;
     onAssetLoad: () => void;
+    fadingDeletes?: {
+      pageId: string;
+      rootId: string;
+      snapshotPage: Page;
+      parentMatrix: [number, number, number, number, number, number] | null;
+      startTime: number;
+      duration: number;
+    }[];
   }
 ): void {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -582,6 +618,33 @@ export function renderMainCanvas(
       editingTextId: options.editingTextId,
       onAssetLoad: options.onAssetLoad,
     });
+  }
+
+  if (options.fadingDeletes && options.fadingDeletes.length > 0) {
+    const now = performance.now();
+    for (const entry of options.fadingDeletes) {
+      if (entry.pageId !== page.id) continue;
+      const t = Math.max(0, Math.min(1, (now - entry.startTime) / entry.duration));
+      if (t >= 1) continue;
+      const alpha = 1 - t * (2 - t);
+      ctx.save();
+      ctx.globalAlpha *= alpha;
+      if (entry.parentMatrix) {
+        ctx.transform(
+          entry.parentMatrix[0],
+          entry.parentMatrix[1],
+          entry.parentMatrix[2],
+          entry.parentMatrix[3],
+          entry.parentMatrix[4],
+          entry.parentMatrix[5]
+        );
+      }
+      renderNodeTree(ctx, entry.snapshotPage, entry.rootId, viewportWorld, {
+        editingTextId: null,
+        onAssetLoad: options.onAssetLoad,
+      });
+      ctx.restore();
+    }
   }
 
   ctx.restore();

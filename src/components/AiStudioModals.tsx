@@ -446,12 +446,7 @@ export const AiImageModal: React.FC<{
       >
         {/* Header */}
         <div className="flex items-center justify-between h-10 px-3.5">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-[12px] font-medium truncate">AI Image Studio</span>
-            <span className="font-mono-num text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-secondary)] shrink-0">
-              gemini-nano-banana-2.1
-            </span>
-          </div>
+          <span className="text-[12px] font-medium truncate">AI Image Studio</span>
           <button
             type="button"
             disabled={loading}
@@ -495,67 +490,48 @@ export const AiImageModal: React.FC<{
 
             {/* Source Image Picker (Edit Mode) */}
             {mode === 'edit' && (
-              <div className="rounded-[6px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-2.5 space-y-2">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="rounded-[8px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                    Source Image to Edit
+                    Source Image
                   </span>
-                  <div className="flex items-center gap-1 flex-wrap">
-                    {selectedImageSource && (
+                  {sourceDataUrl && (
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         disabled={loading}
-                        onClick={handleLoadSelectedLayer}
-                        className="h-6 px-2 rounded-[4px] bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[10.5px] text-[var(--text-primary)] disabled:opacity-50"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="h-6 px-2 rounded-[4px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[10.5px] text-[var(--text-primary)] disabled:opacity-50"
                       >
-                        Selected Layer
+                        Replace
                       </button>
-                    )}
-                    {hasAnySelection && (
                       <button
                         type="button"
                         disabled={loading}
-                        onClick={() => handleSnapshot('selection')}
-                        className="h-6 px-2 rounded-[4px] bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[10.5px] text-[var(--text-primary)] disabled:opacity-50"
+                        onClick={() => handleSnapshot('page')}
+                        className="h-6 px-2 rounded-[4px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[10.5px] text-[var(--text-primary)] disabled:opacity-50"
                       >
-                        Snapshot Selection
+                        Page Snapshot
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={() => handleSnapshot('page')}
-                      className="h-6 px-2 rounded-[4px] bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[10.5px] text-[var(--text-primary)] disabled:opacity-50"
-                    >
-                      Snapshot Page
-                    </button>
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={() => fileInputRef.current?.click()}
-                      className="h-6 px-2 rounded-[4px] flex items-center gap-1 bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[10.5px] text-[var(--text-primary)] disabled:opacity-50"
-                    >
-                      <IconImport className="w-3 h-3" />
-                      <span>Upload</span>
-                    </button>
-                  </div>
+                    </div>
+                  )}
                 </div>
 
                 {sourceDataUrl ? (
-                  <div className="flex items-center gap-2.5 p-1.5 rounded-[5px] bg-[var(--bg-panel)] border border-[var(--border-hairline)]">
+                  <div className="flex items-center gap-3 p-2 rounded-[6px] bg-[var(--bg-panel)] border border-[var(--border-hairline)]">
                     <img
                       src={sourceDataUrl}
                       alt="Source to edit"
                       referrerPolicy="no-referrer"
-                      className="w-14 h-14 rounded-[4px] object-contain bg-[var(--bg-input)] border border-[var(--border-hairline)] shrink-0"
+                      className="w-12 h-12 rounded-[4px] object-contain bg-[var(--bg-input)] border border-[var(--border-hairline)] shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="text-[11px] font-medium text-[var(--text-primary)] truncate">
+                      <div className="text-[11.5px] font-medium text-[var(--text-primary)] truncate">
                         {sourceLabel || 'Loaded image'}
                       </div>
-                      <div className="text-[10px] text-[var(--text-muted)]">
+                      <div className="text-[10.5px] text-[var(--text-muted)] mt-0.5">
                         {sourceNodeId
-                          ? 'Linked to selected canvas image layer (can replace in-place)'
+                          ? 'Linked to selected canvas image layer'
                           : 'Ready for prompt-guided image editing'}
                       </div>
                     </div>
@@ -574,15 +550,51 @@ export const AiImageModal: React.FC<{
                     </button>
                   </div>
                 ) : (
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="w-full h-16 rounded-[5px] border border-dashed border-[var(--border-strong)] hover:border-[var(--accent)] bg-[var(--bg-input)]/60 flex items-center justify-center gap-2 text-[11px] text-[var(--text-secondary)] transition-colors"
-                  >
-                    <IconImage />
-                    <span>Upload an image or capture a canvas snapshot to edit</span>
-                  </button>
+                  <div className="rounded-[6px] border border-dashed border-[var(--border-strong)] bg-[var(--bg-input)]/50 p-3.5 flex flex-col items-center justify-center gap-2.5 text-center">
+                    <div className="flex items-center gap-2 text-[11.5px] text-[var(--text-secondary)]">
+                      <IconImage />
+                      <span>Choose an image or capture from your canvas</span>
+                    </div>
+                    <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => fileInputRef.current?.click()}
+                        className="h-7 px-2.5 rounded-[5px] flex items-center gap-1.5 bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[11px] font-medium text-[var(--text-primary)] disabled:opacity-50"
+                      >
+                        <IconImport className="w-3.5 h-3.5" />
+                        <span>Upload File</span>
+                      </button>
+                      {selectedImageSource && (
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={handleLoadSelectedLayer}
+                          className="h-7 px-2.5 rounded-[5px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[11px] text-[var(--text-primary)] disabled:opacity-50"
+                        >
+                          Selected Layer
+                        </button>
+                      )}
+                      {hasAnySelection && (
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() => handleSnapshot('selection')}
+                          className="h-7 px-2.5 rounded-[5px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[11px] text-[var(--text-primary)] disabled:opacity-50"
+                        >
+                          Snapshot Selection
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => handleSnapshot('page')}
+                        className="h-7 px-2.5 rounded-[5px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[11px] text-[var(--text-primary)] disabled:opacity-50"
+                      >
+                        Snapshot Page
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
             )}
@@ -694,6 +706,9 @@ export const AiImageModal: React.FC<{
                   label="Match kit palette"
                 />
               )}
+              <span className="ml-auto font-mono-num text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-muted)] shrink-0">
+                gemini-nano-banana-2.1
+              </span>
             </div>
 
             {/* Loading State */}
@@ -1086,12 +1101,7 @@ export const AiSearchModal: React.FC<{
       >
         {/* Header */}
         <div className="flex items-center justify-between h-10 px-3.5">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-[12px] font-medium truncate">Web Research &amp; Live Data</span>
-            <span className="font-mono-num text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-secondary)] shrink-0">
-              gemini-4-hydrogen · Google Search
-            </span>
-          </div>
+          <span className="text-[12px] font-medium truncate">Web Research &amp; Live Data</span>
           <button
             type="button"
             disabled={loading}
@@ -1165,7 +1175,12 @@ export const AiSearchModal: React.FC<{
 
               {/* Starter Queries */}
               <div className="space-y-1">
-                <span className="text-[10px] text-[var(--text-muted)]">Design research prompts</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] text-[var(--text-muted)]">Design research prompts</span>
+                  <span className="font-mono-num text-[10px] text-[var(--text-muted)]">
+                    gemini-4-hydrogen · Google Search
+                  </span>
+                </div>
                 <div className="flex flex-wrap gap-1">
                   {SEARCH_STARTER_QUERIES.map((starter, idx) => (
                     <button

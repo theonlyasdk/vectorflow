@@ -275,9 +275,19 @@ export interface EditorState {
 
 type Listener = () => void;
 
+export interface FadingDeleteEntry {
+  pageId: string;
+  rootId: string;
+  snapshotPage: Page;
+  parentMatrix: [number, number, number, number, number, number] | null;
+  startTime: number;
+  duration: number;
+}
+
 export class DesignStore {
   public state: EditorState;
   public defaultPageBackground = '#E8E9EC';
+  public fadingDeletes: FadingDeleteEntry[] = [];
   private undoStack: ProjectDocument[] = [];
   private redoStack: ProjectDocument[] = [];
   private listeners = new Set<Listener>();
@@ -703,6 +713,30 @@ export class DesignStore {
 
   public deleteNodes(ids: string[]): void {
     if (ids.length === 0) return;
+    const currentPage = this.getActivePage();
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    for (const id of ids) {
+      const node = currentPage.nodes[id];
+      if (!node || !node.visible) continue;
+      const subNodes: Record<string, SceneNode> = {};
+      const collect = (nid: string) => {
+        const cur = currentPage.nodes[nid];
+        if (!cur) return;
+        subNodes[nid] = { ...cur, children: [...cur.children] };
+        for (const cid of cur.children) collect(cid);
+      };
+      collect(id);
+      const parentMatrix = node.parentId ? getParentWorldMatrix(currentPage, id) : null;
+      this.fadingDeletes.push({
+        pageId: currentPage.id,
+        rootId: id,
+        snapshotPage: { ...currentPage, nodes: subNodes },
+        parentMatrix,
+        startTime: now,
+        duration: 200,
+      });
+    }
+
     this.mutateDoc((_doc, page) => {
       const toDelete = new Set(ids);
       const parents = new Set<string>();

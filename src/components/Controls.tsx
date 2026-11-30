@@ -24,18 +24,16 @@ export const CustomCheckbox: React.FC<{
     className={`inline-flex items-center gap-2 text-left cursor-pointer select-none group ${className}`}
   >
     <span
-      className={`w-[18px] h-[18px] rounded-[5px] flex items-center justify-center shrink-0 transition-all duration-150 border ${
+      className={`w-[18px] h-[18px] rounded-[5px] flex items-center justify-center shrink-0 ${
         checked
-          ? 'bg-[var(--accent)] border-[var(--accent)] text-white shadow-[0_1px_2px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.2)]'
-          : 'bg-[var(--bg-input)] border-[var(--border-strong)] group-hover:border-[var(--accent)] text-transparent shadow-[inset_0_1px_2px_rgba(0,0,0,0.08)]'
+          ? 'bg-[var(--accent)] text-white'
+          : 'bg-[var(--bg-active)] text-transparent'
       }`}
     >
       <Check
         size={12}
         strokeWidth={2.75}
-        className={`block transition-transform duration-150 ${
-          checked ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
-        }`}
+        className={checked ? 'block opacity-100' : 'block opacity-0'}
       />
     </span>
     {label && (
