@@ -8,6 +8,7 @@ import {
   getAiProviderPreset,
   PAGE_BG_PRESETS,
 } from '../engine/preferences';
+import { ServerHealthStatus } from '../engine/serverHealth';
 import { CustomCheckbox, SlidingSegmentedControl } from './Controls';
 import {
   IconAlert,
@@ -19,7 +20,6 @@ import {
   IconEyeOff,
   IconGrid,
   IconKeyboard,
-  IconSliders,
   IconSparkles,
   IconSun,
 } from './Icons';
@@ -28,6 +28,7 @@ export type PreferencesCategory = 'appearance' | 'canvas' | 'ai' | 'shortcuts';
 
 interface PreferencesModalProps {
   prefs: AppPreferences;
+  serverHealth: ServerHealthStatus;
   showGrid: boolean;
   activeKitName?: string;
   shortcutCount: number;
@@ -50,6 +51,7 @@ const CATEGORIES: { id: PreferencesCategory; label: string; icon: React.ReactNod
 
 export const PreferencesModal: React.FC<PreferencesModalProps> = ({
   prefs,
+  serverHealth,
   showGrid,
   activeKitName,
   shortcutCount,
@@ -130,10 +132,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
       >
         {/* Top Title Bar */}
         <div className="flex items-center justify-between h-11 px-4 shrink-0">
-          <div className="flex items-center gap-2">
-            <IconSliders className="text-[var(--accent)]" />
-            <span className="text-[12.5px] font-medium">Preferences</span>
-          </div>
+          <span className="text-[12.5px] font-medium">Preferences</span>
           <button
             type="button"
             onClick={onClose}
@@ -236,6 +235,36 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                         );
                       })}
                     </div>
+                  </div>
+
+                  <div className="border-t border-[var(--border-hairline)] pt-4 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-[12px] font-medium text-[var(--text-primary)]">
+                          UI Contrast
+                        </div>
+                        <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                          Adjust panel surface and border separation.
+                        </div>
+                      </div>
+                      {prefs.uiContrast !== 0 && (
+                        <button
+                          type="button"
+                          onClick={() => onChangePrefs((p) => ({ ...p, uiContrast: 0 }))}
+                          className="text-[11px] text-[var(--accent)] hover:underline"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                    <SliderField
+                      label="Contrast"
+                      value={prefs.uiContrast}
+                      min={-50}
+                      max={50}
+                      unit="%"
+                      onChange={(v) => onChangePrefs((p) => ({ ...p, uiContrast: v }))}
+                    />
                   </div>
                 </SettingCard>
 
@@ -415,6 +444,14 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                 <SectionHeader title="AI Designer & Providers" />
 
                 <SettingCard>
+                  {prefs.aiProvider === 'builtin' && serverHealth.checked && !serverHealth.online && (
+                    <div className="flex items-start gap-2.5 px-3 py-2.5 rounded-[6px] bg-[#D97706]/10 border border-[#D97706]/30 text-[#D97706] text-[11px]">
+                      <IconAlert className="shrink-0 mt-0.5" />
+                      <span className="leading-[1.45]">
+                        Backend server is not running. Built-in AI requires the local VectorFlow server (<code className="font-mono-num">npm run dev</code>) and is disabled in static deployments.
+                      </span>
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div className="space-y-1.5">
                       <label className="block text-[11px] font-medium text-[var(--text-secondary)]">
@@ -426,11 +463,15 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                           onChange={(e) => handleProviderChange(e.target.value as AiProviderId)}
                           className="w-full h-8 pl-2.5 pr-7 rounded-[6px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] focus:border-[var(--accent)] outline-none text-[12px] appearance-none cursor-pointer"
                         >
-                          {AI_PROVIDER_PRESETS.map((preset) => (
-                            <option key={preset.id} value={preset.id}>
-                              {preset.label}
-                            </option>
-                          ))}
+                          {AI_PROVIDER_PRESETS.map((preset) => {
+                            const builtinOffline =
+                              preset.id === 'builtin' && serverHealth.checked && !serverHealth.online;
+                            return (
+                              <option key={preset.id} value={preset.id} disabled={builtinOffline}>
+                                {builtinOffline ? `${preset.label} (Server Offline)` : preset.label}
+                              </option>
+                            );
+                          })}
                         </select>
                         <IconChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] pointer-events-none absolute right-2 top-1/2 -translate-y-1/2" />
                       </div>

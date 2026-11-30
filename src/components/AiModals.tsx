@@ -18,6 +18,7 @@ import {
   DEFAULT_PREFERENCES,
   getAiProviderPreset,
 } from '../engine/preferences';
+import { ServerHealthStatus } from '../engine/serverHealth';
 import { Page, ProjectDocument } from '../engine/types';
 import { CustomCheckbox, LerpHeightBox, SlidingSegmentedControl } from './Controls';
 import {
@@ -151,10 +152,7 @@ export const SchemaGuideModal: React.FC<{
       >
         {/* Header */}
         <div className="flex items-center justify-between h-10 px-3 shrink-0">
-          <div className="flex items-center gap-2">
-            <IconCode className="text-[var(--accent)]" />
-            <span className="text-[12px] font-medium">Project &amp; Kit JSON Schema</span>
-          </div>
+          <span className="text-[12px] font-medium">Project &amp; Kit JSON Schema</span>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -477,6 +475,7 @@ const DEFAULT_AI_CONFIG: AiProviderConfig = {
 export const AiDesignerModal: React.FC<{
   initialMode?: AiTargetMode;
   initialPrompt?: string;
+  serverHealth?: ServerHealthStatus;
   activeKitTokens?: KitColorToken[];
   defaultMatchPalette?: boolean;
   targetElements?: ModifyElementsPayload | null;
@@ -494,6 +493,7 @@ export const AiDesignerModal: React.FC<{
 }> = ({
   initialMode = 'page',
   initialPrompt = '',
+  serverHealth,
   activeKitTokens,
   defaultMatchPalette = true,
   targetElements,
@@ -523,6 +523,7 @@ export const AiDesignerModal: React.FC<{
   };
 
   const activePreset = getAiProviderPreset(effectiveConfig.provider);
+  const serverOffline = Boolean(serverHealth?.checked && !serverHealth.online);
   const isGeminiProvider =
     effectiveConfig.provider === 'builtin' || effectiveConfig.provider === 'gemini-custom';
   const isCustomModel = !activePreset.suggestedModels.some((m) => m.id === effectiveConfig.model);
@@ -991,18 +992,9 @@ export const AiDesignerModal: React.FC<{
       >
         {/* Header */}
         <div className="flex items-center justify-between h-10 px-3.5">
-          <div className="flex items-center gap-2">
-            <span
-              className={`w-5 h-5 rounded-[4px] flex items-center justify-center ${
-                loading ? 'ai-shimmer-surface bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--accent)]'
-              }`}
-            >
-              <IconSparkles />
-            </span>
-            <span className="text-[12px] font-medium">
-              {mode === 'modify' ? 'Modify Element with AI' : 'AI Designer'}
-            </span>
-          </div>
+          <span className="text-[12px] font-medium">
+            {mode === 'modify' ? 'Modify Element with AI' : 'AI Designer'}
+          </span>
           <button
             type="button"
             disabled={loading}
@@ -1041,11 +1033,14 @@ export const AiDesignerModal: React.FC<{
                     onChange={(e) => handleProviderChange(e.target.value as AiProviderId)}
                     className="h-7 pl-2 pr-6 rounded-[5px] bg-[var(--bg-input)] border border-[var(--border-hairline)] focus:border-[var(--accent)] outline-none text-[11px] font-medium appearance-none cursor-pointer disabled:opacity-60"
                   >
-                    {AI_PROVIDER_PRESETS.map((preset) => (
-                      <option key={preset.id} value={preset.id}>
-                        {preset.label}
-                      </option>
-                    ))}
+                    {AI_PROVIDER_PRESETS.map((preset) => {
+                      const builtinDisabled = preset.id === 'builtin' && serverOffline;
+                      return (
+                        <option key={preset.id} value={preset.id} disabled={builtinDisabled}>
+                          {builtinDisabled ? `${preset.label} (Server Offline)` : preset.label}
+                        </option>
+                      );
+                    })}
                   </select>
                   <IconChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2" />
                 </div>
@@ -1538,13 +1533,23 @@ export const AiDesignerModal: React.FC<{
               </div>
             )}
 
+            {/* Server Offline Warning */}
+            {serverOffline && (
+              <div className="flex items-start gap-2.5 px-3 py-2 rounded-[6px] bg-[#D97706]/10 border border-[#D97706]/30 text-[#D97706] text-[11px]">
+                <IconAlert className="shrink-0 mt-0.5" />
+                <span className="leading-[1.45]">
+                  Backend AI server is not running. Built-in AI is disabled on static hosting—run <code className="font-mono-num">npm run dev</code> locally to enable AI generation.
+                </span>
+              </div>
+            )}
+
             {/* Generate / Cancel CTA Row */}
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                disabled={loading}
+                disabled={loading || serverOffline}
                 onClick={() => void handleGenerate()}
-                className={`flex-1 h-8 rounded-[6px] flex items-center justify-center gap-1.5 text-[12px] font-medium transition-colors ${
+                className={`flex-1 h-8 rounded-[6px] flex items-center justify-center gap-1.5 text-[12px] font-medium transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
                   loading
                     ? 'ai-shimmer-btn bg-[var(--accent)] text-white cursor-wait'
                     : result

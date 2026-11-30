@@ -111,6 +111,7 @@ export interface AppPreferences {
   rightWidth: number;
   theme: 'system' | 'light' | 'dark';
   accentColor: string;
+  uiContrast: number;
   showGridDefault: boolean;
   snapToGuides: boolean;
   snapThresholdPx: number;
@@ -130,6 +131,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   rightWidth: 258,
   theme: 'system',
   accentColor: '#0B63F6',
+  uiContrast: 0,
   showGridDefault: false,
   snapToGuides: true,
   snapThresholdPx: 6,
@@ -181,6 +183,7 @@ export function loadPreferences(): AppPreferences {
           typeof p.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.accentColor)
             ? p.accentColor.toUpperCase()
             : DEFAULT_PREFERENCES.accentColor,
+        uiContrast: clampNum(p.uiContrast, -50, 50, DEFAULT_PREFERENCES.uiContrast),
         showGridDefault: typeof p.showGridDefault === 'boolean' ? p.showGridDefault : DEFAULT_PREFERENCES.showGridDefault,
         snapToGuides: typeof p.snapToGuides === 'boolean' ? p.snapToGuides : DEFAULT_PREFERENCES.snapToGuides,
         snapThresholdPx: clampNum(p.snapThresholdPx, 2, 16, DEFAULT_PREFERENCES.snapThresholdPx),
@@ -230,6 +233,146 @@ export function applyAccentCssVariables(accentHex: string, isDark: boolean): voi
   root.style.setProperty('--accent', effective);
   root.style.setProperty('--accent-hover', hover);
   root.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, ${softAlpha})`);
+}
+
+const CONTRAST_VARS = [
+  '--bg-app',
+  '--bg-canvas',
+  '--bg-panel',
+  '--bg-surface',
+  '--bg-hover',
+  '--bg-active',
+  '--bg-input',
+  '--border-hairline',
+  '--border-strong',
+  '--text-secondary',
+  '--text-muted',
+] as const;
+
+type ContrastVar = (typeof CONTRAST_VARS)[number];
+
+const LIGHT_CONTRAST_BASE: Record<ContrastVar, string> = {
+  '--bg-app': '#f3f4f6',
+  '--bg-canvas': '#e8e9ec',
+  '--bg-panel': '#ffffff',
+  '--bg-surface': '#f6f7f9',
+  '--bg-hover': '#eceef2',
+  '--bg-active': '#e1e4ea',
+  '--bg-input': '#f2f3f6',
+  '--border-hairline': '#dcdde3',
+  '--border-strong': '#c4c7d0',
+  '--text-secondary': '#5c606c',
+  '--text-muted': '#888d9b',
+};
+
+const LIGHT_CONTRAST_HIGH: Record<ContrastVar, string> = {
+  '--bg-app': '#e1e4ea',
+  '--bg-canvas': '#d6d9e0',
+  '--bg-panel': '#ffffff',
+  '--bg-surface': '#ebedf2',
+  '--bg-hover': '#dfe2ea',
+  '--bg-active': '#cfd4df',
+  '--bg-input': '#e4e7ee',
+  '--border-hairline': '#b0b5c3',
+  '--border-strong': '#868d9e',
+  '--text-secondary': '#3b3f4a',
+  '--text-muted': '#646a78',
+};
+
+const LIGHT_CONTRAST_LOW: Record<ContrastVar, string> = {
+  '--bg-app': '#f8f9fa',
+  '--bg-canvas': '#f0f1f4',
+  '--bg-panel': '#ffffff',
+  '--bg-surface': '#fbfbfc',
+  '--bg-hover': '#f3f4f6',
+  '--bg-active': '#eaecf0',
+  '--bg-input': '#f7f8fa',
+  '--border-hairline': '#eceef2',
+  '--border-strong': '#dadce3',
+  '--text-secondary': '#757985',
+  '--text-muted': '#a1a6b3',
+};
+
+const DARK_CONTRAST_BASE: Record<ContrastVar, string> = {
+  '--bg-app': '#121316',
+  '--bg-canvas': '#18191d',
+  '--bg-panel': '#1f2024',
+  '--bg-surface': '#26282e',
+  '--bg-hover': '#2e3139',
+  '--bg-active': '#373b45',
+  '--bg-input': '#17181c',
+  '--border-hairline': '#2f323b',
+  '--border-strong': '#444856',
+  '--text-secondary': '#a2a7b5',
+  '--text-muted': '#6f7585',
+};
+
+const DARK_CONTRAST_HIGH: Record<ContrastVar, string> = {
+  '--bg-app': '#08090b',
+  '--bg-canvas': '#0f1013',
+  '--bg-panel': '#17181c',
+  '--bg-surface': '#2a2d36',
+  '--bg-hover': '#363a46',
+  '--bg-active': '#434857',
+  '--bg-input': '#0c0d10',
+  '--border-hairline': '#484d5c',
+  '--border-strong': '#687084',
+  '--text-secondary': '#c5cad6',
+  '--text-muted': '#9097ab',
+};
+
+const DARK_CONTRAST_LOW: Record<ContrastVar, string> = {
+  '--bg-app': '#1a1b1f',
+  '--bg-canvas': '#1d1e22',
+  '--bg-panel': '#222328',
+  '--bg-surface': '#25272c',
+  '--bg-hover': '#2a2c33',
+  '--bg-active': '#31343c',
+  '--bg-input': '#1d1e23',
+  '--border-hairline': '#282a31',
+  '--border-strong': '#363944',
+  '--text-secondary': '#8c919e',
+  '--text-muted': '#5c616f',
+};
+
+/**
+ * Applies Adobe-style UI contrast adjustments (-50 to +50) to surface, border, and text CSS variables.
+ */
+export function applyUiContrastCssVariables(uiContrast: number, isDark: boolean): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  const clamped = Math.max(-50, Math.min(50, uiContrast));
+  if (clamped === 0) {
+    for (const key of CONTRAST_VARS) {
+      root.style.removeProperty(key);
+    }
+    return;
+  }
+
+  const base = isDark ? DARK_CONTRAST_BASE : LIGHT_CONTRAST_BASE;
+  const target =
+    clamped > 0
+      ? isDark
+        ? DARK_CONTRAST_HIGH
+        : LIGHT_CONTRAST_HIGH
+      : isDark
+        ? DARK_CONTRAST_LOW
+        : LIGHT_CONTRAST_LOW;
+  const t = Math.abs(clamped) / 50;
+
+  for (const key of CONTRAST_VARS) {
+    root.style.setProperty(key, lerpHex(base[key], target[key], t));
+  }
+}
+
+function lerpHex(hexA: string, hexB: string, t: number): string {
+  const a = hexToRgb(hexA);
+  const b = hexToRgb(hexB);
+  const mix = (x: number, y: number) =>
+    Math.max(0, Math.min(255, Math.round(x + (y - x) * t)))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${mix(a.r, b.r)}${mix(a.g, b.g)}${mix(a.b, b.b)}`;
 }
 
 function clampNum(v: unknown, min: number, max: number, fallback: number): number {

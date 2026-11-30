@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { KitColorToken } from '../engine/kits';
 import { AiProviderConfig } from '../engine/preferences';
+import { ServerHealthStatus } from '../engine/serverHealth';
 import { CustomCheckbox, LerpHeightBox, SlidingSegmentedControl } from './Controls';
 import {
   IconAlert,
@@ -173,6 +174,7 @@ export const AiImageModal: React.FC<{
   activeKitTokens?: KitColorToken[];
   defaultMatchPalette?: boolean;
   aiConfig?: AiProviderConfig;
+  serverHealth?: ServerHealthStatus;
   onLoadingChange?: (loading: boolean) => void;
   onPlaceImage: (dataUrl: string, name: string) => void;
   onReplaceImage?: (nodeId: string, dataUrl: string, name: string) => void;
@@ -185,11 +187,13 @@ export const AiImageModal: React.FC<{
   activeKitTokens,
   defaultMatchPalette = false,
   aiConfig,
+  serverHealth,
   onLoadingChange,
   onPlaceImage,
   onReplaceImage,
   onClose,
 }) => {
+  const serverOffline = Boolean(serverHealth?.checked && !serverHealth.online);
   const [mode, setMode] = useState<ImageStudioMode>(
     initialMode === 'edit' || selectedImageSource ? initialMode : 'create'
   );
@@ -443,13 +447,6 @@ export const AiImageModal: React.FC<{
         {/* Header */}
         <div className="flex items-center justify-between h-10 px-3.5">
           <div className="flex items-center gap-2 min-w-0">
-            <span
-              className={`w-5 h-5 rounded-[4px] flex items-center justify-center shrink-0 ${
-                loading ? 'ai-shimmer-surface bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--accent)]'
-              }`}
-            >
-              <IconImageSparkle />
-            </span>
             <span className="text-[12px] font-medium truncate">AI Image Studio</span>
             <span className="font-mono-num text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-secondary)] shrink-0">
               gemini-nano-banana-2.1
@@ -820,13 +817,23 @@ export const AiImageModal: React.FC<{
               </div>
             )}
 
+            {/* Server Offline Warning */}
+            {serverOffline && (
+              <div className="flex items-start gap-2.5 px-3 py-2 rounded-[6px] bg-[#D97706]/10 border border-[#D97706]/30 text-[#D97706] text-[11px]">
+                <IconAlert className="shrink-0 mt-0.5" />
+                <span className="leading-[1.45]">
+                  Backend AI server is not running. Built-in AI Image Studio is disabled on static hosting—run <code className="font-mono-num">npm run dev</code> locally to enable it.
+                </span>
+              </div>
+            )}
+
             {/* Generate / Cancel CTA */}
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                disabled={loading}
+                disabled={loading || serverOffline}
                 onClick={() => void handleGenerate()}
-                className={`flex-1 h-8 rounded-[6px] flex items-center justify-center gap-1.5 text-[12px] font-medium transition-colors ${
+                className={`flex-1 h-8 rounded-[6px] flex items-center justify-center gap-1.5 text-[12px] font-medium transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
                   loading
                     ? 'ai-shimmer-btn bg-[var(--accent)] text-white cursor-wait'
                     : result
@@ -931,10 +938,12 @@ function formatInlineBold(text: string): React.ReactNode {
 
 export const AiSearchModal: React.FC<{
   aiConfig?: AiProviderConfig;
+  serverHealth?: ServerHealthStatus;
   onInsertResearchCard: (title: string, summary: string, sources: GroundingSource[]) => void;
   onDesignFromSearch: (designPrompt: string) => void;
   onClose: () => void;
-}> = ({ aiConfig, onInsertResearchCard, onDesignFromSearch, onClose }) => {
+}> = ({ aiConfig, serverHealth, onInsertResearchCard, onDesignFromSearch, onClose }) => {
+  const serverOffline = Boolean(serverHealth?.checked && !serverHealth.online);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -1078,13 +1087,6 @@ export const AiSearchModal: React.FC<{
         {/* Header */}
         <div className="flex items-center justify-between h-10 px-3.5">
           <div className="flex items-center gap-2 min-w-0">
-            <span
-              className={`w-5 h-5 rounded-[4px] flex items-center justify-center shrink-0 ${
-                loading ? 'ai-shimmer-surface bg-[var(--accent-soft)] text-[var(--accent)]' : 'text-[var(--accent)]'
-              }`}
-            >
-              <IconGlobeSearch />
-            </span>
             <span className="text-[12px] font-medium truncate">Web Research &amp; Live Data</span>
             <span className="font-mono-num text-[10px] px-1.5 py-0.5 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--text-secondary)] shrink-0">
               gemini-4-hydrogen · Google Search
@@ -1126,9 +1128,9 @@ export const AiSearchModal: React.FC<{
                 />
                 <button
                   type="button"
-                  disabled={loading}
+                  disabled={loading || serverOffline}
                   onClick={() => void handleSearch()}
-                  className={`h-8 px-3 rounded-[6px] flex items-center gap-1.5 text-[11.5px] font-medium shrink-0 transition-colors ${
+                  className={`h-8 px-3 rounded-[6px] flex items-center gap-1.5 text-[11.5px] font-medium shrink-0 transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
                     loading
                       ? 'ai-shimmer-btn bg-[var(--accent)] text-white cursor-wait'
                       : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white'
@@ -1151,6 +1153,15 @@ export const AiSearchModal: React.FC<{
                   </button>
                 )}
               </div>
+
+              {serverOffline && (
+                <div className="flex items-start gap-2.5 px-3 py-2 rounded-[6px] bg-[#D97706]/10 border border-[#D97706]/30 text-[#D97706] text-[11px]">
+                  <IconAlert className="shrink-0 mt-0.5" />
+                  <span className="leading-[1.45]">
+                    Backend AI server is not running. Built-in Web Research is disabled on static hosting—run <code className="font-mono-num">npm run dev</code> locally to enable it.
+                  </span>
+                </div>
+              )}
 
               {/* Starter Queries */}
               <div className="space-y-1">

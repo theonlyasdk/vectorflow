@@ -31,9 +31,15 @@ import {
   ACCENT_PRESETS,
   AppPreferences,
   applyAccentCssVariables,
+  applyUiContrastCssVariables,
   loadPreferences,
   savePreferences,
 } from './engine/preferences';
+import {
+  checkServerHealth,
+  INITIAL_SERVER_HEALTH,
+  ServerHealthStatus,
+} from './engine/serverHealth';
 import { CanvasStage } from './components/CanvasStage';
 import { ContextMenuItemDef, LeftPanel } from './components/LeftPanel';
 import { RightPanel } from './components/RightPanel';
@@ -215,7 +221,20 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', isDark);
     applyAccentCssVariables(prefs.accentColor, isDark);
-  }, [isDark, prefs.accentColor]);
+    applyUiContrastCssVariables(prefs.uiContrast, isDark);
+  }, [isDark, prefs.accentColor, prefs.uiContrast]);
+
+  const [serverHealth, setServerHealth] = useState<ServerHealthStatus>(INITIAL_SERVER_HEALTH);
+
+  useEffect(() => {
+    let active = true;
+    void checkServerHealth().then((status) => {
+      if (active) setServerHealth(status);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (fileMenuPhase === 'closed' && zoomMenuPhase === 'closed' && !contextMenu) return;
@@ -1687,6 +1706,7 @@ export default function App() {
       {prefsCategory !== null && (
         <PreferencesModal
           prefs={prefs}
+          serverHealth={serverHealth}
           showGrid={store.state.showGrid}
           activeKitName={activeKit?.name}
           shortcutCount={shortcuts.length}
@@ -1733,6 +1753,7 @@ export default function App() {
         <AiDesignerModal
           initialMode={aiModalMode}
           initialPrompt={aiDesignerInitialPrompt}
+          serverHealth={serverHealth}
           activeKitTokens={activeKit?.tokens}
           defaultMatchPalette={prefs.aiMatchPalette}
           targetElements={targetElements}
@@ -1766,6 +1787,7 @@ export default function App() {
       {aiImageModalMode && (
         <AiImageModal
           initialMode={aiImageModalMode}
+          serverHealth={serverHealth}
           selectedImageSource={selectedImageSource}
           hasAnySelection={store.state.selectedIds.length > 0}
           onCaptureCanvasSnapshot={handleCaptureCanvasSnapshot}
@@ -1786,6 +1808,7 @@ export default function App() {
 
       {aiSearchOpen && (
         <AiSearchModal
+          serverHealth={serverHealth}
           aiConfig={{
             provider: prefs.aiProvider,
             model: prefs.aiModel,
