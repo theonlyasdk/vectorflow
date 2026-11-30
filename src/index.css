@@ -1,0 +1,198 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-app: #f3f4f6;
+  --bg-canvas: #e8e9ec;
+  --bg-panel: #ffffff;
+  --bg-surface: #f6f7f9;
+  --bg-hover: #eceef2;
+  --bg-active: #e1e4ea;
+  --bg-input: #f2f3f6;
+  --border-hairline: #dcdde3;
+  --border-strong: #c4c7d0;
+  --text-primary: #141518;
+  --text-secondary: #5c606c;
+  --text-muted: #888d9b;
+  --accent: #0b63f6;
+  --accent-hover: #0952cc;
+  --accent-soft: rgba(11, 99, 246, 0.11);
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.dark {
+  --bg-app: #121316;
+  --bg-canvas: #18191d;
+  --bg-panel: #1f2024;
+  --bg-surface: #26282e;
+  --bg-hover: #2e3139;
+  --bg-active: #373b45;
+  --bg-input: #17181c;
+  --border-hairline: #2f323b;
+  --border-strong: #444856;
+  --text-primary: #f1f2f5;
+  --text-secondary: #a2a7b5;
+  --text-muted: #6f7585;
+  --accent: #2979ff;
+  --accent-hover: #448aff;
+  --accent-soft: rgba(41, 121, 255, 0.18);
+  --shadow-float: 0 10px 28px rgba(0, 0, 0, 0.48);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
+    background-color: var(--bg-app);
+    color: var(--text-primary);
+  }
+
+  * {
+    box-sizing: border-box;
+    border-color: var(--border-hairline);
+  }
+
+  *:focus-visible {
+    outline: 1.5px solid var(--accent);
+    outline-offset: -1.5px;
+  }
+
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--text-primary);
+  }
+}
+
+.font-mono-num {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.panel-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.panel-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.panel-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.panel-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+  border-radius: 3px;
+}
+
+/* Instant open (no fade), smooth fade close for context menus & dropdowns */
+.menu-open {
+  opacity: 1;
+  transition: none;
+}
+
+.menu-closing {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 130ms ease-out;
+}
+
+@keyframes aiShimmerSweep {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+.ai-shimmer-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.ai-shimmer-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 80%
+  );
+  animation: aiShimmerSweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+.ai-shimmer-surface {
+  position: relative;
+  overflow: hidden;
+}
+
+.ai-shimmer-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 25%,
+    rgba(11, 99, 246, 0.14) 50%,
+    transparent 75%
+  );
+  animation: aiShimmerSweep 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+.dark .ai-shimmer-surface::after {
+  background: linear-gradient(
+    105deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.14) 50%,
+    transparent 75%
+  );
+}
+
+.ai-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--bg-hover);
+}
+
+.ai-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.52) 50%,
+    transparent 100%
+  );
+  animation: aiShimmerSweep 1.3s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.dark .ai-skeleton::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.09) 50%,
+    transparent 100%
+  );
+}

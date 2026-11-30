@@ -1,0 +1,561 @@
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { DesignStore } from '../engine/store';
+import { FRAME_PRESETS, ShortcutBinding, ToolType } from '../engine/types';
+import { formatShortcutDisplay } from '../engine/shortcuts';
+import {
+  IconToolArrow,
+  IconToolBrush,
+  IconToolCaretDown,
+  IconToolCursor,
+  IconToolEllipse,
+  IconToolEraser,
+  IconToolEyedropper,
+  IconToolFrame,
+  IconToolHand,
+  IconToolLasso,
+  IconToolLine,
+  IconToolPen,
+  IconToolPencil,
+  IconToolPolygon,
+  IconToolRect,
+  IconToolRuler,
+  IconToolStar,
+  IconToolText,
+  IconToolZoom,
+} from './Icons';
+
+interface BottomToolbarProps {
+  store: DesignStore;
+  version: number;
+  shortcuts: ShortcutBinding[];
+  viewportRef: React.MutableRefObject<{ width: number; height: number }>;
+  isLayerUnderToolbar?: boolean;
+  toolbarBoxRef?: React.RefObject<HTMLDivElement | null>;
+}
+
+const SELECT_TOOLS: { tool: ToolType; label: string; icon: React.ReactNode; shortcutId: string }[] = [
+  { tool: 'select', label: 'Move', icon: <IconToolCursor />, shortcutId: 'tool.select' },
+  { tool: 'lasso', label: 'Lasso Select', icon: <IconToolLasso />, shortcutId: 'tool.lasso' },
+];
+
+const SHAPE_TOOLS: { tool: ToolType; label: string; icon: React.ReactNode; shortcutId?: string }[] = [
+  { tool: 'rect', label: 'Rectangle', icon: <IconToolRect />, shortcutId: 'tool.rect' },
+  { tool: 'ellipse', label: 'Ellipse', icon: <IconToolEllipse />, shortcutId: 'tool.ellipse' },
+  { tool: 'line', label: 'Line', icon: <IconToolLine />, shortcutId: 'tool.line' },
+  { tool: 'arrow', label: 'Arrow', icon: <IconToolArrow />, shortcutId: 'tool.arrow' },
+  { tool: 'polygon', label: 'Polygon', icon: <IconToolPolygon /> },
+  { tool: 'star', label: 'Star', icon: <IconToolStar /> },
+];
+
+type ToolbarMenuKind = 'select' | 'frame' | 'shape';
+type PillSlot =
+  | 'selectGroup'
+  | 'frame'
+  | 'shapeGroup'
+  | 'pen'
+  | 'pencil'
+  | 'text'
+  | 'brush'
+  | 'eraser'
+  | 'eyedropper'
+  | 'measure'
+  | 'hand'
+  | 'zoom';
+
+function slotForTool(tool: ToolType): PillSlot {
+  if (tool === 'select' || tool === 'lasso') return 'selectGroup';
+  if (tool === 'frame') return 'frame';
+  if (
+    tool === 'rect' ||
+    tool === 'ellipse' ||
+    tool === 'line' ||
+    tool === 'arrow' ||
+    tool === 'polygon' ||
+    tool === 'star'
+  ) {
+    return 'shapeGroup';
+  }
+  return tool as PillSlot;
+}
+
+export const BottomToolbar: React.FC<BottomToolbarProps> = ({
+  store,
+  shortcuts,
+  viewportRef,
+  isLayerUnderToolbar = false,
+  toolbarBoxRef,
+}) => {
+  const [openMenu, setOpenMenu] = useState<ToolbarMenuKind | null>(null);
+  const [closingMenu, setClosingMenu] = useState<ToolbarMenuKind | null>(null);
+  const [lastSelect, setLastSelect] = useState<ToolType>('select');
+  const [lastShape, setLastShape] = useState<ToolType>('rect');
+  const [pillStyle, setPillStyle] = useState<{ left: number; width: number } | null>(null);
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const btnRefs = useRef<Map<PillSlot, HTMLButtonElement>>(new Map());
+  const timerRef = useRef<number | null>(null);
+
+  const activeTool = store.state.activeTool;
+  const activeSlot = slotForTool(activeTool);
+
+  useEffect(() => {
+    if (activeTool === 'select' || activeTool === 'lasso') {
+      setLastSelect(activeTool);
+    } else if (SHAPE_TOOLS.some((s) => s.tool === activeTool)) {
+      setLastShape(activeTool);
+    }
+  }, [activeTool]);
+
+  const setBtnRef = (slot: PillSlot) => (el: HTMLButtonElement | null) => {
+    if (el) btnRefs.current.set(slot, el);
+    else btnRefs.current.delete(slot);
+  };
+
+  useLayoutEffect(() => {
+    const updatePill = () => {
+      const root = rootRef.current;
+      const btn = btnRefs.current.get(activeSlot);
+      if (!root || !btn) return;
+      const rootRect = root.getBoundingClientRect();
+      const btnRect = btn.getBoundingClientRect();
+      setPillStyle({
+        left: Math.round(btnRect.left - rootRect.left - root.clientLeft),
+        width: Math.round(btnRect.width),
+      });
+    };
+    updatePill();
+    const ro = new ResizeObserver(updatePill);
+    if (rootRef.current) ro.observe(rootRef.current);
+    return () => ro.disconnect();
+  }, [activeSlot]);
+
+  const closeMenu = () => {
+    if (!openMenu) return;
+    const prev = openMenu;
+    setClosingMenu(prev);
+    setOpenMenu(null);
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setClosingMenu(null), 130);
+  };
+
+  const toggleMenu = (kind: ToolbarMenuKind) => {
+    if (openMenu === kind) {
+      closeMenu();
+    } else {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+      setClosingMenu(null);
+      setOpenMenu(kind);
+    }
+  };
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const onDown = (e: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        closeMenu();
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeMenu();
+    };
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [openMenu]);
+
+  useEffect(() => () => { if (timerRef.current) window.clearTimeout(timerRef.current); }, []);
+
+  const getKey = (id?: string) => {
+    if (!id) return '';
+    const found = shortcuts.find((s) => s.id === id);
+    return found ? ` (${formatShortcutDisplay(found.keys)})` : '';
+  };
+
+  const currentSelectDef =
+    SELECT_TOOLS.find((s) => s.tool === activeTool) ||
+    SELECT_TOOLS.find((s) => s.tool === lastSelect) ||
+    SELECT_TOOLS[0];
+  const isSelectActive = activeTool === 'select' || activeTool === 'lasso';
+
+  const currentShapeDef =
+    SHAPE_TOOLS.find((s) => s.tool === activeTool) ||
+    SHAPE_TOOLS.find((s) => s.tool === lastShape) ||
+    SHAPE_TOOLS[0];
+  const isShapeActive = SHAPE_TOOLS.some((s) => s.tool === activeTool);
+
+  const insertPresetFrame = (name: string, width: number, height: number) => {
+    const cam = store.getActivePage().camera;
+    const vw = viewportRef.current.width || 800;
+    const vh = viewportRef.current.height || 600;
+    const wx = (vw / 2 - cam.x) / cam.zoom;
+    const wy = (vh / 2 - cam.y) / cam.zoom;
+    const id = store.createNode(
+      'frame',
+      Math.round(wx - width / 2),
+      Math.round(wy - height / 2),
+      width,
+      height,
+      { name }
+    );
+    store.setSelection([id]);
+    store.setTool('select');
+    closeMenu();
+  };
+
+  const visibleMenu = openMenu || closingMenu;
+  const isClosing = !openMenu && Boolean(closingMenu);
+
+  const assignRootRefs = (el: HTMLDivElement | null) => {
+    rootRef.current = el;
+    if (toolbarBoxRef) {
+      toolbarBoxRef.current = el;
+    }
+  };
+
+  return (
+    <div className="fixed bottom-4 inset-x-0 z-30 flex justify-center pointer-events-none px-3">
+      <div
+        ref={assignRootRefs}
+        onPointerDown={(e) => e.stopPropagation()}
+        /* Concentric radius formula: inner items are 40px circles (r_inner = 20px) + padding 6px (p-1.5) => outer radius = 26px */
+        className={`relative pointer-events-auto flex items-center border border-[var(--border-hairline)] shadow-[var(--shadow-float)] p-1.5 rounded-[26px] gap-1 max-w-full transition-[background-color,backdrop-filter] duration-150 ${
+          isLayerUnderToolbar
+            ? 'bg-[var(--bg-panel)]/72 backdrop-blur-md'
+            : 'bg-[var(--bg-panel)]'
+        }`}
+      >
+        {/* Sliding active tool pill */}
+        {pillStyle && (
+          <div
+            aria-hidden="true"
+            style={{
+              width: pillStyle.width,
+              transform: `translateX(${pillStyle.left}px)`,
+            }}
+            className="absolute top-1.5 left-0 h-10 rounded-full bg-[var(--accent)] pointer-events-none transition-[transform,width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          />
+        )}
+
+        {/* Move / Lasso Select + Flyout */}
+        <div className="relative flex items-center gap-0.5 z-10">
+          <ToolBtn
+            btnRef={setBtnRef('selectGroup')}
+            title={`${currentSelectDef.label}${getKey(currentSelectDef.shortcutId)}`}
+            active={isSelectActive}
+            onSelect={() => {
+              store.setTool(currentSelectDef.tool);
+              closeMenu();
+            }}
+          >
+            {currentSelectDef.icon}
+          </ToolBtn>
+          <button
+            type="button"
+            title="Selection Tools"
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              e.preventDefault();
+              toggleMenu('select');
+            }}
+            className="w-5 h-10 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors duration-120"
+          >
+            <IconToolCaretDown />
+          </button>
+
+          {visibleMenu === 'select' && (
+            <div
+              className={`absolute bottom-[calc(100%+12px)] left-0 w-48 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[10px] py-1.5 z-40 ${
+                isClosing ? 'menu-closing' : 'menu-open'
+              }`}
+            >
+              {SELECT_TOOLS.map((s) => (
+                <button
+                  key={s.tool}
+                  type="button"
+                  onClick={() => {
+                    setLastSelect(s.tool);
+                    store.setTool(s.tool);
+                    closeMenu();
+                  }}
+                  className={`w-full h-8 px-3 flex items-center justify-between text-[12px] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white ${
+                    activeTool === s.tool ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 [&>svg]:!w-4 [&>svg]:!h-4">
+                    {s.icon}
+                    <span>{s.label}</span>
+                  </span>
+                  <span className="font-mono-num text-[10.5px] text-[var(--text-muted)]">
+                    {formatShortcutDisplay(shortcuts.find((b) => b.id === s.shortcutId)?.keys || '')}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Frame + Presets Flyout */}
+        <div className="relative flex items-center gap-0.5 z-10">
+          <ToolBtn
+            btnRef={setBtnRef('frame')}
+            title={`Frame${getKey('tool.frame')}`}
+            active={activeTool === 'frame'}
+            onSelect={() => {
+              store.setTool('frame');
+              closeMenu();
+            }}
+          >
+            <IconToolFrame />
+          </ToolBtn>
+          <button
+            type="button"
+            title="Frame Presets"
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              e.preventDefault();
+              toggleMenu('frame');
+            }}
+            className="w-5 h-10 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors duration-120"
+          >
+            <IconToolCaretDown />
+          </button>
+
+          {visibleMenu === 'frame' && (
+            <div
+              className={`absolute bottom-[calc(100%+12px)] left-0 w-56 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[10px] py-1.5 z-40 ${
+                isClosing ? 'menu-closing' : 'menu-open'
+              }`}
+            >
+              {FRAME_PRESETS.map((p) => (
+                <button
+                  key={p.name}
+                  type="button"
+                  onClick={() => insertPresetFrame(p.name, p.width, p.height)}
+                  className="w-full h-8 px-3 flex items-center justify-between gap-2 text-[12px] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white text-[var(--text-primary)]"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <IconToolFrame className="!w-4 !h-4 text-[var(--text-secondary)]" />
+                    <span className="truncate">{p.name}</span>
+                  </span>
+                  <span className="font-mono-num text-[10.5px] text-[var(--text-muted)] shrink-0">
+                    {p.width}×{p.height}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Shapes + Arrow Flyout */}
+        <div className="relative flex items-center gap-0.5 z-10">
+          <ToolBtn
+            btnRef={setBtnRef('shapeGroup')}
+            title={`${currentShapeDef.label}${getKey(currentShapeDef.shortcutId)}`}
+            active={isShapeActive}
+            onSelect={() => {
+              store.setTool(currentShapeDef.tool);
+              closeMenu();
+            }}
+          >
+            {currentShapeDef.icon}
+          </ToolBtn>
+          <button
+            type="button"
+            title="Shapes"
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              e.preventDefault();
+              toggleMenu('shape');
+            }}
+            className="w-5 h-10 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors duration-120"
+          >
+            <IconToolCaretDown />
+          </button>
+
+          {visibleMenu === 'shape' && (
+            <div
+              className={`absolute bottom-[calc(100%+12px)] left-0 w-48 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[10px] py-1.5 z-40 ${
+                isClosing ? 'menu-closing' : 'menu-open'
+              }`}
+            >
+              {SHAPE_TOOLS.map((s) => (
+                <button
+                  key={s.tool}
+                  type="button"
+                  onClick={() => {
+                    setLastShape(s.tool);
+                    store.setTool(s.tool);
+                    closeMenu();
+                  }}
+                  className={`w-full h-8 px-3 flex items-center justify-between text-[12px] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white ${
+                    activeTool === s.tool ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 [&>svg]:!w-4 [&>svg]:!h-4">
+                    {s.icon}
+                    <span>{s.label}</span>
+                  </span>
+                  {s.shortcutId && (
+                    <span className="font-mono-num text-[10.5px] text-[var(--text-muted)]">
+                      {formatShortcutDisplay(shortcuts.find((b) => b.id === s.shortcutId)?.keys || '')}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Pen */}
+        <ToolBtn
+          btnRef={setBtnRef('pen')}
+          title={`Pen${getKey('tool.pen')}`}
+          active={activeTool === 'pen'}
+          onSelect={() => {
+            store.setTool('pen');
+            closeMenu();
+          }}
+        >
+          <IconToolPen />
+        </ToolBtn>
+
+        {/* Freehand Pencil */}
+        <ToolBtn
+          btnRef={setBtnRef('pencil')}
+          title={`Pencil${getKey('tool.pencil')}`}
+          active={activeTool === 'pencil'}
+          onSelect={() => {
+            store.setTool('pencil');
+            closeMenu();
+          }}
+        >
+          <IconToolPencil />
+        </ToolBtn>
+
+        {/* Text */}
+        <ToolBtn
+          btnRef={setBtnRef('text')}
+          title={`Text${getKey('tool.text')}`}
+          active={activeTool === 'text'}
+          onSelect={() => {
+            store.setTool('text');
+            closeMenu();
+          }}
+        >
+          <IconToolText />
+        </ToolBtn>
+
+        <div className="relative z-10 w-px h-6 bg-[var(--border-hairline)] mx-1.5 shrink-0" />
+
+        {/* Brush */}
+        <ToolBtn
+          btnRef={setBtnRef('brush')}
+          title={`Brush${getKey('tool.brush')}`}
+          active={activeTool === 'brush'}
+          onSelect={() => {
+            store.setTool('brush');
+            closeMenu();
+          }}
+        >
+          <IconToolBrush />
+        </ToolBtn>
+
+        {/* Eraser */}
+        <ToolBtn
+          btnRef={setBtnRef('eraser')}
+          title={`Eraser${getKey('tool.eraser')}`}
+          active={activeTool === 'eraser'}
+          onSelect={() => {
+            store.setTool('eraser');
+            closeMenu();
+          }}
+        >
+          <IconToolEraser />
+        </ToolBtn>
+
+        {/* Eyedropper */}
+        <ToolBtn
+          btnRef={setBtnRef('eyedropper')}
+          title={`Eyedropper${getKey('tool.eyedropper')}`}
+          active={activeTool === 'eyedropper'}
+          onSelect={() => {
+            store.setTool('eyedropper');
+            closeMenu();
+          }}
+        >
+          <IconToolEyedropper />
+        </ToolBtn>
+
+        {/* Measure Ruler */}
+        <ToolBtn
+          btnRef={setBtnRef('measure')}
+          title={`Measure${getKey('tool.measure')}`}
+          active={activeTool === 'measure'}
+          onSelect={() => {
+            store.setTool('measure');
+            closeMenu();
+          }}
+        >
+          <IconToolRuler />
+        </ToolBtn>
+
+        <div className="relative z-10 w-px h-6 bg-[var(--border-hairline)] mx-1.5 shrink-0" />
+
+        {/* Hand */}
+        <ToolBtn
+          btnRef={setBtnRef('hand')}
+          title={`Hand${getKey('tool.hand')}`}
+          active={activeTool === 'hand'}
+          onSelect={() => {
+            store.setTool('hand');
+            closeMenu();
+          }}
+        >
+          <IconToolHand />
+        </ToolBtn>
+
+        {/* Zoom */}
+        <ToolBtn
+          btnRef={setBtnRef('zoom')}
+          title={`Zoom${getKey('tool.zoom')}`}
+          active={activeTool === 'zoom'}
+          onSelect={() => {
+            store.setTool('zoom');
+            closeMenu();
+          }}
+        >
+          <IconToolZoom />
+        </ToolBtn>
+      </div>
+    </div>
+  );
+};
+
+const ToolBtn: React.FC<{
+  title: string;
+  active: boolean;
+  onSelect: () => void;
+  btnRef?: (el: HTMLButtonElement | null) => void;
+  children: React.ReactNode;
+}> = ({ title, active, onSelect, btnRef, children }) => (
+  <button
+    ref={btnRef}
+    type="button"
+    title={title}
+    onPointerDown={(e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      onSelect();
+    }}
+    className={`relative z-10 w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-colors duration-150 ${
+      active
+        ? 'text-white'
+        : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+    }`}
+  >
+    {children}
+  </button>
+);

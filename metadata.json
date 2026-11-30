@@ -1,0 +1,6 @@
+{
+  "name": "Vecta — Vector & M3 Design Studio",
+  "description": "High-performance local vector illustration and Material 3 design workspace with custom keyboard shortcuts and multi-format export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
