@@ -732,7 +732,7 @@ async function startServer() {
           contents: query,
           config: {
             systemInstruction:
-              'You are a design and research assistant inside Vecta design studio. Use Google Search to provide accurate, up-to-date, well-structured factual information (key numbers, dates, specs, UI/brand details, or copy) in concise bullet points and short paragraphs so a designer can immediately reference or place it in their designs. Keep the response focused and scannable (under 250 words unless detailed specs are requested).',
+              'You are a design and research assistant inside VectorFlow design studio. Use Google Search to provide accurate, up-to-date, well-structured factual information (key numbers, dates, specs, UI/brand details, or copy) in concise bullet points and short paragraphs so a designer can immediately reference or place it in their designs. Keep the response focused and scannable (under 250 words unless detailed specs are requested).',
             tools: [{ googleSearch: {} }],
           },
         }),
@@ -1009,7 +1009,7 @@ async function startServer() {
   }
 
   app.listen(port, '0.0.0.0', () => {
-    console.log(`Vecta server running on http://0.0.0.0:${port}`);
+    console.log(`VectorFlow server running on http://0.0.0.0:${port}`);
   });
 }
 

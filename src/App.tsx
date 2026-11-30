@@ -1107,7 +1107,7 @@ export default function App() {
               const txt = await file.text();
               const parsed = JSON.parse(txt);
               if (!parsed || !Array.isArray(parsed.pages)) {
-                showError(`Not a valid Vecta project file: ${file.name}`);
+                showError(`Not a valid VectorFlow project file: ${file.name}`);
               } else {
                 store.loadProject(parsed);
                 setErrorBanner(null);

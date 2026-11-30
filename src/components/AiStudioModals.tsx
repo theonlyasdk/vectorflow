@@ -418,7 +418,7 @@ export const AiImageModal: React.FC<{
       .slice(0, 36);
     const a = document.createElement('a');
     a.href = result.imageDataUrl;
-    a.download = `${slug || 'vecta-ai-image'}.png`;
+    a.download = `${slug || 'vectorflow-ai-image'}.png`;
     a.click();
   };
 

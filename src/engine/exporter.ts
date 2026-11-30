@@ -25,7 +25,7 @@ export function exportProject(
   selectedIds: string[],
   options: ExportOptions
 ): boolean {
-  const safeName = (doc.name || 'vecta-design').replace(/[^a-z0-9_-]+/gi, '-').toLowerCase();
+  const safeName = (doc.name || 'vectorflow-design').replace(/[^a-z0-9_-]+/gi, '-').toLowerCase();
 
   if (options.format === 'json') {
     // Ensure latest raster data URLs are embedded before JSON download
@@ -39,7 +39,7 @@ export function exportProject(
       }
     }
     const blob = new Blob([JSON.stringify(exportDoc, null, 2)], { type: 'application/json' });
-    triggerDownload(blob, `${safeName}.vecta.json`);
+    triggerDownload(blob, `${safeName}.vectorflow.json`);
     return true;
   }
 
@@ -346,7 +346,7 @@ function triggerDownload(blob: Blob, filename: string): void {
 }
 
 /**
- * Import an image, SVG, or Vecta JSON project dropped or pasted onto the canvas.
+ * Import an image, SVG, or VectorFlow JSON project dropped or pasted onto the canvas.
  */
 export async function importFileToCanvas(
   file: File,

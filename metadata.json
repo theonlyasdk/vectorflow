@@ -1,5 +1,5 @@
 {
-  "name": "Vecta — Vector & UI Design Studio",
+  "name": "VectorFlow — Vector & UI Design Studio",
   "description": "High-performance local vector illustration and UI design workspace with custom keyboard shortcuts, built-in design kits, and multi-format export.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

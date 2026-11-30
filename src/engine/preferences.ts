@@ -145,7 +145,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
 };
 
 export const ACCENT_PRESETS: { name: string; light: string; dark: string }[] = [
-  { name: 'Vecta Blue', light: '#0B63F6', dark: '#2979FF' },
+  { name: 'VectorFlow Blue', light: '#0B63F6', dark: '#2979FF' },
   { name: 'Botanical Sage', light: '#4A6345', dark: '#7AA371' },
   { name: 'Royal Violet', light: '#6750A4', dark: '#9B82E8' },
   { name: 'Cobalt Teal', light: '#0F766E', dark: '#2DD4BF' },

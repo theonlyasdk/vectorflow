@@ -407,7 +407,7 @@ export const EXAMPLE_KIT_JSON = JSON.stringify(
   2
 );
 
-export const EXTERNAL_AI_SYSTEM_PROMPT = `You are generating a valid JSON file for a 2D vector & UI design studio called Vecta.
+export const EXTERNAL_AI_SYSTEM_PROMPT = `You are generating a valid JSON file for a 2D vector & UI design studio called VectorFlow.
 Return ONLY valid JSON with no markdown code fences or prose explanation.
 
 CHOOSE ONE FORMAT AS REQUESTED:
@@ -446,7 +446,7 @@ export function buildGeminiSystemInstruction(
       : '';
 
   if (mode === 'kit') {
-    return `You are a senior UI & vector systems designer generating a Component Kit JSON ("KitDefinition") for Vecta.
+    return `You are a senior UI & vector systems designer generating a Component Kit JSON ("KitDefinition") for VectorFlow.
 Output ONLY a single JSON object matching KitDefinition. Never output markdown or prose.
 ${paletteBlock}
 SCHEMA:
@@ -463,7 +463,7 @@ DESIGN RULES:
   }
 
   if (mode === 'project') {
-    return `You are a senior product & vector designer generating a complete Project JSON ("ProjectDocument") for Vecta.
+    return `You are a senior product & vector designer generating a complete Project JSON ("ProjectDocument") for VectorFlow.
 Output ONLY a single JSON object matching ProjectDocument. Never output markdown or prose.
 ${paletteBlock}
 SCHEMA:
@@ -481,7 +481,7 @@ STRICT STRUCTURAL RULES:
   }
 
   // mode === 'page'
-  return `You are a senior product & vector designer generating a single Page JSON ("Page") for Vecta.
+  return `You are a senior product & vector designer generating a single Page JSON ("Page") for VectorFlow.
 Output ONLY a single JSON object matching the Page interface. Never output markdown or prose.
 ${paletteBlock}
 SCHEMA:
@@ -956,7 +956,7 @@ export function buildGeminiModifyInstruction(tokens?: KitColorToken[]): string {
           .join('\n')}\n`
       : '';
 
-  return `You are a senior vector & UI designer modifying specific selected Vecta canvas element(s) in place.
+  return `You are a senior vector & UI designer modifying specific selected VectorFlow canvas element(s) in place.
 Output ONLY a single JSON object with shape: { "rootIds": string[], "nodes": Record<string, SceneNode> }.
 Never output markdown or prose.
 ${paletteBlock}
