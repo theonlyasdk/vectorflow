@@ -23,6 +23,7 @@ import {
   getWorldBounds,
   getWorldMatrix,
   invertMatrix,
+  Matrix2D,
   nodeToWorldPolygon,
 } from './math';
 import { KitItemDefinition, MATERIAL_3_KIT, instantiateKitItem } from './kits';
@@ -279,7 +280,7 @@ export interface FadingDeleteEntry {
   pageId: string;
   rootId: string;
   snapshotPage: Page;
-  parentMatrix: [number, number, number, number, number, number] | null;
+  parentMatrix: Matrix2D | null;
   startTime: number;
   duration: number;
 }
@@ -726,7 +727,7 @@ export class DesignStore {
         for (const cid of cur.children) collect(cid);
       };
       collect(id);
-      const parentMatrix = node.parentId ? getParentWorldMatrix(currentPage, id) : null;
+      const parentMatrix = node.parentId ? getParentWorldMatrix(currentPage, node) : null;
       this.fadingDeletes.push({
         pageId: currentPage.id,
         rootId: id,

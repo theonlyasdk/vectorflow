@@ -577,7 +577,7 @@ export function renderMainCanvas(
       pageId: string;
       rootId: string;
       snapshotPage: Page;
-      parentMatrix: [number, number, number, number, number, number] | null;
+      parentMatrix: [number, number, number, number, number, number] | number[] | null;
       startTime: number;
       duration: number;
     }[];
