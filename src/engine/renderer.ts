@@ -18,6 +18,7 @@ import {
   DEG_TO_RAD,
   getLocalMatrix,
   getPolygonVertices,
+  Matrix2D,
   getSelectionBounds,
   getStarVertices,
   getWorldBounds,
@@ -577,7 +578,7 @@ export function renderMainCanvas(
       pageId: string;
       rootId: string;
       snapshotPage: Page;
-      parentMatrix: [number, number, number, number, number, number] | number[] | null;
+      parentMatrix: Matrix2D | null;
       startTime: number;
       duration: number;
     }[];
@@ -630,14 +631,8 @@ export function renderMainCanvas(
       ctx.save();
       ctx.globalAlpha *= alpha;
       if (entry.parentMatrix) {
-        ctx.transform(
-          entry.parentMatrix[0],
-          entry.parentMatrix[1],
-          entry.parentMatrix[2],
-          entry.parentMatrix[3],
-          entry.parentMatrix[4],
-          entry.parentMatrix[5]
-        );
+        const pm = entry.parentMatrix;
+        ctx.transform(pm.a, pm.b, pm.c, pm.d, pm.e, pm.f);
       }
       renderNodeTree(ctx, entry.snapshotPage, entry.rootId, viewportWorld, {
         editingTextId: null,
