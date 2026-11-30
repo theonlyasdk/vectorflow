@@ -156,10 +156,24 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
       closeMenu();
     } else {
       if (timerRef.current) window.clearTimeout(timerRef.current);
+      window.dispatchEvent(new CustomEvent('vectorflow:close-menus', { detail: 'bottom-toolbar' }));
       setClosingMenu(null);
       setOpenMenu(kind);
     }
   };
+
+  useEffect(() => {
+    const onGlobalClose = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail !== 'bottom-toolbar') {
+        if (timerRef.current) window.clearTimeout(timerRef.current);
+        setClosingMenu(null);
+        setOpenMenu(null);
+      }
+    };
+    window.addEventListener('vectorflow:close-menus', onGlobalClose);
+    return () => window.removeEventListener('vectorflow:close-menus', onGlobalClose);
+  }, []);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -171,10 +185,10 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closeMenu();
     };
-    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('keydown', onKey);
     return () => {
-      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('keydown', onKey);
     };
   }, [openMenu]);

@@ -112,6 +112,7 @@ type DragMode =
       startWorld: Point2D;
       initBounds: Rect2D;
       initNodes: Map<string, { x: number; y: number; width: number; height: number; cornerRadius: number; sides?: number; innerRadius?: number; gap?: number; padX?: number; padY?: number }>;
+      initDescendants: Map<string, { rootId: string; x: number; y: number; width: number; height: number; fontSize?: number }>;
     }
   | {
       kind: 'rotate';
@@ -791,6 +792,30 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
           padY?: number;
         }
       >();
+      const initDescendants = new Map<
+        string,
+        { rootId: string; x: number; y: number; width: number; height: number; fontSize?: number }
+      >();
+      const collectDescendants = (rootId: string, curId: string) => {
+        const cur = page.nodes[curId];
+        if (!cur) return;
+        for (const cid of cur.children) {
+          const child = page.nodes[cid];
+          if (!child) continue;
+          initDescendants.set(cid, {
+            rootId,
+            x: child.x,
+            y: child.y,
+            width: child.width,
+            height: child.height,
+            fontSize: child.fontSize,
+          });
+          if (!child.autoLayout || child.autoLayout.mode === 'none') {
+            collectDescendants(rootId, cid);
+          }
+        }
+      };
+
       for (const id of store.state.selectedIds) {
         const n = page.nodes[id];
         if (!n) continue;
@@ -806,6 +831,10 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
           padX: n.autoLayout?.paddingLeft,
           padY: n.autoLayout?.paddingTop,
         });
+        const usesAutoLayout = Boolean(n.autoLayout && n.autoLayout.mode !== 'none');
+        if (!usesAutoLayout && n.children.length > 0) {
+          collectDescendants(id, id);
+        }
       }
       dragRef.current = {
         kind: 'resize',
@@ -813,6 +842,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
         startWorld: worldPt,
         initBounds: bounds,
         initNodes,
+        initDescendants,
       };
       return;
     }
@@ -1177,6 +1207,23 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
         }
         if (n.autoLayout && n.autoLayout.mode !== 'none') {
           store.reflowAutoLayout(page, n.id);
+        }
+      });
+
+      // Scale children proportionally for resized groups, components, and non-autolayout frames (e.g. kit items)
+      drag.initDescendants.forEach((descInit, descId) => {
+        const desc = page.nodes[descId];
+        const rootInit = drag.initNodes.get(descInit.rootId);
+        const rootNow = page.nodes[descInit.rootId];
+        if (!desc || !rootInit || !rootNow) return;
+        const sx = rootNow.width / Math.max(1, rootInit.width);
+        const sy = rootNow.height / Math.max(1, rootInit.height);
+        desc.x = Math.round(descInit.x * sx);
+        desc.y = Math.round(descInit.y * sy);
+        desc.width = Math.max(1, Math.round(descInit.width * sx));
+        desc.height = Math.max(1, Math.round(descInit.height * sy));
+        if (desc.type === 'text' && descInit.fontSize && e.shiftKey) {
+          desc.fontSize = Math.max(6, Math.round(descInit.fontSize * Math.min(sx, sy)));
         }
       });
 

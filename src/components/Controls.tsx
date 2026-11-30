@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { DropShadowEffect, FillStyle } from '../engine/types';
 import { KitColorToken, MATERIAL_3_KIT } from '../engine/kits';
@@ -76,12 +76,14 @@ export function CustomSelect<T extends string | number>({
 }) {
   const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>('closed');
   const [openUpward, setOpenUpward] = useState(false);
+  const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<number | null>(null);
 
   const openMenu = () => {
     if (timerRef.current) window.clearTimeout(timerRef.current);
+    window.dispatchEvent(new CustomEvent('vectorflow:close-menus', { detail: menuId }));
     const rect = rootRef.current?.getBoundingClientRect();
     if (rect) {
       const estHeight = Math.min(228, options.length * 28 + 10);
@@ -115,6 +117,18 @@ export function CustomSelect<T extends string | number>({
   }, [phase, openUpward]);
 
   useEffect(() => {
+    const onGlobalClose = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail !== menuId) {
+        if (timerRef.current) window.clearTimeout(timerRef.current);
+        setPhase('closed');
+      }
+    };
+    window.addEventListener('vectorflow:close-menus', onGlobalClose);
+    return () => window.removeEventListener('vectorflow:close-menus', onGlobalClose);
+  }, [menuId]);
+
+  useEffect(() => {
     if (phase === 'closed') return;
     const onDown = (e: PointerEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
@@ -124,10 +138,10 @@ export function CustomSelect<T extends string | number>({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closeMenu();
     };
-    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('keydown', onKey);
     return () => {
-      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('keydown', onKey);
     };
   }, [phase]);

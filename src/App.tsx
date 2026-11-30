@@ -239,6 +239,22 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const onGlobalClose = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail !== 'file-menu') {
+        if (fileTimerRef.current) window.clearTimeout(fileTimerRef.current);
+        setFileMenuPhase('closed');
+      }
+      if (detail !== 'zoom-menu') {
+        if (zoomTimerRef.current) window.clearTimeout(zoomTimerRef.current);
+        setZoomMenuPhase('closed');
+      }
+    };
+    window.addEventListener('vectorflow:close-menus', onGlobalClose);
+    return () => window.removeEventListener('vectorflow:close-menus', onGlobalClose);
+  }, []);
+
+  useEffect(() => {
     if (fileMenuPhase === 'closed' && zoomMenuPhase === 'closed' && !contextMenu) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -1199,6 +1215,7 @@ export default function App() {
                 if (fileMenuPhase === 'open') closeFileMenu();
                 else {
                   if (fileTimerRef.current) window.clearTimeout(fileTimerRef.current);
+                  window.dispatchEvent(new CustomEvent('vectorflow:close-menus', { detail: 'file-menu' }));
                   setFileMenuPhase('open');
                 }
               }}
@@ -1448,6 +1465,7 @@ export default function App() {
                 if (zoomMenuPhase === 'open') closeZoomMenu();
                 else {
                   if (zoomTimerRef.current) window.clearTimeout(zoomTimerRef.current);
+                  window.dispatchEvent(new CustomEvent('vectorflow:close-menus', { detail: 'zoom-menu' }));
                   setZoomMenuPhase('open');
                 }
               }}
