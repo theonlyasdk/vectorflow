@@ -145,7 +145,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   nudgeSmall: 1,
   nudgeLarge: 10,
   defaultPageBg: '#E8E9EC',
-  aiEnabled: true,
+  aiEnabled: false,
   aiMatchPalette: true,
   aiAutoFitCamera: true,
   aiProvider: 'builtin',

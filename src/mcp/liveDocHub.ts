@@ -53,11 +53,11 @@ export function getMcpStatePath(): string {
 export function loadMcpEnabledState(): boolean {
   try {
     const p = getMcpStatePath();
-    if (!fs.existsSync(p)) return false;
+    if (!fs.existsSync(p)) return true;
     const parsed = JSON.parse(fs.readFileSync(p, 'utf8')) as { enabled?: unknown };
-    return Boolean(parsed?.enabled);
+    return typeof parsed?.enabled === 'boolean' ? parsed.enabled : true;
   } catch {
-    return false;
+    return true;
   }
 }
 
