@@ -457,17 +457,26 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
     });
   };
 
+  const tokensMatch = (a?: KitColorToken[], b?: KitColorToken[]) =>
+    Boolean(
+      a &&
+        b &&
+        a.length === b.length &&
+        a.every((tok, idx) => tok.hex.toUpperCase() === b[idx]?.hex.toUpperCase())
+    );
+
   const matchedPreset = activeKit
-    ? COLOR_PALETTE_PRESETS.find(
-        (preset) =>
-          preset.tokens.length === activeKit.tokens.length &&
-          preset.tokens.every(
-            (pt, idx) => pt.hex.toUpperCase() === activeKit.tokens[idx]?.hex.toUpperCase()
-          )
-      )
+    ? COLOR_PALETTE_PRESETS.find((preset) => tokensMatch(preset.tokens, activeKit.tokens))
     : undefined;
 
-  const activePresetValue = matchedPreset ? matchedPreset.id : 'custom';
+  const isDefaultKitTokens =
+    !matchedPreset && Boolean(activeKit && activeBaseTokens && tokensMatch(activeBaseTokens, activeKit.tokens));
+
+  const activePresetValue = matchedPreset
+    ? matchedPreset.id
+    : isDefaultKitTokens
+      ? '__kit_default__'
+      : 'custom';
 
   const renderPaletteDots = (colors: string[]) => (
     <span className="inline-flex items-center -space-x-1 shrink-0">
@@ -481,6 +490,10 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
     </span>
   );
 
+  const hasKitDefaultInPresets = Boolean(
+    activeBaseTokens && COLOR_PALETTE_PRESETS.some((p) => tokensMatch(p.tokens, activeBaseTokens))
+  );
+
   const paletteOptions = [
     ...(activePresetValue === 'custom' && activeKit
       ? [
@@ -488,6 +501,15 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             value: 'custom',
             label: 'Custom',
             icon: renderPaletteDots(activeKit.tokens.map((t) => t.hex)),
+          },
+        ]
+      : []),
+    ...(activeKit && activeBaseTokens && !hasKitDefaultInPresets
+      ? [
+          {
+            value: '__kit_default__',
+            label: `${activeKit.name} Default`,
+            icon: renderPaletteDots(activeBaseTokens.map((t) => t.hex)),
           },
         ]
       : []),
@@ -838,6 +860,14 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                 options={paletteOptions}
                 title="Color Palette Preset"
                 onChange={(presetId) => {
+                  if (presetId === '__kit_default__' && activeBaseTokens) {
+                    onUpdateKitTokens(
+                      activeKit.id,
+                      activeBaseTokens.map((t) => ({ ...t }))
+                    );
+                    setEditingSwatch(null);
+                    return;
+                  }
                   const preset = COLOR_PALETTE_PRESETS.find((p) => p.id === presetId);
                   if (!preset) return;
                   onUpdateKitTokens(
@@ -929,7 +959,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
           <ColorPickerPopover
             color={editingToken.hex}
             headerLabel={editingToken.name}
-            swatches={COLOR_PALETTE_PRESETS[0].tokens}
+            swatches={activeBaseTokens ?? COLOR_PALETTE_PRESETS[0].tokens}
             actionLabel={store.state.selectedIds.length > 0 ? 'Apply Fill' : undefined}
             onAction={() => applyTokenColor(editingToken.hex)}
             onChangeColor={(hex) => {

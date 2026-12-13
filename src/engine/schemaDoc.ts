@@ -989,10 +989,16 @@ function normalizeBlueprint(rawInput: unknown, isRoot = false): KitNodeBlueprint
     rotation: typeof raw.rotation === 'number' ? raw.rotation : undefined,
     opacity: typeof raw.opacity === 'number' ? Math.max(0, Math.min(1, raw.opacity)) : undefined,
     cornerRadius: typeof raw.cornerRadius === 'number' ? Math.max(0, raw.cornerRadius) : undefined,
+    cornerRadii:
+      Array.isArray(raw.cornerRadii) && raw.cornerRadii.length === 4
+        ? (raw.cornerRadii.map((n) => Math.max(0, asNum(n, 0))) as [number, number, number, number])
+        : undefined,
     clipContent: typeof raw.clipContent === 'boolean' ? raw.clipContent : undefined,
+    backdropBlur: typeof raw.backdropBlur === 'number' ? Math.max(0, raw.backdropBlur) : undefined,
     fills: normalizeFills(raw.fills, rawType),
     strokes: normalizeStrokes(raw.strokes),
     shadow: shadows?.[0],
+    shadows,
     sides: rawType === 'polygon' || rawType === 'star' ? Math.max(3, Math.round(asNum(raw.sides, 5))) : undefined,
     innerRadius: rawType === 'star' ? Math.max(0.1, Math.min(0.95, asNum(raw.innerRadius, 0.45))) : undefined,
     points: rawType === 'path' ? normalizePoints(raw.points) : undefined,
@@ -1027,7 +1033,7 @@ export function normalizeGeneratedKit(rawInput: unknown): KitDefinition {
     rawTokens.length >= 3
       ? rawTokens
           .filter((t): t is Record<string, unknown> => Boolean(t && typeof t === 'object'))
-          .slice(0, 7)
+          .slice(0, 14)
           .map((t, idx) => ({
             name: asStr(t.name, `Token ${idx + 1}`),
             role: asStr(t.role, `token_${idx + 1}`).toLowerCase().replace(/[^a-z0-9_-]/g, ''),

@@ -229,6 +229,8 @@ export const circleNode = (
     strokeColor?: string;
     strokeWidth?: number;
     opacity?: number;
+    shadow?: DropShadowEffect;
+    shadows?: DropShadowEffect[];
   } = {}
 ): KitNodeBlueprint => ({
   type: 'ellipse',
@@ -238,6 +240,8 @@ export const circleNode = (
   width: size,
   height: size,
   opacity: opts.opacity ?? 1,
+  ...(opts.shadow ? { shadow: opts.shadow } : {}),
+  ...(opts.shadows ? { shadows: opts.shadows } : {}),
   fills: opts.fill ? solid(opts.fill) : [],
   strokes: opts.strokeColor ? stroke(opts.strokeColor, opts.strokeWidth ?? 1) : [],
 });

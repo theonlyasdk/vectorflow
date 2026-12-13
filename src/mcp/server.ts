@@ -1221,10 +1221,13 @@ export function createVectorFlowMcpServer(bridge: VectorFlowBridge): McpServer {
       ...(n.rotation ? { rotation: n.rotation } : {}),
       ...(n.opacity < 1 ? { opacity: n.opacity } : {}),
       ...(n.cornerRadius ? { cornerRadius: n.cornerRadius } : {}),
+      ...(n.cornerRadii ? { cornerRadii: n.cornerRadii } : {}),
       ...(n.clipContent !== undefined ? { clipContent: n.clipContent } : {}),
+      ...(n.backdropBlur !== undefined ? { backdropBlur: n.backdropBlur } : {}),
       ...(n.fills?.length ? { fills: n.fills } : {}),
       ...(n.strokes?.length ? { strokes: n.strokes } : {}),
       ...(n.shadow ? { shadow: n.shadow } : {}),
+      ...(n.shadows ? { shadows: n.shadows } : {}),
       ...(n.sides !== undefined ? { sides: n.sides } : {}),
       ...(n.innerRadius !== undefined ? { innerRadius: n.innerRadius } : {}),
       ...(n.points ? { points: n.points } : {}),
@@ -1321,7 +1324,7 @@ export function createVectorFlowMcpServer(bridge: VectorFlowBridge): McpServer {
       if (paletteId) {
         const preset = COLOR_PALETTE_PRESETS.find((p) => p.id === paletteId);
         if (preset) {
-          colorMap = buildKitColorRemap(kit.tokens, preset.tokens);
+          colorMap = buildKitColorRemap(preset.tokens, kit.tokens);
         }
       }
 

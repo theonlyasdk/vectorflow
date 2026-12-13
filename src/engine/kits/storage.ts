@@ -1,9 +1,24 @@
 import type { FillStyle, SceneNode, StrokeStyle } from '../types.ts';
 import { CUSTOM_KITS_STORAGE_KEY, CUSTOM_KIT_TOKENS_STORAGE_KEY, KitColorToken, KitDefinition, KitItemDefinition, KitNodeBlueprint, M3 } from './types';
 import { MATERIAL_3_KIT } from './material3';
+import { SHADCN_UI_KIT } from './shadcn';
+import { APPLE_HIG_KIT } from './appleHig';
+import { FLUENT_2_KIT } from './fluent2';
+import { IBM_CARBON_KIT } from './ibmCarbon';
+import { ANT_DESIGN_KIT } from './antDesign';
 import { MATERIAL_2_KIT } from './material2';
 import { WIREFRAME_KIT } from './wireframe';
-export const BUILTIN_KITS: KitDefinition[] = [MATERIAL_3_KIT, MATERIAL_2_KIT, WIREFRAME_KIT];
+
+export const BUILTIN_KITS: KitDefinition[] = [
+  MATERIAL_3_KIT,
+  SHADCN_UI_KIT,
+  APPLE_HIG_KIT,
+  FLUENT_2_KIT,
+  IBM_CARBON_KIT,
+  ANT_DESIGN_KIT,
+  MATERIAL_2_KIT,
+  WIREFRAME_KIT,
+];
 
 function loadTokenOverrides(): Record<string, KitColorToken[]> {
   try {
@@ -86,44 +101,81 @@ export function buildKitColorRemap(
   const base = baseTokens && baseTokens.length > 0 ? baseTokens : MATERIAL_3_KIT.tokens;
   const map: Record<string, string> = {};
   const byRole = new Map<string, string>();
-  for (let i = 0; i < Math.min(base.length, tokens.length); i++) {
-    const bHex = base[i].hex.toUpperCase();
-    const cHex = tokens[i].hex.toUpperCase();
-    byRole.set(base[i].role, cHex);
-    if (bHex !== cHex) {
+  const targetByRole = new Map<string, KitColorToken>();
+  for (const t of tokens) {
+    targetByRole.set(t.role, t);
+  }
+
+  for (let i = 0; i < base.length; i++) {
+    const bTok = base[i];
+    const tTok = targetByRole.get(bTok.role) ?? tokens[i];
+    if (!tTok) continue;
+    const bHex = bTok.hex.toUpperCase();
+    const cHex = tTok.hex.toUpperCase();
+    byRole.set(bTok.role, cHex);
+    if (bHex !== cHex && map[bHex] === undefined) {
       map[bHex] = cHex;
     }
   }
   if (Object.keys(map).length === 0) return undefined;
 
-  // Derived Botanical Sage shades -> dynamically track live palette roles
-  const primary = byRole.get('primary');
-  const primarySoft = byRole.get('primary-soft');
-  const surface = byRole.get('surface');
-  const outline = byRole.get('outline');
-  const error = byRole.get('error');
+  const isM3Base = base.some(
+    (t) => t.role === 'primary' && t.hex.toUpperCase() === M3.primary.toUpperCase()
+  );
 
-  if (primary && primary !== M3.primary.toUpperCase()) {
-    map[M3.mediaMoss.toUpperCase()] = mixHex(primary, '#FFFFFF', 0.14);
-    map[M3.tooltipBg.toUpperCase()] = mixHex(primary, '#191C18', 0.55);
+  if (isM3Base) {
+    // Derived Botanical Sage shades -> dynamically track live palette roles
+    const primary = byRole.get('primary');
+    const primarySoft = byRole.get('primary-soft');
+    const surface = byRole.get('surface');
+    const outline = byRole.get('outline');
+    const error = byRole.get('error');
+
+    if (primary && primary !== M3.primary.toUpperCase()) {
+      map[M3.mediaMoss.toUpperCase()] = mixHex(primary, '#FFFFFF', 0.14);
+      map[M3.tooltipBg.toUpperCase()] = mixHex(primary, '#191C18', 0.55);
+    }
+    if (primarySoft && primarySoft !== M3.primarySoft.toUpperCase()) {
+      map[M3.snackbarAction.toUpperCase()] = mixHex(primarySoft, '#FFFFFF', 0.25);
+    }
+    if (error && error !== M3.error.toUpperCase()) {
+      map[M3.errorDark.toUpperCase()] = mixHex(error, '#000000', 0.28);
+    }
+    if ((surface && surface !== M3.surface.toUpperCase()) || (outline && outline !== M3.outline.toUpperCase())) {
+      map[M3.outlineVariant.toUpperCase()] = mixHex(
+        surface || M3.surface,
+        outline || M3.outline,
+        0.38
+      );
+    }
+    const surfaceToken = targetByRole.get('surface');
+    if (surfaceToken && surface && surface !== M3.surface.toUpperCase()) {
+      map[M3.onSurface.toUpperCase()] = surfaceToken.onHex;
+      map[M3.onSurfaceVariant.toUpperCase()] = mixHex(surfaceToken.onHex, surfaceToken.hex, 0.28);
+    }
+    return map;
   }
-  if (primarySoft && primarySoft !== M3.primarySoft.toUpperCase()) {
-    map[M3.snackbarAction.toUpperCase()] = mixHex(primarySoft, '#FFFFFF', 0.25);
-  }
-  if (error && error !== M3.error.toUpperCase()) {
-    map[M3.errorDark.toUpperCase()] = mixHex(error, '#000000', 0.28);
-  }
-  if ((surface && surface !== M3.surface.toUpperCase()) || (outline && outline !== M3.outline.toUpperCase())) {
-    map[M3.outlineVariant.toUpperCase()] = mixHex(
-      surface || M3.surface,
-      outline || M3.outline,
-      0.38
-    );
-  }
-  const surfaceToken = tokens.find((t) => t.role === 'surface');
-  if (surfaceToken && surface && surface !== M3.surface.toUpperCase()) {
-    map[M3.onSurface.toUpperCase()] = surfaceToken.onHex;
-    map[M3.onSurfaceVariant.toUpperCase()] = mixHex(surfaceToken.onHex, surfaceToken.hex, 0.28);
+
+  // Generic semantic foreground remapping for all kits
+  const baseSurface = base.find((t) => t.role === 'surface');
+  const targetSurface = targetByRole.get('surface');
+  if (
+    baseSurface &&
+    targetSurface &&
+    baseSurface.hex.toUpperCase() !== targetSurface.hex.toUpperCase()
+  ) {
+    const bOn = baseSurface.onHex.toUpperCase();
+    const tOn = targetSurface.onHex.toUpperCase();
+    if (bOn !== tOn && map[bOn] === undefined) {
+      map[bOn] = tOn;
+    }
+    const baseOutline = base.find((t) => t.role === 'outline');
+    if (baseOutline) {
+      const bMuted = baseOutline.onHex.toUpperCase();
+      if (bMuted !== bOn && bMuted !== '#FFFFFF' && map[bMuted] === undefined) {
+        map[bMuted] = mixHex(targetSurface.onHex, targetSurface.hex, 0.34);
+      }
+    }
   }
   return map;
 }
@@ -182,9 +234,15 @@ export function instantiateKitItem(
       blendMode: 'source-over',
       fills,
       strokes,
-      shadows: bp.shadow ? [{ ...bp.shadow }] : undefined,
+      shadows: bp.shadows
+        ? bp.shadows.map((s) => ({ ...s }))
+        : bp.shadow
+          ? [{ ...bp.shadow }]
+          : undefined,
       cornerRadius: bp.cornerRadius ?? 0,
+      ...(bp.cornerRadii ? { cornerRadii: [...bp.cornerRadii] as [number, number, number, number] } : {}),
       clipContent: bp.clipContent,
+      ...(bp.backdropBlur !== undefined ? { backdropBlur: bp.backdropBlur } : {}),
       sides: bp.sides,
       innerRadius: bp.innerRadius,
       points: bp.points ? JSON.parse(JSON.stringify(bp.points)) : undefined,

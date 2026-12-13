@@ -1,10 +1,40 @@
 import { ColorPalettePreset } from './types';
 import { MATERIAL_3_KIT } from './material3';
+import { SHADCN_UI_KIT } from './shadcn';
+import { APPLE_HIG_KIT } from './appleHig';
+import { FLUENT_2_KIT } from './fluent2';
+import { IBM_CARBON_KIT } from './ibmCarbon';
+import { ANT_DESIGN_KIT } from './antDesign';
 export const COLOR_PALETTE_PRESETS: ColorPalettePreset[] = [
   {
     id: 'botanical-sage',
     name: 'Botanical Sage',
     tokens: MATERIAL_3_KIT.tokens.map((t) => ({ ...t })),
+  },
+  {
+    id: 'shadcn-zinc',
+    name: 'shadcn/ui Zinc',
+    tokens: SHADCN_UI_KIT.tokens.map((t) => ({ ...t })),
+  },
+  {
+    id: 'apple-hig-ios',
+    name: 'Apple HIG iOS',
+    tokens: APPLE_HIG_KIT.tokens.map((t) => ({ ...t })),
+  },
+  {
+    id: 'fluent-2-light',
+    name: 'Microsoft Fluent 2',
+    tokens: FLUENT_2_KIT.tokens.map((t) => ({ ...t })),
+  },
+  {
+    id: 'ibm-carbon-white',
+    name: 'IBM Carbon White',
+    tokens: IBM_CARBON_KIT.tokens.map((t) => ({ ...t })),
+  },
+  {
+    id: 'ant-design-5',
+    name: 'Ant Design 5',
+    tokens: ANT_DESIGN_KIT.tokens.map((t) => ({ ...t })),
   },
   {
     id: 'm3-baseline',
