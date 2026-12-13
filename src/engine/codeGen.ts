@@ -9,6 +9,7 @@ import {
   TextStyle,
 } from './types';
 import { getPolygonVertices, getStarVertices } from './math';
+import { hexToRgb } from './colorUtils';
 
 export type CodeExportFormat = 'tailwind' | 'css' | 'react';
 
@@ -40,9 +41,7 @@ function hexToRgbaCss(hex: string, opacity: number): string {
   if (opacity >= 0.995) return hex.toUpperCase();
   const clean = hex.replace('#', '');
   if (clean.length !== 6) return hex;
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
+  const { r, g, b } = hexToRgb(hex);
   return `rgba(${r}, ${g}, ${b}, ${Number(opacity.toFixed(2))})`;
 }
 

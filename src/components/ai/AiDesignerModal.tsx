@@ -36,112 +36,17 @@ import { GroundingData } from './aiTypes';
 import { GroundingSourcesPanel } from './GroundingSourcesPanel';
 /* 2. AI DESIGNER & ELEMENT MODIFIER MODAL                                    */
 /* -------------------------------------------------------------------------- */
-export type AiTargetMode = 'page' | 'project' | 'kit' | 'modify';
-
-export interface ModifyElementsPayload {
-  rootIds: string[];
-  nodes: Record<string, import('../../engine/types').SceneNode>;
-  parentBounds?: { width: number; height: number } | null;
-  summaryLabel: string;
-}
-
-interface AiErrorState {
-  message: string;
-  code?: string;
-  retryable?: boolean;
-}
-
-const LOADING_PHASES: Record<AiTargetMode, string[]> = {
-  page: [
-    'Composing artboard frames & grid...',
-    'Synthesizing cards & vector geometry...',
-    'Applying typography & color tokens...',
-    'Validating layer hierarchy...',
-  ],
-  project: [
-    'Structuring multi-page flow...',
-    'Laying out screen frames & navigation...',
-    'Populating components & typography...',
-    'Finalizing project document...',
-  ],
-  kit: [
-    'Mapping semantic color tokens...',
-    'Building reusable component trees...',
-    'Refining spacing, radii & labels...',
-    'Finalizing component kit...',
-  ],
-  modify: [
-    'Inspecting selected element geometry...',
-    'Applying layout & style updates...',
-    'Refining fills, typography & radii...',
-    'Preserving coordinates & parent links...',
-  ],
-};
-
-const OPTIMISTIC_LAYERS: Record<AiTargetMode, string[]> = {
-  page: ['Artboard Frame', 'Header & Navigation', 'Primary Content Cards', 'Vector & Typography'],
-  project: ['Project Metadata', 'Screen 1 Layout', 'Screen 2 Layout', 'Shared Styles & Tokens'],
-  kit: ['Color Token Palette', 'Button & Badge Variants', 'Card & Input Blueprints', 'Component Bounds'],
-  modify: ['Target Bounds & Anchor', 'Fill & Stroke Pass', 'Typography & Contrast', 'Subtree Validation'],
-};
-
-const PROMPT_PRESETS: Record<AiTargetMode, { label: string; prompt: string }[]> = {
-  page: [
-    {
-      label: 'Fintech wallet',
-      prompt: 'Mobile fintech wallet home screen with balance card, quick actions, and transaction list',
-    },
-    {
-      label: 'SaaS dashboard',
-      prompt: 'Desktop SaaS analytics dashboard with sidebar, 3 KPI cards, and revenue chart card',
-    },
-    {
-      label: 'Launch hero',
-      prompt: 'Editorial product launch hero section with geometric vector badges and primary CTA',
-    },
-  ],
-  project: [
-    {
-      label: 'Fitness app (2 pages)',
-      prompt: '2-page mobile fitness tracker app: Activity Summary and Workout Detail screens',
-    },
-    {
-      label: 'Portfolio site (2 pages)',
-      prompt: '2-page minimal portfolio site: Landing Hero and Case Study Grid',
-    },
-  ],
-  kit: [
-    {
-      label: 'SaaS UI kit',
-      prompt: 'Modern SaaS UI component kit: Primary/Outline buttons, KPI card, status badge, search bar, and nav pill',
-    },
-    {
-      label: 'Smart home kit',
-      prompt: 'Smart home dashboard widgets kit: thermostat card, light toggle tile, scene pill, and energy card',
-    },
-  ],
-  modify: [
-    {
-      label: 'Soft shadows & palette',
-      prompt: 'Restyle with modern soft shadows, rounded corners, and active palette colors',
-    },
-    {
-      label: 'Polished UI card',
-      prompt: 'Convert into a polished UI card with badge, crisp typography hierarchy, and CTA button',
-    },
-    {
-      label: 'Sleek dark look',
-      prompt: 'Switch to dark sleek look with subtle gradient fill and 1px hairline border',
-    },
-  ],
-};
-
-const DEFAULT_AI_CONFIG: AiProviderConfig = {
-  provider: DEFAULT_PREFERENCES.aiProvider,
-  model: DEFAULT_PREFERENCES.aiModel,
-  baseUrl: DEFAULT_PREFERENCES.aiBaseUrl,
-  apiKey: DEFAULT_PREFERENCES.aiApiKey,
-};
+import {
+  type AiErrorState,
+  type AiTargetMode,
+  DEFAULT_AI_CONFIG,
+  LOADING_PHASES,
+  type ModifyElementsPayload,
+  OPTIMISTIC_LAYERS,
+  PROMPT_PRESETS,
+} from './aiDesignerPresets';
+import { AiLoadingPreview } from './AiLoadingPreview';
+export type { AiTargetMode, ModifyElementsPayload };
 
 export const AiDesignerModal: React.FC<{
   initialMode?: AiTargetMode;
@@ -937,190 +842,24 @@ export const AiDesignerModal: React.FC<{
 
             {/* Optimistic Loading Preview */}
             {loading && (
-              <div className="p-3 rounded-[0.5em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] space-y-2.5">
-                <div className="flex items-center justify-between gap-2 text-[0.9167rem]">
-                  <span className="flex items-center gap-1.5 text-[var(--text-primary)] font-medium truncate">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] animate-pulse shrink-0" />
-                    <span className="truncate">
-                      {isGeminiProvider && useSearchGrounding
-                        ? 'Searching Google & composing layout...'
-                        : phaseLabel}
-                    </span>
-                  </span>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="inline-flex items-center min-h-[24px] font-mono-num text-[0.8333rem] text-[var(--text-secondary)] px-1.5 rounded-[0.3333em] bg-[var(--bg-panel)] border border-[var(--border-hairline)] max-w-[11.6667rem]">
-                      <span className="min-w-0 truncate py-1 [text-box:trim-both_cap_alphabetic]">
-                        {isGeminiProvider && useSearchGrounding
-                          ? 'gemini-4-hydrogen'
-                          : effectiveConfig.model || activePreset.defaultModel}
-                      </span>
-                    </span>
-                    <span className="font-mono-num text-[0.875rem] text-[var(--text-muted)]">
-                      {elapsedSec}s
-                    </span>
-                  </div>
-                </div>
-
-                {/* Progress Bar */}
-                <div className="h-1.5 w-full rounded-full bg-[var(--bg-input)] overflow-hidden">
-                  <div
-                    style={{ width: `${progressPct}%` }}
-                    className="h-full rounded-full bg-[var(--accent)] ai-shimmer-btn transition-[width] duration-300 ease-out"
-                  />
-                </div>
-
-                {/* Optimistic Visual Wireframe + Live Synthesis Steps */}
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-0.5">
-                  <div className="sm:col-span-7 p-2.5 rounded-[0.4167em] bg-[var(--bg-panel)] border border-[var(--border-hairline)] space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[0.8333rem] font-medium text-[var(--text-secondary)] truncate">
-                        {prompt.trim().slice(0, 48) || 'Drafting layout'}
-                        {prompt.trim().length > 48 ? '...' : ''}
-                      </span>
-                      <span className="font-mono-num text-[0.7917rem] text-[var(--accent)] shrink-0">
-                        {mode.toUpperCase()}
-                      </span>
-                    </div>
-
-                    {mode === 'kit' ? (
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {['Button', 'KPI Card', 'Badge', 'Input', 'Nav Tile', 'Alert'].map((label, idx) => {
-                          const ready = phaseIdx > Math.floor(idx / 2);
-                          return (
-                            <div
-                              key={label}
-                              className={`p-1.5 rounded-[0.3333em] border transition-colors ${
-                                ready
-                                  ? 'border-[var(--accent)]/40 bg-[var(--bg-surface)]'
-                                  : 'border-[var(--border-hairline)] bg-[var(--bg-input)]'
-                              } space-y-1`}
-                            >
-                              <div
-                                className={`h-4 rounded-[0.25em] ${ready ? '' : 'ai-skeleton'}`}
-                                style={ready ? { backgroundColor: idx % 2 === 0 ? paletteAccentHex : paletteSecondaryHex, opacity: 0.25 } : undefined}
-                              />
-                              <div className="text-[0.7917rem] text-[var(--text-muted)] truncate">{label}</div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : mode === 'project' ? (
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {['Screen 1', 'Screen 2'].map((screen, idx) => {
-                          const active = phaseIdx >= idx + 1;
-                          return (
-                            <div
-                              key={screen}
-                              className={`p-2 rounded-[0.3333em] border space-y-1.5 transition-colors ${
-                                active
-                                  ? 'border-[var(--accent)]/40 bg-[var(--bg-surface)]'
-                                  : 'border-[var(--border-hairline)] bg-[var(--bg-input)]'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between">
-                                <span className="text-[0.7917rem] font-medium text-[var(--text-secondary)]">{screen}</span>
-                                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: active ? paletteAccentHex : 'var(--border-strong)' }} />
-                              </div>
-                              <div className={`h-7 rounded-[0.25em] ${active ? 'bg-[var(--accent-soft)]' : 'ai-skeleton'}`} />
-                              <div className="grid grid-cols-2 gap-1">
-                                <div className="h-3.5 rounded-[0.1667em] ai-skeleton" />
-                                <div className="h-3.5 rounded-[0.1667em] ai-skeleton" />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : mode === 'modify' ? (
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2 p-1.5 rounded-[0.3333em] bg-[var(--bg-surface)] border border-[var(--border-hairline)]">
-                          <div
-                            className="w-8 h-8 rounded-[0.3333em] shrink-0 ai-shimmer-surface border border-[var(--accent)]/40"
-                            style={{ backgroundColor: paletteAccentHex, opacity: 0.25 }}
-                          />
-                          <div className="flex-1 min-w-0 space-y-1">
-                            <div className="text-[0.875rem] font-medium text-[var(--text-primary)] truncate">
-                              {targetElements?.summaryLabel || 'Selected Layer'}
-                            </div>
-                            <div className="h-2 w-2/3 rounded-[0.1667em] ai-skeleton" />
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-3 gap-1.5">
-                          <div className="h-5 rounded-[0.25em] ai-skeleton" />
-                          <div className="h-5 rounded-[0.25em] ai-skeleton" />
-                          <div className="h-5 rounded-[0.25em] ai-skeleton" />
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="space-y-1.5">
-                        <div
-                          className={`h-9 rounded-[0.3333em] border flex items-center px-2 justify-between transition-colors ${
-                            phaseIdx >= 1
-                              ? 'border-[var(--accent)]/40 bg-[var(--accent-soft)]'
-                              : 'border-[var(--border-hairline)] ai-skeleton'
-                          }`}
-                        >
-                          <span className="h-2.5 w-20 rounded-[0.1667em] bg-[var(--bg-panel)]/80" />
-                          <span
-                            className="h-4 w-12 rounded-[0.25em]"
-                            style={{ backgroundColor: paletteAccentHex, opacity: phaseIdx >= 1 ? 0.8 : 0.2 }}
-                          />
-                        </div>
-                        <div className="grid grid-cols-3 gap-1.5">
-                          {[0, 1, 2].map((idx) => (
-                            <div
-                              key={idx}
-                              className={`h-8 rounded-[0.3333em] border transition-colors ${
-                                phaseIdx >= 2
-                                  ? 'border-[var(--accent)]/30 bg-[var(--bg-surface)]'
-                                  : 'border-[var(--border-hairline)] ai-skeleton'
-                              }`}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Optimistic Layer Stream */}
-                  <div className="sm:col-span-5 p-2.5 rounded-[0.4167em] bg-[var(--bg-panel)] border border-[var(--border-hairline)] flex flex-col justify-between gap-1.5">
-                    <div className="text-[0.8333rem] font-medium text-[var(--text-muted)] uppercase tracking-wide">
-                      Synthesis Queue
-                    </div>
-                    <div className="space-y-1.5">
-                      {optimisticSteps.map((stepLabel, idx) => {
-                        const done = idx < phaseIdx;
-                        const active = idx === phaseIdx;
-                        return (
-                          <div key={stepLabel} className="flex items-center gap-1.5 text-[0.875rem]">
-                            <span
-                              className={`w-3.5 h-3.5 rounded-[0.25em] flex items-center justify-center shrink-0 ${
-                                done
-                                  ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                                  : active
-                                    ? 'bg-[var(--accent)] text-white animate-pulse'
-                                    : 'bg-[var(--bg-input)] border border-[var(--border-hairline)]'
-                              }`}
-                            >
-                              {done && <IconCheck className="w-2.5 h-2.5" />}
-                            </span>
-                            <span
-                              className={`truncate ${
-                                done
-                                  ? 'text-[var(--text-primary)]'
-                                  : active
-                                    ? 'text-[var(--text-primary)] font-medium'
-                                    : 'text-[var(--text-muted)]'
-                              }`}
-                            >
-                              {stepLabel}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <AiLoadingPreview
+                mode={mode}
+                prompt={prompt}
+                phaseIdx={phaseIdx}
+                phaseLabel={phaseLabel}
+                progressPct={progressPct}
+                elapsedSec={elapsedSec}
+                modelLabel={
+                  isGeminiProvider && useSearchGrounding
+                    ? 'gemini-4-hydrogen'
+                    : effectiveConfig.model || activePreset.defaultModel
+                }
+                isSearchGrounding={isGeminiProvider && useSearchGrounding}
+                paletteAccentHex={paletteAccentHex}
+                paletteSecondaryHex={paletteSecondaryHex}
+                optimisticSteps={optimisticSteps}
+                targetElements={targetElements}
+              />
             )}
 
             {/* Inline Error State with Retry */}
@@ -1252,4 +991,5 @@ export const AiDesignerModal: React.FC<{
 };
 
 export const GeminiAiModal = AiDesignerModal;
+
 

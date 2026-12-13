@@ -1,0 +1,685 @@
+import React from 'react';
+import {
+  applyMatrix,
+  computeSmartGuides,
+  getLocalMatrix,
+  getParentWorldMatrix,
+  getSelectionBounds,
+  getWorldBounds,
+  getWorldMatrix,
+  hitTestHandles,
+  hitTestPage,
+  invertMatrix,
+  pointInPolygon,
+  RAD_TO_DEG,
+  rectsIntersect,
+  screenToWorld,
+} from '../../engine/math';
+import { paintRasterStroke, sampleCanvasHex, serializeRasterCanvas } from '../../engine/renderer';
+import { applyAxisConstraint } from '../../engine/store';
+import { DEFAULT_CONSTRAINTS, ENGINE_CONSTANTS, LayoutConstraints, NodeType, PathPoint, Point2D } from '../../engine/types';
+import {
+  buildArrowGeometry,
+  CanvasPointerCtx,
+  cursorForHandle,
+  cursorForTool,
+  rdpSimplify,
+  smoothPathPoints,
+  snapAngle45,
+} from './canvasHelpers';
+
+export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTMLDivElement>): void {
+    const screenPt = ctx.getLocalScreenPt(e.clientX, e.clientY);
+    ctx.pointerScreenRef.current = screenPt;
+
+    // Two-finger pinch zoom
+    if (ctx.activePointersRef.current.has(e.pointerId)) {
+      ctx.activePointersRef.current.set(e.pointerId, screenPt);
+    }
+    if (ctx.activePointersRef.current.size === 2 && ctx.pinchStartRef.current) {
+      const pts = Array.from(ctx.activePointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      const ps = ctx.pinchStartRef.current;
+      const ratio = dist / Math.max(1, ps.dist);
+      const nextZoom = Math.max(
+        ENGINE_CONSTANTS.MIN_ZOOM,
+        Math.min(ENGINE_CONSTANTS.MAX_ZOOM, ps.zoom * ratio)
+      );
+      const wx = (ps.mid.x - ps.camX) / ps.zoom;
+      const wy = (ps.mid.y - ps.camY) / ps.zoom;
+      ctx.store.setCamera(
+        {
+          zoom: nextZoom,
+          x: mid.x - wx * nextZoom,
+          y: mid.y - wy * nextZoom,
+        },
+        true
+      );
+      return;
+    }
+
+    const page = ctx.store.getActivePage();
+    const cam = page.camera;
+    const worldPt = screenToWorld(screenPt.x, screenPt.y, cam);
+    const drag = ctx.dragRef.current;
+
+    if (drag.kind === 'none') {
+      ctx.altHeldRef.current = e.altKey;
+      // Hover detection & dynamic handle cursor
+      if (ctx.store.state.activeTool === 'select' && !ctx.spaceHeldRef.current) {
+        const hHit = hitTestHandles(page, ctx.store.state.selectedIds, screenPt, cam);
+        if (hHit) {
+          ctx.setCursorStyle(cursorForHandle(hHit.type));
+        } else {
+          ctx.setCursorStyle('default');
+        }
+        const hov = hitTestPage(page, worldPt, cam.zoom, { deep: e.altKey || e.metaKey || e.ctrlKey });
+        const hovChanged = hov !== ctx.store.state.hoveredId;
+        if (hovChanged) {
+          ctx.store.state.hoveredId = hov;
+        }
+        if (e.altKey) {
+          ctx.updateAltMeasure();
+        } else {
+          if (ctx.store.state.guides.some((g) => g.kind === 'measure' || g.kind === 'measure-ext')) {
+            ctx.store.state.guides = [];
+            ctx.store.emit(false);
+          } else if (hovChanged) {
+            ctx.store.emit(false);
+          }
+        }
+      } else if (
+        ctx.store.state.activeTool === 'brush' ||
+        ctx.store.state.activeTool === 'eraser' ||
+        ctx.store.state.penDraft
+      ) {
+        ctx.store.emit(false);
+      }
+      return;
+    }
+
+    if (drag.kind === 'protoNoodle') {
+      ctx.store.state.prototypeDraft = { sourceId: drag.sourceId, currentWorld: worldPt };
+      ctx.store.emit(false);
+      return;
+    }
+
+    if (drag.kind === 'pan') {
+      ctx.store.setCamera(
+        {
+          x: drag.camX + (screenPt.x - drag.startX),
+          y: drag.camY + (screenPt.y - drag.startY),
+        },
+        false
+      );
+      return;
+    }
+
+    if (drag.kind === 'paint') {
+      const rNode = page.nodes[drag.rasterId];
+      if (!rNode) return;
+      const inv = invertMatrix(getWorldMatrix(page, drag.rasterId));
+      const localPt = applyMatrix(inv, worldPt);
+      paintRasterStroke(rNode, drag.lastLocal, localPt, ctx.store.state.brush, drag.isEraser);
+      drag.lastLocal = localPt;
+      ctx.store.emit(false);
+      return;
+    }
+
+    if (drag.kind === 'lasso') {
+      const last = drag.points[drag.points.length - 1];
+      if (Math.hypot(worldPt.x - last.x, worldPt.y - last.y) >= 4 / cam.zoom) {
+        drag.points.push(worldPt);
+        ctx.store.emit(false);
+      }
+      return;
+    }
+
+    if (drag.kind === 'pencil') {
+      const last = drag.points[drag.points.length - 1];
+      if (Math.hypot(worldPt.x - last.x, worldPt.y - last.y) >= 3 / cam.zoom) {
+        drag.points.push(worldPt);
+        ctx.store.emit(false);
+      }
+      return;
+    }
+
+    if (drag.kind === 'measure') {
+      const endPt = e.shiftKey ? snapAngle45(drag.start, worldPt) : worldPt;
+      drag.end = endPt;
+      ctx.rulerLineRef.current = { start: drag.start, end: endPt };
+      ctx.store.emit(false);
+      return;
+    }
+
+    if (drag.kind === 'create') {
+      const n = page.nodes[drag.nodeId];
+      if (!n) return;
+      if (drag.tool === 'arrow') {
+        const endPt = e.shiftKey ? snapAngle45(drag.startWorld, worldPt) : worldPt;
+        const geom = buildArrowGeometry(drag.startWorld, endPt);
+        n.x = geom.x;
+        n.y = geom.y;
+        n.width = geom.width;
+        n.height = geom.height;
+        n.points = geom.points;
+        ctx.store.emit(false);
+        return;
+      }
+      let dx = worldPt.x - drag.startWorld.x;
+      let dy = worldPt.y - drag.startWorld.y;
+      if (e.shiftKey && drag.tool !== 'line') {
+        const side = Math.max(Math.abs(dx), Math.abs(dy));
+        dx = Math.sign(dx || 1) * side;
+        dy = Math.sign(dy || 1) * side;
+      }
+      if (drag.tool === 'line') {
+        n.x = Math.round(drag.startWorld.x);
+        n.y = Math.round(drag.startWorld.y);
+        n.width = Math.round(dx);
+        n.height = Math.round(dy);
+      } else if (e.altKey) {
+        n.x = Math.round(drag.startWorld.x - Math.abs(dx));
+        n.y = Math.round(drag.startWorld.y - Math.abs(dy));
+        n.width = Math.max(1, Math.round(Math.abs(dx) * 2));
+        n.height = Math.max(1, Math.round(Math.abs(dy) * 2));
+      } else {
+        n.x = Math.round(Math.min(drag.startWorld.x, drag.startWorld.x + dx));
+        n.y = Math.round(Math.min(drag.startWorld.y, drag.startWorld.y + dy));
+        n.width = Math.max(1, Math.round(Math.abs(dx)));
+        n.height = Math.max(1, Math.round(Math.abs(dy)));
+      }
+      ctx.store.emit(false);
+      return;
+    }
+
+    if (drag.kind === 'marquee') {
+      const x = Math.min(drag.startWorld.x, worldPt.x);
+      const y = Math.min(drag.startWorld.y, worldPt.y);
+      const width = Math.abs(worldPt.x - drag.startWorld.x);
+      const height = Math.abs(worldPt.y - drag.startWorld.y);
+      ctx.store.state.marquee = { x, y, width, height };
+      ctx.store.emit(false);
+      return;
+    }
+
+    if (drag.kind === 'move') {
+      // Alt+drag duplicate on first significant movement
+      if (e.altKey && !drag.duplicated && Math.hypot(worldPt.x - drag.startWorld.x, worldPt.y - drag.startWorld.y) > 3 / cam.zoom) {
+        drag.duplicated = true;
+        const created = ctx.store.duplicateSelection(0, 0);
+        const newOrigins = new Map<string, { x: number; y: number }>();
+        for (const id of created) {
+          const n = ctx.store.getActivePage().nodes[id];
+          if (n) newOrigins.set(id, { x: n.x, y: n.y });
+        }
+        drag.origins = newOrigins;
+      }
+
+      let dx = worldPt.x - drag.startWorld.x;
+      let dy = worldPt.y - drag.startWorld.y;
+      if (e.shiftKey) {
+        if (Math.abs(dx) > Math.abs(dy)) dy = 0;
+        else dx = 0;
+      }
+
+      // Tentatively position nodes
+      drag.origins.forEach((orig, id) => {
+        const n = page.nodes[id];
+        if (n) {
+          n.x = Math.round(orig.x + dx);
+          n.y = Math.round(orig.y + dy);
+        }
+      });
+
+      // Smart guides & snapping (disabled in Preferences or when Ctrl/Cmd held)
+      if (ctx.snapToGuides && !e.ctrlKey && !e.metaKey) {
+        const ids = Array.from(drag.origins.keys());
+        const movingBounds = getSelectionBounds(page, ids);
+        if (movingBounds) {
+          const snap = computeSmartGuides(page, new Set(ids), movingBounds, cam.zoom, ctx.snapThresholdPx);
+          if (snap.dx !== 0 || snap.dy !== 0) {
+            ids.forEach((id) => {
+              const n = page.nodes[id];
+              if (n) {
+                n.x = Math.round(n.x + snap.dx);
+                n.y = Math.round(n.y + snap.dy);
+              }
+            });
+          }
+          ctx.store.state.guides = snap.guides;
+        }
+      } else {
+        ctx.store.state.guides = [];
+      }
+
+      ctx.store.emit(false);
+      return;
+    }
+
+    if (drag.kind === 'rotate') {
+      const node = page.nodes[drag.nodeId];
+      if (!node) return;
+      const curAngle =
+        Math.atan2(worldPt.y - drag.centerWorld.y, worldPt.x - drag.centerWorld.x) * RAD_TO_DEG;
+      let nextRot = drag.initRotation + (curAngle - drag.startAngle);
+      if (e.shiftKey) {
+        nextRot = Math.round(nextRot / 15) * 15;
+      } else {
+        nextRot = Math.round(nextRot);
+      }
+      node.rotation = ((nextRot % 360) + 360) % 360;
+      ctx.store.emit(false);
+      return;
+    }
+
+    if (drag.kind === 'resize') {
+      const hType = drag.handle.type;
+      const dx = worldPt.x - drag.startWorld.x;
+      const dy = worldPt.y - drag.startWorld.y;
+
+      // Special parametric handles (single node)
+      if (drag.handle.nodeId && (hType === 'radius' || hType === 'star-inner' || hType === 'polygon-sides' || hType === 'al-gap' || hType === 'al-pad-x' || hType === 'al-pad-y')) {
+        const n = page.nodes[drag.handle.nodeId];
+        const init = drag.initNodes.get(drag.handle.nodeId);
+        if (!n || !init) return;
+        if (hType === 'radius') {
+          const maxR = Math.min(n.width, n.height) / 2;
+          n.cornerRadius = Math.max(0, Math.min(maxR, Math.round(init.cornerRadius + (dx + dy) * 0.5)));
+        } else if (hType === 'star-inner') {
+          const ratio = (init.innerRadius ?? 0.42) + (dx - dy) / Math.max(40, n.width);
+          n.innerRadius = Number(Math.max(0.1, Math.min(0.92, ratio)).toFixed(2));
+        } else if (hType === 'polygon-sides') {
+          const sides = Math.round((init.sides ?? 3) + dx / 18);
+          n.sides = Math.max(3, Math.min(16, sides));
+        } else if (hType === 'al-gap' && n.autoLayout) {
+          const delta = n.autoLayout.mode === 'horizontal' ? dx : dy;
+          n.autoLayout.gap = Math.max(0, Math.round((init.gap ?? 12) + delta));
+          ctx.store.reflowAutoLayout(page, n.id);
+        } else if (hType === 'al-pad-x' && n.autoLayout) {
+          const pad = Math.max(0, Math.round((init.padX ?? 16) + dx));
+          n.autoLayout.paddingLeft = pad;
+          n.autoLayout.paddingRight = pad;
+          ctx.store.reflowAutoLayout(page, n.id);
+        } else if (hType === 'al-pad-y' && n.autoLayout) {
+          const pad = Math.max(0, Math.round((init.padY ?? 16) + dy));
+          n.autoLayout.paddingTop = pad;
+          n.autoLayout.paddingBottom = pad;
+          ctx.store.reflowAutoLayout(page, n.id);
+        }
+        ctx.store.emit(false);
+        return;
+      }
+
+      // Standard 8-direction resize
+      const ib = drag.initBounds;
+      let newX = ib.x;
+      let newY = ib.y;
+      let newW = ib.width;
+      let newH = ib.height;
+
+      if (hType.includes('e')) newW = Math.max(2, ib.width + dx);
+      if (hType.includes('s')) newH = Math.max(2, ib.height + dy);
+      if (hType.includes('w')) {
+        const clampedDx = Math.min(dx, ib.width - 2);
+        newX = ib.x + clampedDx;
+        newW = ib.width - clampedDx;
+      }
+      if (hType.includes('n')) {
+        const clampedDy = Math.min(dy, ib.height - 2);
+        newY = ib.y + clampedDy;
+        newH = ib.height - clampedDy;
+      }
+
+      const anyAspectLocked = Array.from(drag.initNodes.keys()).some(
+        (id) => page.nodes[id]?.lockAspectRatio
+      );
+      if ((e.shiftKey || anyAspectLocked) && ib.width > 0 && ib.height > 0) {
+        const aspect = ib.width / ib.height;
+        if (newW / newH > aspect) newW = newH * aspect;
+        else newH = newW / aspect;
+      }
+
+      if (drag.initNodes.size === 1) {
+        const [onlyId] = Array.from(drag.initNodes.keys());
+        const onlyNode = page.nodes[onlyId];
+        if (onlyNode) {
+          if (typeof onlyNode.minWidth === 'number') newW = Math.max(onlyNode.minWidth, newW);
+          if (typeof onlyNode.maxWidth === 'number') newW = Math.min(onlyNode.maxWidth, newW);
+          if (typeof onlyNode.minHeight === 'number') newH = Math.max(onlyNode.minHeight, newH);
+          if (typeof onlyNode.maxHeight === 'number') newH = Math.min(onlyNode.maxHeight, newH);
+        }
+      }
+
+      const scaleX = newW / Math.max(1, ib.width);
+      const scaleY = newH / Math.max(1, ib.height);
+
+      drag.initNodes.forEach((init, id) => {
+        const n = page.nodes[id];
+        if (!n) return;
+        if (drag.initNodes.size === 1) {
+          const parentMat = getParentWorldMatrix(page, n);
+          const parentInv = invertMatrix(parentMat);
+          const localOrigin = applyMatrix(parentInv, { x: newX, y: newY });
+          n.x = Math.round(localOrigin.x);
+          n.y = Math.round(localOrigin.y);
+          n.width = Math.max(1, Math.round(newW));
+          n.height = Math.max(1, Math.round(newH));
+        } else {
+          n.x = Math.round(newX + (init.x - ib.x) * scaleX);
+          n.y = Math.round(newY + (init.y - ib.y) * scaleY);
+          n.width = Math.max(1, Math.round(init.width * scaleX));
+          n.height = Math.max(1, Math.round(init.height * scaleY));
+        }
+        if (n.type === 'path' && init.points) {
+          const psx = n.width / Math.max(1, init.width);
+          const psy = n.height / Math.max(1, init.height);
+          n.points = init.points.map((pt) => ({
+            ...pt,
+            x: Number((pt.x * psx).toFixed(2)),
+            y: Number((pt.y * psy).toFixed(2)),
+            inX: pt.inX !== undefined ? Number((pt.inX * psx).toFixed(2)) : undefined,
+            inY: pt.inY !== undefined ? Number((pt.inY * psy).toFixed(2)) : undefined,
+            outX: pt.outX !== undefined ? Number((pt.outX * psx).toFixed(2)) : undefined,
+            outY: pt.outY !== undefined ? Number((pt.outY * psy).toFixed(2)) : undefined,
+          }));
+        }
+        if (n.autoLayout && n.autoLayout.mode !== 'none') {
+          ctx.store.reflowAutoLayout(page, n.id);
+        }
+      });
+
+      // Apply Frame Constraints for non-autolayout frames/components, or proportional scale for groups
+      drag.initDescendants.forEach((descInit, descId) => {
+        const desc = page.nodes[descId];
+        const rootInit = drag.initNodes.get(descInit.rootId);
+        const rootNow = page.nodes[descInit.rootId];
+        if (!desc || !rootInit || !rootNow) return;
+
+        if (descInit.isFrameChild) {
+          const c = descInit.constraints || DEFAULT_CONSTRAINTS;
+          const hRes = applyAxisConstraint(c.horizontal, descInit.x, descInit.width, rootInit.width, rootNow.width);
+          const vRes = applyAxisConstraint(c.vertical, descInit.y, descInit.height, rootInit.height, rootNow.height);
+          const prevW = desc.width;
+          const prevH = desc.height;
+          desc.x = Math.round(hRes.pos);
+          desc.width = Math.max(1, Math.round(hRes.size));
+          desc.y = Math.round(vRes.pos);
+          desc.height = Math.max(1, Math.round(vRes.size));
+          if (desc.type === 'path' && descInit.points) {
+            const psx = desc.width / Math.max(1, descInit.width);
+            const psy = desc.height / Math.max(1, descInit.height);
+            desc.points = descInit.points.map((pt) => ({
+              ...pt,
+              x: Number((pt.x * psx).toFixed(2)),
+              y: Number((pt.y * psy).toFixed(2)),
+              inX: pt.inX !== undefined ? Number((pt.inX * psx).toFixed(2)) : undefined,
+              inY: pt.inY !== undefined ? Number((pt.inY * psy).toFixed(2)) : undefined,
+              outX: pt.outX !== undefined ? Number((pt.outX * psx).toFixed(2)) : undefined,
+              outY: pt.outY !== undefined ? Number((pt.outY * psy).toFixed(2)) : undefined,
+            }));
+          }
+          if (desc.autoLayout && desc.autoLayout.mode !== 'none' && (desc.width !== prevW || desc.height !== prevH)) {
+            ctx.store.reflowAutoLayout(page, desc.id);
+          }
+          return;
+        }
+
+        const sx = rootNow.width / Math.max(1, rootInit.width);
+        const sy = rootNow.height / Math.max(1, rootInit.height);
+        desc.x = Math.round(descInit.x * sx);
+        desc.y = Math.round(descInit.y * sy);
+        desc.width = Math.max(1, Math.round(descInit.width * sx));
+        desc.height = Math.max(1, Math.round(descInit.height * sy));
+        if (desc.type === 'path' && descInit.points) {
+          desc.points = descInit.points.map((pt) => ({
+            ...pt,
+            x: Number((pt.x * sx).toFixed(2)),
+            y: Number((pt.y * sy).toFixed(2)),
+            inX: pt.inX !== undefined ? Number((pt.inX * sx).toFixed(2)) : undefined,
+            inY: pt.inY !== undefined ? Number((pt.inY * sy).toFixed(2)) : undefined,
+            outX: pt.outX !== undefined ? Number((pt.outX * sx).toFixed(2)) : undefined,
+            outY: pt.outY !== undefined ? Number((pt.outY * sy).toFixed(2)) : undefined,
+          }));
+        }
+        if (desc.type === 'text' && descInit.fontSize && e.shiftKey) {
+          desc.fontSize = Math.max(6, Math.round(descInit.fontSize * Math.min(sx, sy)));
+        }
+      });
+
+      ctx.store.emit(false);
+      return;
+    }
+
+    if (drag.kind === 'pathPoint') {
+      const n = page.nodes[drag.nodeId];
+      if (!n || !n.points || !n.points[drag.pointIdx]) return;
+      const inv = invertMatrix(getWorldMatrix(page, n.id));
+      const localPt = applyMatrix(inv, worldPt);
+      n.points[drag.pointIdx] = {
+        ...n.points[drag.pointIdx],
+        x: Number(localPt.x.toFixed(1)),
+        y: Number(localPt.y.toFixed(1)),
+      };
+      ctx.store.emit(false);
+    }
+}
+
+export function runPointerUp(ctx: CanvasPointerCtx, e: React.PointerEvent<HTMLDivElement>): void {
+    ctx.activePointersRef.current.delete(e.pointerId);
+    if (ctx.activePointersRef.current.size < 2) {
+      ctx.pinchStartRef.current = null;
+    }
+
+    const drag = ctx.dragRef.current;
+    ctx.dragRef.current = { kind: 'none' };
+    ctx.store.state.guides = [];
+
+    if (drag.kind === 'pan') {
+      ctx.setCursorStyle(ctx.spaceHeldRef.current ? 'grab' : cursorForTool(ctx.store.state.activeTool));
+      ctx.store.emit(true);
+      return;
+    }
+
+    if (drag.kind === 'paint') {
+      const page = ctx.store.getActivePage();
+      const rNode = page.nodes[drag.rasterId];
+      if (rNode) {
+        const dataUrl = serializeRasterCanvas(drag.rasterId);
+        if (dataUrl) rNode.imageSrc = dataUrl;
+      }
+      ctx.store.commitBatch();
+      return;
+    }
+
+    if (drag.kind === 'lasso') {
+      const poly = drag.points;
+      if (poly.length >= 3) {
+        const page = ctx.store.getActivePage();
+        const hits: string[] = e.shiftKey ? [...ctx.store.state.selectedIds] : [];
+        for (const id of page.rootIds) {
+          const n = page.nodes[id];
+          if (!n || !n.visible || n.locked) continue;
+          const wb = getWorldBounds(page, id);
+          const testPts: Point2D[] = [
+            { x: wb.x + wb.width / 2, y: wb.y + wb.height / 2 },
+            { x: wb.x, y: wb.y },
+            { x: wb.x + wb.width, y: wb.y },
+            { x: wb.x + wb.width, y: wb.y + wb.height },
+            { x: wb.x, y: wb.y + wb.height },
+          ];
+          const inside = testPts.some((pt) => pointInPolygon(pt, poly));
+          if (inside && !hits.includes(id)) {
+            hits.push(id);
+          }
+        }
+        ctx.store.setSelection(hits);
+      } else {
+        ctx.store.emit(false);
+      }
+      return;
+    }
+
+    if (drag.kind === 'pencil') {
+      const page = ctx.store.getActivePage();
+      if (drag.points.length >= 2) {
+        const simplified = rdpSimplify(drag.points, 2.2 / page.camera.zoom);
+        if (simplified.length >= 2) {
+          const smoothed = smoothPathPoints(simplified);
+          let minX = Infinity;
+          let minY = Infinity;
+          let maxX = -Infinity;
+          let maxY = -Infinity;
+          for (const p of smoothed) {
+            minX = Math.min(minX, p.x);
+            minY = Math.min(minY, p.y);
+            maxX = Math.max(maxX, p.x);
+            maxY = Math.max(maxY, p.y);
+          }
+          const localPts = smoothed.map((p) => ({
+            ...p,
+            x: Number((p.x - minX).toFixed(1)),
+            y: Number((p.y - minY).toFixed(1)),
+          }));
+          const id = ctx.store.createNode(
+            'path',
+            Math.round(minX),
+            Math.round(minY),
+            Math.max(1, Math.round(maxX - minX)),
+            Math.max(1, Math.round(maxY - minY)),
+            {
+              name: 'Pencil Path',
+              points: localPts,
+              closed: false,
+              fills: [],
+              strokes: [
+                {
+                  color: ctx.store.state.brush.color || '#141518',
+                  width: 2,
+                  opacity: 1,
+                  visible: true,
+                  align: 'center',
+                  dash: [],
+                  cap: 'round',
+                  join: 'round',
+                },
+              ],
+            }
+          );
+          ctx.store.setSelection([id]);
+          return;
+        }
+      }
+      ctx.store.emit(false);
+      return;
+    }
+
+    if (drag.kind === 'measure') {
+      ctx.rulerLineRef.current = { start: drag.start, end: drag.end };
+      ctx.store.emit(false);
+      return;
+    }
+
+    if (drag.kind === 'create') {
+      const page = ctx.store.getActivePage();
+      const n = page.nodes[drag.nodeId];
+      if (n) {
+        const moved = Math.hypot(n.width, n.height);
+        // Single click places default-size shape/frame/arrow
+        if (moved < 5) {
+          if (drag.tool === 'arrow') {
+            const geom = buildArrowGeometry(
+              { x: drag.startWorld.x - 70, y: drag.startWorld.y },
+              { x: drag.startWorld.x + 70, y: drag.startWorld.y }
+            );
+            n.x = geom.x;
+            n.y = geom.y;
+            n.width = geom.width;
+            n.height = geom.height;
+            n.points = geom.points;
+          } else {
+            if (drag.tool === 'frame') {
+              n.width = ENGINE_CONSTANTS.DEFAULT_FRAME_WIDTH;
+              n.height = ENGINE_CONSTANTS.DEFAULT_FRAME_HEIGHT;
+            } else if (drag.tool === 'line') {
+              n.width = 160;
+              n.height = 0;
+            } else {
+              n.width = ENGINE_CONSTANTS.DEFAULT_SHAPE_SIZE;
+              n.height = ENGINE_CONSTANTS.DEFAULT_SHAPE_SIZE;
+            }
+            n.x = Math.round(drag.startWorld.x - n.width / 2);
+            n.y = Math.round(drag.startWorld.y - n.height / 2);
+          }
+        }
+      }
+      ctx.store.commitBatch();
+      ctx.store.setTool('select');
+      return;
+    }
+
+    if (drag.kind === 'marquee') {
+      const box = ctx.store.state.marquee;
+      ctx.store.state.marquee = null;
+      if (box && box.width > 2 && box.height > 2) {
+        const page = ctx.store.getActivePage();
+        const hits: string[] = [];
+        for (const id of page.rootIds) {
+          const n = page.nodes[id];
+          if (!n || !n.visible || n.locked) continue;
+          if (rectsIntersect(box, getWorldBounds(page, id))) {
+            hits.push(id);
+          }
+        }
+        ctx.store.setSelection(hits);
+      } else {
+        ctx.store.emit(false);
+      }
+      return;
+    }
+
+    if (drag.kind === 'protoNoodle') {
+      const page = ctx.store.getActivePage();
+      const screenPt = ctx.getLocalScreenPt(e.clientX, e.clientY);
+      const worldPt = screenToWorld(screenPt.x, screenPt.y, page.camera);
+      ctx.store.state.prototypeDraft = null;
+      // Find top-level frame/component under cursor
+      let targetFrameId: string | null = null;
+      for (let i = page.rootIds.length - 1; i >= 0; i--) {
+        const rid = page.rootIds[i];
+        const rn = page.nodes[rid];
+        if (!rn || !rn.visible || rid === drag.sourceId) continue;
+        if (rn.type !== 'frame' && rn.type !== 'component') continue;
+        const wb = getWorldBounds(page, rid);
+        if (worldPt.x >= wb.x && worldPt.x <= wb.x + wb.width && worldPt.y >= wb.y && worldPt.y <= wb.y + wb.height) {
+          targetFrameId = rid;
+          break;
+        }
+      }
+      if (targetFrameId) {
+        ctx.store.addInteraction(drag.sourceId, {
+          trigger: 'click',
+          action: 'navigate',
+          targetFrameId,
+          transition: 'dissolve',
+          durationMs: 240,
+        });
+      } else {
+        ctx.store.emit(false);
+      }
+      return;
+    }
+
+    if (drag.kind === 'move' || drag.kind === 'resize' || drag.kind === 'rotate' || drag.kind === 'pathPoint') {
+      // Reflow any parent auto-layouts and sync components
+      const page = ctx.store.getActivePage();
+      const parents = new Set<string>();
+      for (const id of ctx.store.state.selectedIds) {
+        const n = page.nodes[id];
+        if (n?.parentId) parents.add(n.parentId);
+      }
+      parents.forEach((pid) => ctx.store.reflowAutoLayout(page, pid));
+      ctx.store.commitBatch();
+    }
+}

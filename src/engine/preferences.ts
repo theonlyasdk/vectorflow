@@ -1,3 +1,5 @@
+import { clampNum, hexToRgb, lerpHex, shiftHex } from './colorUtils';
+
 export const PREFS_STORAGE_KEY = 'vecta_panel_prefs_v1';
 const PREFS_SCHEMA_VERSION = 2;
 
@@ -383,33 +385,4 @@ export function applyUiContrastCssVariables(uiContrast: number, isDark: boolean)
   for (const key of CONTRAST_VARS) {
     root.style.setProperty(key, lerpHex(base[key], target[key], t));
   }
-}
-
-function lerpHex(hexA: string, hexB: string, t: number): string {
-  const a = hexToRgb(hexA);
-  const b = hexToRgb(hexB);
-  const mix = (x: number, y: number) =>
-    Math.max(0, Math.min(255, Math.round(x + (y - x) * t)))
-      .toString(16)
-      .padStart(2, '0');
-  return `#${mix(a.r, b.r)}${mix(a.g, b.g)}${mix(a.b, b.b)}`;
-}
-
-function clampNum(v: unknown, min: number, max: number, fallback: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
-}
-
-function hexToRgb(hex: string): { r: number; g: number; b: number } {
-  const clean = hex.replace('#', '');
-  return {
-    r: parseInt(clean.slice(0, 2) || '0b', 16),
-    g: parseInt(clean.slice(2, 4) || '63', 16),
-    b: parseInt(clean.slice(4, 6) || 'f6', 16),
-  };
-}
-
-function shiftHex(hex: string, delta: number): string {
-  const { r, g, b } = hexToRgb(hex);
-  const clamp = (n: number) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
-  return `#${clamp(r + delta)}${clamp(g + delta)}${clamp(b + delta)}`;
 }
