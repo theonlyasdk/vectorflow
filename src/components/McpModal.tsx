@@ -129,7 +129,7 @@ After adding it to mcp.servers (or mcp), connect to VectorFlow and confirm with 
               </div>
             </div>
             <span
-              className={`shrink-0 min-w-[5.75rem] justify-center inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[0.9167rem] font-medium ${
+              className={`shrink-0 min-w-[5.75rem] min-h-[27.55px] justify-center inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[0.9167rem] font-medium ${
                 mcpEnabled
                   ? 'bg-emerald-500/12 text-emerald-500'
                   : 'bg-[var(--bg-hover)] text-[var(--text-secondary)]'
@@ -140,7 +140,7 @@ After adding it to mcp.servers (or mcp), connect to VectorFlow and confirm with 
                   mcpEnabled ? 'bg-emerald-500' : 'bg-[var(--text-muted)]'
                 }`}
               />
-              <span>{mcpEnabled ? 'Running' : 'Stopped'}</span>
+              <span className="[text-box:trim-both_cap_alphabetic]">{mcpEnabled ? 'Running' : 'Stopped'}</span>
             </span>
           </div>
 
@@ -184,14 +184,14 @@ After adding it to mcp.servers (or mcp), connect to VectorFlow and confirm with 
                       setInstalling(false);
                     }
                   }}
-                  className="h-8 px-3 rounded-[0.5em] inline-flex items-center gap-1.5 bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] border border-[var(--border-hairline)] text-[var(--text-primary)] text-[1rem] font-medium transition-colors disabled:opacity-50"
+                  className={`h-8 ${installDone ? 'pl-[9px]' : 'pl-2.5'} pr-3 rounded-[0.5em] inline-flex items-center gap-1.5 bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] border border-[var(--border-hairline)] text-[var(--text-primary)] text-[1rem] font-medium transition-colors disabled:opacity-50`}
                 >
                   {installDone ? <IconCheck /> : <IconImport />}
                   <span className="inline-grid items-center justify-items-start">
-                    <span className="col-start-1 row-start-1 invisible" aria-hidden="true">
+                    <span className="col-start-1 row-start-1 invisible [text-box:trim-both_cap_alphabetic]" aria-hidden="true">
                       {installLabel}
                     </span>
-                    <span className="col-start-1 row-start-1">
+                    <span className="col-start-1 row-start-1 [text-box:trim-both_cap_alphabetic]">
                       {installing
                         ? 'Installing...'
                         : installDone
@@ -204,14 +204,14 @@ After adding it to mcp.servers (or mcp), connect to VectorFlow and confirm with 
               <button
                 type="button"
                 onClick={handleCopyPrompt}
-                className="h-8 px-3 rounded-[0.5em] inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] text-[1rem] font-medium transition-colors"
+                className={`h-8 ${copiedPrompt ? 'pl-[9px]' : 'pl-2.5'} pr-3 rounded-[0.5em] inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] text-[1rem] font-medium transition-colors`}
               >
                 {copiedPrompt ? <IconCheck /> : <IconCopy />}
                 <span className="inline-grid items-center justify-items-start">
-                  <span className="col-start-1 row-start-1 invisible" aria-hidden="true">
+                  <span className="col-start-1 row-start-1 invisible [text-box:trim-both_cap_alphabetic]" aria-hidden="true">
                     Copy Prompt
                   </span>
-                  <span className="col-start-1 row-start-1">
+                  <span className="col-start-1 row-start-1 [text-box:trim-both_cap_alphabetic]">
                     {copiedPrompt ? 'Copied!' : 'Copy Prompt'}
                   </span>
                 </span>
@@ -236,7 +236,7 @@ After adding it to mcp.servers (or mcp), connect to VectorFlow and confirm with 
                   onResetPref();
                   setRemember(false);
                 }}
-                className="text-[0.9167rem] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
+                className="inline-flex items-center min-h-[1.222rem] text-[0.9167rem] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors [text-box:trim-both_cap_alphabetic]"
               >
                 Reset
               </button>
@@ -250,18 +250,18 @@ After adding it to mcp.servers (or mcp), connect to VectorFlow and confirm with 
             type="button"
             disabled={busy}
             onClick={handleSecondary}
-            className="h-8 px-3 rounded-[0.5em] inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] text-[1rem] font-medium transition-colors disabled:opacity-50"
+            className="h-8 px-3 rounded-[0.5em] inline-flex items-center justify-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] text-[1rem] font-medium transition-colors disabled:opacity-50"
           >
-            <span>{mcpEnabled ? 'Stop MCP' : 'Not Now'}</span>
+            <span className="[text-box:trim-both_cap_alphabetic]">{mcpEnabled ? 'Stop MCP' : 'Not Now'}</span>
           </button>
           <button
             type="button"
             disabled={busy}
             onClick={handlePrimary}
-            className="h-8 px-3.5 rounded-[0.5em] inline-flex items-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[1rem] font-medium transition-colors disabled:opacity-50"
+            className={`h-8 ${mcpEnabled ? 'pl-[11px]' : 'pl-[9px]'} pr-3.5 rounded-[0.5em] inline-flex items-center justify-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[1rem] font-medium transition-colors disabled:opacity-50`}
           >
             {mcpEnabled ? <IconCheck /> : <IconPlay />}
-            <span>{mcpEnabled ? 'Keep Running' : 'Start MCP'}</span>
+            <span className="[text-box:trim-both_cap_alphabetic]">{mcpEnabled ? 'Keep Running' : 'Start MCP'}</span>
           </button>
         </div>
       </div>

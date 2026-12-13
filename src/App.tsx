@@ -66,6 +66,7 @@ import type {
   SelectedCanvasImageSource,
 } from './components/ai/aiTypes';
 import { PreferencesCategory, PreferencesModal } from './components/PreferencesModal';
+import { PrototypePlayer } from './components/PrototypePlayer';
 import { SlidingSegmentedControl } from './components/Controls';
 import {
   IconAlert,
@@ -174,6 +175,7 @@ export default function App() {
   const [commandOpen, setCommandOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [prototypeOpen, setPrototypeOpen] = useState(false);
   const [prefsCategory, setPrefsCategory] = useState<PreferencesCategory | null>(null);
   const [schemaModalTab, setSchemaModalTab] = useState<'prompt' | 'project' | 'kit' | 'import' | null>(null);
   const [aiModalMode, setAiModalMode] = useState<AiTargetMode | null>(null);
@@ -1159,6 +1161,7 @@ export default function App() {
         !shortcutsOpen &&
         !commandOpen &&
         !exportOpen &&
+        !prototypeOpen &&
         schemaModalTab === null &&
         aiModalMode === null &&
         aiImageModalMode === null &&
@@ -1173,6 +1176,7 @@ export default function App() {
         shortcutsOpen ||
         commandOpen ||
         exportOpen ||
+        prototypeOpen ||
         prefsCategory !== null ||
         schemaModalTab !== null ||
         aiModalMode !== null ||
@@ -1483,14 +1487,14 @@ export default function App() {
                   setFileMenuPhase('open');
                 }
               }}
-              className={`h-8 px-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium ${
+              className={`h-8 pl-2 pr-1.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium ${
                 fileMenuPhase === 'open'
                   ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                   : 'hover:bg-[var(--bg-hover)] text-[var(--text-primary)]'
               }`}
             >
               <IconMenu />
-              <span className="hidden sm:inline">File</span>
+              <span className="hidden sm:inline [text-box:trim-both_cap_alphabetic]">File</span>
               <IconChevronDown className="text-[var(--text-muted)]" />
             </button>
 
@@ -1647,42 +1651,42 @@ export default function App() {
                   setAiDesignerInitialPrompt('');
                   setAiModalMode('page');
                 }}
-                className={`h-8 px-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium transition-colors ${
+                className={`h-8 pl-[7px] pr-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium transition-colors ${
                   aiGenerating
                     ? 'ai-shimmer-btn bg-[var(--accent)] text-white'
                     : 'bg-[var(--accent-soft)] hover:bg-[var(--accent)] text-[var(--accent)] hover:text-white'
                 }`}
               >
                 <IconSparkles />
-                <span className="hidden sm:inline">{aiGenerating ? 'Generating...' : 'AI'}</span>
+                <span className="hidden sm:inline [text-box:trim-both_cap_alphabetic]">{aiGenerating ? 'Generating...' : 'AI'}</span>
               </button>
 
               <button
                 type="button"
                 title="Create & Edit Images (gemini-nano-banana-2.1)"
                 onClick={() => setAiImageModalMode(selectedImageSource ? 'edit' : 'create')}
-                className={`h-8 px-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium transition-colors ${
+                className={`h-8 pl-2 pr-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium transition-colors ${
                   aiImageModalMode !== null
                     ? 'bg-[var(--accent)] text-white'
                     : 'hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <IconImageSparkle />
-                <span className="hidden lg:inline">Image</span>
+                <span className="hidden lg:inline [text-box:trim-both_cap_alphabetic]">Image</span>
               </button>
 
               <button
                 type="button"
                 title="Web Research & Live Data (Google Search)"
                 onClick={() => setAiSearchOpen(true)}
-                className={`h-8 px-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium transition-colors ${
+                className={`h-8 pl-2 pr-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium transition-colors ${
                   aiSearchOpen
                     ? 'bg-[var(--accent)] text-white'
                     : 'hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <IconGlobeSearch />
-                <span className="hidden lg:inline">Search</span>
+                <span className="hidden lg:inline [text-box:trim-both_cap_alphabetic]">Search</span>
               </button>
 
               <button
@@ -1741,13 +1745,13 @@ export default function App() {
                   setZoomMenuPhase('open');
                 }
               }}
-              className={`h-8 px-2.5 rounded-[0.4167em] flex items-center gap-1 font-mono-num text-[1rem] ${
+              className={`h-8 pl-2.5 pr-1.5 rounded-[0.4167em] flex items-center gap-1 font-mono-num text-[1rem] ${
                 zoomMenuPhase === 'open'
                   ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
               }`}
             >
-              <span>{zoomPercent}%</span>
+              <span className="[text-box:trim-both_cap_alphabetic]">{zoomPercent}%</span>
               <IconChevronDown className="text-[var(--text-muted)]" />
             </button>
 
@@ -1774,9 +1778,9 @@ export default function App() {
                               : null
                       }
                       options={[
-                        { value: 0.5, label: <span className="font-mono-num">50%</span> },
-                        { value: 1, label: <span className="font-mono-num">100%</span> },
-                        { value: 2, label: <span className="font-mono-num">200%</span> },
+                        { value: 0.5, label: <span className="font-mono-num [text-box:trim-both_cap_alphabetic]">50%</span> },
+                        { value: 1, label: <span className="font-mono-num [text-box:trim-both_cap_alphabetic]">100%</span> },
+                        { value: 2, label: <span className="font-mono-num [text-box:trim-both_cap_alphabetic]">200%</span> },
                       ]}
                       onChange={(z) => {
                         zoomToPercent(z);
@@ -1834,16 +1838,16 @@ export default function App() {
             }`}
           >
             <span className={`w-1.5 h-1.5 rounded-full ${mcpEnabled ? 'bg-emerald-500' : 'bg-[var(--text-muted)]'}`} />
-            <span>MCP</span>
+            <span className="[text-box:trim-both_cap_alphabetic]">MCP</span>
           </button>
 
           <button
             type="button"
             onClick={() => setExportOpen(true)}
-            className="h-8 px-3 rounded-[0.4167em] flex items-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[1rem] font-medium whitespace-nowrap shrink-0 transition-colors duration-100"
+            className="h-8 pl-2.5 pr-3 rounded-[0.4167em] flex items-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[1rem] font-medium whitespace-nowrap shrink-0 transition-colors duration-100"
           >
             <IconExport />
-            <span>Export</span>
+            <span className="[text-box:trim-both_cap_alphabetic]">Export</span>
           </button>
 
           {isNarrow && (
@@ -1919,6 +1923,7 @@ export default function App() {
             width={prefs.rightWidth}
             onResizeWidth={(w) => setPrefs((p) => ({ ...p, rightWidth: w }))}
             onOpenExport={() => setExportOpen(true)}
+            onPlayPrototype={() => setPrototypeOpen(true)}
             onModifyWithAi={prefs.aiEnabled ? () => setAiModalMode('modify') : undefined}
             onEditImageWithAi={prefs.aiEnabled ? () => setAiImageModalMode('edit') : undefined}
             kitTokens={activeKit?.tokens}
@@ -1977,6 +1982,10 @@ export default function App() {
                   onOpenExport={() => {
                     setMobilePanel('none');
                     setExportOpen(true);
+                  }}
+                  onPlayPrototype={() => {
+                    setMobilePanel('none');
+                    setPrototypeOpen(true);
                   }}
                   onModifyWithAi={
                     prefs.aiEnabled
@@ -2064,6 +2073,13 @@ export default function App() {
         <ExportModal
           store={store}
           onClose={() => setExportOpen(false)}
+        />
+      )}
+
+      {prototypeOpen && (
+        <PrototypePlayer
+          store={store}
+          onClose={() => setPrototypeOpen(false)}
         />
       )}
 
@@ -2180,14 +2196,16 @@ const MenuRow: React.FC<{
     type="button"
     disabled={disabled}
     onClick={onClick}
-    className="w-full h-9 px-3 flex items-center justify-between gap-3 text-[1.0667rem] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white disabled:opacity-35 disabled:pointer-events-none"
+    className={`w-full h-9 ${icon ? 'pl-2.5 pr-3' : 'px-3'} flex items-center justify-between gap-3 text-[1.0667rem] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white disabled:opacity-35 disabled:pointer-events-none`}
   >
     <span className="flex items-center gap-2.5 min-w-0">
       {icon && <span className="text-[var(--text-secondary)] shrink-0">{icon}</span>}
-      <span className="truncate">{label}</span>
+      <span className="min-w-0 truncate py-1 [text-box:trim-both_cap_alphabetic]">
+        {label}
+      </span>
     </span>
     {shortcut && (
-      <span className="font-mono-num text-[0.9167rem] text-[var(--text-muted)] shrink-0">{shortcut}</span>
+      <span className="font-mono-num text-[0.9167rem] text-[var(--text-muted)] shrink-0 [text-box:trim-both_cap_alphabetic]">{shortcut}</span>
     )}
   </button>
 );

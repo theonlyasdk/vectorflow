@@ -3,6 +3,7 @@ import { evalMathExpression } from '../engine/math';
 
 interface NumberFieldProps {
   value: number;
+  mixed?: boolean;
   onChange: (next: number) => void;
   onCommit?: (next: number) => void;
   prefix?: React.ReactNode;
@@ -16,6 +17,7 @@ interface NumberFieldProps {
 
 export const NumberField: React.FC<NumberFieldProps> = ({
   value,
+  mixed = false,
   onChange,
   onCommit,
   prefix,
@@ -26,22 +28,29 @@ export const NumberField: React.FC<NumberFieldProps> = ({
   title,
   className = '',
 }) => {
-  const [text, setText] = useState(() => formatNum(value));
+  const [text, setText] = useState(() => (mixed ? 'Mixed' : formatNum(value)));
   const [focused, setFocused] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!focused) {
-      setText(formatNum(value));
+      setText(mixed ? 'Mixed' : formatNum(value));
+      setDirty(false);
     }
-  }, [value, focused]);
+  }, [value, mixed, focused]);
 
   const clamp = (v: number) => Math.max(min, Math.min(max, v));
 
   const commitText = () => {
+    if (mixed && !dirty && text.trim().toLowerCase() === 'mixed') {
+      setText('Mixed');
+      return;
+    }
     const evaluated = clamp(evalMathExpression(text, value));
     const rounded = step < 1 ? Number(evaluated.toFixed(2)) : Math.round(evaluated);
     setText(formatNum(rounded));
+    setDirty(false);
     onChange(rounded);
     onCommit?.(rounded);
   };
@@ -52,13 +61,15 @@ export const NumberField: React.FC<NumberFieldProps> = ({
       commitText();
       inputRef.current?.blur();
     } else if (e.key === 'Escape') {
-      setText(formatNum(value));
+      setText(mixed ? 'Mixed' : formatNum(value));
+      setDirty(false);
       inputRef.current?.blur();
     } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault();
       const delta = (e.shiftKey ? 10 : 1) * step * (e.key === 'ArrowUp' ? 1 : -1);
       const next = clamp(value + delta);
       const rounded = step < 1 ? Number(next.toFixed(2)) : Math.round(next);
+      setDirty(false);
       onChange(rounded);
       onCommit?.(rounded);
       setText(formatNum(rounded));
@@ -102,7 +113,7 @@ export const NumberField: React.FC<NumberFieldProps> = ({
       {prefix && (
         <div
           onPointerDown={handleScrubDown}
-          className="flex items-center justify-center w-4 h-full mr-1 text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] cursor-ew-resize shrink-0 text-[0.9167rem] font-medium select-none"
+          className="flex items-center justify-center min-w-[1rem] h-full mr-1 pr-0.5 text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] cursor-ew-resize shrink-0 text-[0.875rem] font-medium select-none"
         >
           {prefix}
         </div>
@@ -119,9 +130,14 @@ export const NumberField: React.FC<NumberFieldProps> = ({
           setFocused(false);
           commitText();
         }}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setDirty(true);
+          setText(e.target.value);
+        }}
         onKeyDown={handleKeyDown}
-        className="w-full min-w-0 bg-transparent outline-none font-mono-num text-[0.9167rem] text-[var(--text-primary)]"
+        className={`w-full min-w-0 bg-transparent outline-none font-mono-num text-[0.9167rem] ${
+          mixed && !focused ? 'text-[var(--text-muted)] italic' : 'text-[var(--text-primary)]'
+        }`}
       />
       {suffix && (
         <span className="ml-0.5 text-[0.8333rem] text-[var(--text-muted)] shrink-0">{suffix}</span>

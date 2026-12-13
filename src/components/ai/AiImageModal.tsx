@@ -433,9 +433,9 @@ export const AiImageModal: React.FC<{
                     type="button"
                     disabled={loading}
                     onClick={() => fileInputRef.current?.click()}
-                    className="h-6 px-2 rounded-[0.3333em] text-[0.875rem] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+                    className="h-6 px-2 rounded-[0.3333em] inline-flex items-center justify-center text-[0.875rem] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
                   >
-                    Replace
+                    <span className="[text-box:trim-both_cap_alphabetic]">Replace</span>
                   </button>
                   <button
                     type="button"
@@ -462,19 +462,19 @@ export const AiImageModal: React.FC<{
                       type="button"
                       disabled={loading}
                       onClick={() => fileInputRef.current?.click()}
-                      className="h-7 px-2.5 rounded-[0.4167em] inline-flex items-center gap-1.5 hover:bg-[var(--bg-hover)] text-[0.875rem] font-medium text-[var(--text-primary)] disabled:opacity-50"
+                      className="h-7 pl-2 pr-2.5 rounded-[0.4167em] inline-flex items-center gap-1.5 hover:bg-[var(--bg-hover)] text-[0.875rem] font-medium text-[var(--text-primary)] disabled:opacity-50"
                     >
                       <IconImport className="w-3.5 h-3.5" />
-                      <span>Upload</span>
+                      <span className="[text-box:trim-both_cap_alphabetic]">Upload</span>
                     </button>
                     {selectedImageSource && (
                       <button
                         type="button"
                         disabled={loading}
                         onClick={handleLoadSelectedLayer}
-                        className="h-7 px-2.5 rounded-[0.4167em] hover:bg-[var(--bg-hover)] text-[0.875rem] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                        className="h-7 px-2.5 rounded-[0.4167em] inline-flex items-center justify-center hover:bg-[var(--bg-hover)] text-[0.875rem] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
                       >
-                        Selected
+                        <span className="[text-box:trim-both_cap_alphabetic]">Selected</span>
                       </button>
                     )}
                     {hasAnySelection && (
@@ -482,18 +482,18 @@ export const AiImageModal: React.FC<{
                         type="button"
                         disabled={loading}
                         onClick={() => handleSnapshot('selection')}
-                        className="h-7 px-2.5 rounded-[0.4167em] hover:bg-[var(--bg-hover)] text-[0.875rem] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                        className="h-7 px-2.5 rounded-[0.4167em] inline-flex items-center justify-center hover:bg-[var(--bg-hover)] text-[0.875rem] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
                       >
-                        Selection
+                        <span className="[text-box:trim-both_cap_alphabetic]">Selection</span>
                       </button>
                     )}
                     <button
                       type="button"
                       disabled={loading}
                       onClick={() => handleSnapshot('page')}
-                      className="h-7 px-2.5 rounded-[0.4167em] hover:bg-[var(--bg-hover)] text-[0.875rem] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                      className="h-7 px-2.5 rounded-[0.4167em] inline-flex items-center justify-center hover:bg-[var(--bg-hover)] text-[0.875rem] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
                     >
-                      Snapshot Page
+                      <span className="[text-box:trim-both_cap_alphabetic]">Snapshot Page</span>
                     </button>
                   </div>
                 </div>
@@ -542,9 +542,9 @@ export const AiImageModal: React.FC<{
                       setPrompt(preset.prompt);
                       setError(null);
                     }}
-                    className="h-6 px-2.5 rounded-full bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[0.875rem] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors disabled:opacity-45"
+                    className="h-6 px-2.5 rounded-full inline-flex items-center justify-center bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[0.875rem] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors disabled:opacity-45"
                   >
-                    {preset.label}
+                    <span className="[text-box:trim-both_cap_alphabetic]">{preset.label}</span>
                   </button>
                 ))}
               </div>
@@ -575,9 +575,9 @@ export const AiImageModal: React.FC<{
                     size="sm"
                     value={imageSize}
                     options={[
-                      { value: '1K', label: <span className="font-mono-num">1K</span>, disabled: loading },
-                      { value: '2K', label: <span className="font-mono-num">2K</span>, disabled: loading },
-                      { value: '4K', label: <span className="font-mono-num">4K</span>, disabled: loading },
+                      { value: '1K', label: <span className="font-mono-num [text-box:trim-both_cap_alphabetic]">1K</span>, disabled: loading },
+                      { value: '2K', label: <span className="font-mono-num [text-box:trim-both_cap_alphabetic]">2K</span>, disabled: loading },
+                      { value: '4K', label: <span className="font-mono-num [text-box:trim-both_cap_alphabetic]">4K</span>, disabled: loading },
                     ]}
                     onChange={(val) => {
                       if (!loading) setImageSize(val);
@@ -589,13 +589,13 @@ export const AiImageModal: React.FC<{
                   type="button"
                   disabled={loading}
                   onClick={() => setShowOptions((v) => !v)}
-                  className={`ml-auto h-7 px-2 rounded-[0.4167em] text-[0.875rem] transition-colors ${
+                  className={`ml-auto h-7 px-2 rounded-[0.4167em] inline-flex items-center justify-center text-[0.875rem] transition-colors ${
                     showOptions
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >
-                  Options
+                  <span className="[text-box:trim-both_cap_alphabetic]">Options</span>
                 </button>
               </div>
 
@@ -652,9 +652,9 @@ export const AiImageModal: React.FC<{
                   <button
                     type="button"
                     onClick={() => void handleGenerate()}
-                    className="h-6 px-2 rounded-[0.3333em] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[0.875rem] font-medium shrink-0"
+                    className="h-6 px-2 rounded-[0.3333em] inline-flex items-center justify-center bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[0.875rem] font-medium shrink-0"
                   >
-                    Retry
+                    <span className="[text-box:trim-both_cap_alphabetic]">Retry</span>
                   </button>
                 )}
               </div>
@@ -697,7 +697,7 @@ export const AiImageModal: React.FC<{
                       className="flex-1 min-w-[11.6667rem] h-8 px-3 rounded-[0.5em] flex items-center justify-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[0.9583rem] font-medium transition-colors"
                     >
                       <IconCheck />
-                      <span>Replace Selected Layer</span>
+                      <span className="[text-box:trim-both_cap_alphabetic]">Replace Selected Layer</span>
                     </button>
                   )}
                   <button
@@ -713,7 +713,7 @@ export const AiImageModal: React.FC<{
                     }`}
                   >
                     <IconImage />
-                    <span>Place on Canvas</span>
+                    <span className="[text-box:trim-both_cap_alphabetic]">Place on Canvas</span>
                   </button>
                   <button
                     type="button"
@@ -725,18 +725,18 @@ export const AiImageModal: React.FC<{
                       setSourceNodeId(null);
                       setPrompt('');
                     }}
-                    className="h-8 px-2.5 rounded-[0.5em] bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem] font-medium text-[var(--text-primary)]"
+                    className="h-8 px-2.5 rounded-[0.5em] inline-flex items-center justify-center bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem] font-medium text-[var(--text-primary)]"
                   >
-                    Edit Result
+                    <span className="[text-box:trim-both_cap_alphabetic]">Edit Result</span>
                   </button>
                   <button
                     type="button"
                     title="Download PNG"
                     onClick={handleDownloadResult}
-                    className="h-8 px-2.5 rounded-[0.5em] flex items-center gap-1 bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem] text-[var(--text-primary)]"
+                    className="h-8 pl-2 pr-2.5 rounded-[0.5em] flex items-center gap-1 bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem] text-[var(--text-primary)]"
                   >
                     <IconExport />
-                    <span>PNG</span>
+                    <span className="[text-box:trim-both_cap_alphabetic]">PNG</span>
                   </button>
                 </div>
               </div>
@@ -767,7 +767,7 @@ export const AiImageModal: React.FC<{
                 }`}
               >
                 <IconImageSparkle className={loading ? 'animate-pulse' : ''} />
-                <span>
+                <span className="[text-box:trim-both_cap_alphabetic]">
                   {loading
                     ? mode === 'edit'
                       ? `Editing image... (${elapsedSec}s)`
@@ -787,9 +787,9 @@ export const AiImageModal: React.FC<{
                     abortRef.current = null;
                     setLoading(false);
                   }}
-                  className="h-8 px-3 rounded-[0.5em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[#DC2626] hover:text-[#DC2626] text-[0.9583rem] font-medium shrink-0"
+                  className="h-8 px-3 rounded-[0.5em] inline-flex items-center justify-center bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[#DC2626] hover:text-[#DC2626] text-[0.9583rem] font-medium shrink-0"
                 >
-                  Cancel
+                  <span className="[text-box:trim-both_cap_alphabetic]">Cancel</span>
                 </button>
               )}
             </div>

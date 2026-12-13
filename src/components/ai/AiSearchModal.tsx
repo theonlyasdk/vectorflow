@@ -273,14 +273,14 @@ export const AiSearchModal: React.FC<{
                   type="button"
                   disabled={loading || serverOffline}
                   onClick={() => void handleSearch()}
-                  className={`h-8 px-3 rounded-[0.5em] flex items-center gap-1.5 text-[0.9583rem] font-medium shrink-0 transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
+                  className={`h-8 pl-2.5 pr-3 rounded-[0.5em] flex items-center gap-1.5 text-[0.9583rem] font-medium shrink-0 transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
                     loading
                       ? 'ai-shimmer-btn bg-[var(--accent)] text-white cursor-wait'
                       : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white'
                   }`}
                 >
                   <IconGlobeSearch className={loading ? 'animate-pulse' : ''} />
-                  <span>{loading ? `Searching (${elapsedSec}s)` : 'Search'}</span>
+                  <span className="[text-box:trim-both_cap_alphabetic]">{loading ? `Searching (${elapsedSec}s)` : 'Search'}</span>
                 </button>
                 {loading && (
                   <button
@@ -290,9 +290,9 @@ export const AiSearchModal: React.FC<{
                       abortRef.current = null;
                       setLoading(false);
                     }}
-                    className="h-8 px-2.5 rounded-[0.5em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[#DC2626] hover:text-[#DC2626] text-[0.9167rem] font-medium shrink-0"
+                    className="h-8 px-2.5 rounded-[0.5em] inline-flex items-center justify-center bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[#DC2626] hover:text-[#DC2626] text-[0.9167rem] font-medium shrink-0"
                   >
-                    Cancel
+                    <span className="[text-box:trim-both_cap_alphabetic]">Cancel</span>
                   </button>
                 )}
               </div>
@@ -317,9 +317,9 @@ export const AiSearchModal: React.FC<{
                       setQuery(starter.query);
                       void handleSearch(starter.query);
                     }}
-                    className="h-6 px-2.5 rounded-full bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[0.875rem] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors disabled:opacity-45"
+                    className="h-6 px-2.5 rounded-full inline-flex items-center justify-center bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[0.875rem] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors disabled:opacity-45"
                   >
-                    {starter.label}
+                    <span className="[text-box:trim-both_cap_alphabetic]">{starter.label}</span>
                   </button>
                 ))}
               </div>
@@ -354,9 +354,9 @@ export const AiSearchModal: React.FC<{
                   <button
                     type="button"
                     onClick={() => void handleSearch()}
-                    className="h-6 px-2 rounded-[0.3333em] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[0.875rem] font-medium shrink-0"
+                    className="h-6 px-2 rounded-[0.3333em] inline-flex items-center justify-center bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[0.875rem] font-medium shrink-0"
                   >
-                    Retry
+                    <span className="[text-box:trim-both_cap_alphabetic]">Retry</span>
                   </button>
                 )}
               </div>
@@ -372,10 +372,10 @@ export const AiSearchModal: React.FC<{
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="h-6 px-2 rounded-[0.3333em] flex items-center gap-1 bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.875rem]"
+                    className={`h-6 ${copied ? 'pl-[5px]' : 'pl-1.5'} pr-2 rounded-[0.3333em] flex items-center gap-1 bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.875rem]`}
                   >
                     {copied ? <IconCheck className="text-[var(--accent)]" /> : <IconCopy />}
-                    <span>{copied ? 'Copied' : 'Copy'}</span>
+                    <span className="[text-box:trim-both_cap_alphabetic]">{copied ? 'Copied' : 'Copy'}</span>
                   </button>
                 </div>
 
@@ -400,7 +400,7 @@ export const AiSearchModal: React.FC<{
                     className="flex-1 min-w-[13.3333rem] h-8 px-3 rounded-[0.5em] flex items-center justify-center gap-1.5 bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9583rem] font-medium text-[var(--text-primary)]"
                   >
                     <IconCheck />
-                    <span>Insert Card on Canvas</span>
+                    <span className="[text-box:trim-both_cap_alphabetic]">Insert Card on Canvas</span>
                   </button>
                   <button
                     type="button"
@@ -413,7 +413,7 @@ export const AiSearchModal: React.FC<{
                     className="flex-1 min-w-[14.1667rem] h-8 px-3 rounded-[0.5em] flex items-center justify-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[0.9583rem] font-medium transition-colors"
                   >
                     <IconSparkles />
-                    <span>Design Page from Data</span>
+                    <span className="[text-box:trim-both_cap_alphabetic]">Design Page from Data</span>
                   </button>
                 </div>
               </div>

@@ -186,7 +186,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
     const startX = e.clientX;
     const startW = width;
     const onMove = (ev: PointerEvent) => {
-      onResizeWidth(Math.max(210, Math.min(380, startW + (ev.clientX - startX))));
+      onResizeWidth(Math.max(160, Math.min(720, startW + (ev.clientX - startX))));
     };
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
@@ -570,7 +570,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
           }`}
         >
           <IconLayers />
-          <span>Layers</span>
+          <span className="[text-box:trim-both_cap_alphabetic]">Layers</span>
         </button>
         <button
           type="button"
@@ -582,7 +582,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
           }`}
         >
           <IconM3Kit />
-          <span>Kits</span>
+          <span className="[text-box:trim-both_cap_alphabetic]">Kits</span>
         </button>
       </div>
 
@@ -621,7 +621,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                   title="Switch Page (right-click for options)"
                   onContextMenu={(e) => openPageContextMenu(e, page.id, page.name)}
                   triggerBadge={
-                    <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)]">
+                    <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)] [text-box:trim-both_cap_alphabetic]">
                       {doc.pages.length}
                     </span>
                   }
@@ -718,10 +718,10 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                       setKitMenuOpen(false);
                       kitFileInputRef.current?.click();
                     }}
-                    className="w-full h-7 px-2.5 flex items-center gap-2 text-[0.9167rem] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                    className="w-full h-7 pl-2 pr-2.5 flex items-center gap-2 text-[0.9167rem] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
                   >
                     <IconImport className="text-[var(--text-secondary)] shrink-0" />
-                    <span>Import Kit JSON</span>
+                    <span className="[text-box:trim-both_cap_alphabetic]">Import Kit JSON</span>
                   </button>
                   {activeKit && (
                     <button
@@ -730,10 +730,10 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                         setKitMenuOpen(false);
                         exportKitAsJson(activeKit);
                       }}
-                      className="w-full h-7 px-2.5 flex items-center gap-2 text-[0.9167rem] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                      className="w-full h-7 pl-2 pr-2.5 flex items-center gap-2 text-[0.9167rem] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
                     >
                       <IconExport className="text-[var(--text-secondary)] shrink-0" />
-                      <span>Export Kit JSON</span>
+                      <span className="[text-box:trim-both_cap_alphabetic]">Export Kit JSON</span>
                     </button>
                   )}
                   {onOpenAiKitGenerator && (
@@ -745,10 +745,10 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                           setKitMenuOpen(false);
                           onOpenAiKitGenerator();
                         }}
-                        className="w-full h-7 px-2.5 flex items-center gap-2 text-[0.9167rem] text-[var(--accent)] hover:bg-[var(--accent-soft)] font-medium"
+                        className="w-full h-7 pl-[7px] pr-2.5 flex items-center gap-2 text-[0.9167rem] text-[var(--accent)] hover:bg-[var(--accent-soft)] font-medium"
                       >
                         <IconSparkles className="shrink-0" />
-                        <span>Generate Kit with AI</span>
+                        <span className="[text-box:trim-both_cap_alphabetic]">Generate Kit with AI</span>
                       </button>
                     </>
                   )}
@@ -782,9 +782,9 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => setKitQuery('')}
-                  className="mt-2 h-6 px-2.5 rounded-[0.3333em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]"
+                  className="mt-2 h-6 px-2.5 rounded-[0.3333em] inline-flex items-center justify-center bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]"
                 >
-                  Clear filter
+                  <span className="[text-box:trim-both_cap_alphabetic]">Clear filter</span>
                 </button>
               </div>
             ) : (
@@ -1003,7 +1003,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
       {!isOverlay && (
         <div
           onPointerDown={handleEdgeResize}
-          className="absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-[var(--accent)] transition-colors duration-100"
+          className="absolute top-0 right-0 w-1.5 h-full cursor-col-resize hover:bg-[var(--accent)] transition-colors duration-100 z-20"
         />
       )}
     </aside>

@@ -190,7 +190,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
           setCategory(cat.id);
           setSearchQuery('');
         }}
-        className={`h-9 px-3 rounded-[0.5em] flex items-center gap-2.5 text-[0.9583rem] font-normal whitespace-nowrap shrink-0 transition-colors duration-120 ${
+        className={`h-9 pl-2.5 pr-3 rounded-[0.5em] flex items-center gap-2.5 text-[0.9583rem] font-normal whitespace-nowrap shrink-0 transition-colors duration-120 ${
           active
             ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
             : matched
@@ -201,7 +201,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
         <span className={active || matched ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}>
           {cat.icon}
         </span>
-        <span>{cat.label}</span>
+        <span className="[text-box:trim-both_cap_alphabetic]">{cat.label}</span>
       </button>
     );
   };
@@ -344,7 +344,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                             <button
                               type="button"
                               onClick={() => onChangePrefs((p) => ({ ...p, uiContrast: 0 }))}
-                              className="text-[0.875rem] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                              className="inline-flex items-center min-h-[1.167rem] text-[0.875rem] text-[var(--text-muted)] hover:text-[var(--text-primary)] [text-box:trim-both_cap_alphabetic]"
                             >
                               Reset
                             </button>
@@ -366,7 +366,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                             <button
                               type="button"
                               onClick={() => onChangePrefs((p) => ({ ...p, uiScale: 100 }))}
-                              className="text-[0.875rem] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                              className="inline-flex items-center min-h-[1.167rem] text-[0.875rem] text-[var(--text-muted)] hover:text-[var(--text-primary)] [text-box:trim-both_cap_alphabetic]"
                             >
                               Reset
                             </button>
@@ -399,7 +399,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                               rightWidth: DEFAULT_PREFERENCES.rightWidth,
                             }))
                           }
-                          className="text-[0.875rem] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                          className="inline-flex items-center min-h-[1.167rem] text-[0.875rem] text-[var(--text-muted)] hover:text-[var(--text-primary)] [text-box:trim-both_cap_alphabetic]"
                         >
                           Reset
                         </button>
@@ -409,8 +409,8 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                       <SettingRow label="Left sidebar width">
                         <SliderField
                           value={prefs.leftWidth}
-                          min={240}
-                          max={420}
+                          min={160}
+                          max={720}
                           unit="px"
                           onChange={(v) => onChangePrefs((p) => ({ ...p, leftWidth: v }))}
                           className="w-48"
@@ -419,8 +419,8 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                       <SettingRow label="Right inspector width">
                         <SliderField
                           value={prefs.rightWidth}
-                          min={260}
-                          max={400}
+                          min={200}
+                          max={720}
                           unit="px"
                           onChange={(v) => onChangePrefs((p) => ({ ...p, rightWidth: v }))}
                           className="w-48"
@@ -528,7 +528,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                               nudgeLarge: DEFAULT_PREFERENCES.nudgeLarge,
                             }))
                           }
-                          className="text-[0.875rem] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                          className="inline-flex items-center min-h-[1.167rem] text-[0.875rem] text-[var(--text-muted)] hover:text-[var(--text-primary)] [text-box:trim-both_cap_alphabetic]"
                         >
                           Reset
                         </button>
@@ -613,7 +613,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                                     };
                                   })}
                                   onChange={(val) => handleProviderChange(val as AiProviderId)}
-                                  triggerClassName="w-full h-8.5 px-3 flex items-center justify-between gap-2 rounded-[0.5em] bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] focus-visible:border-[var(--accent)] text-[0.9583rem] text-[var(--text-primary)] cursor-pointer"
+                                  triggerClassName="w-full h-8.5 pl-3 pr-2 flex items-center justify-between gap-2 rounded-[0.5em] bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] focus-visible:border-[var(--accent)] text-[0.9583rem] text-[var(--text-primary)] cursor-pointer"
                                 />
                               </div>
 
@@ -632,7 +632,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                                           aiModel: aiPreset.defaultModel,
                                         }));
                                       }}
-                                      className="text-[0.875rem] text-[var(--accent)] hover:underline"
+                                      className="inline-flex items-center min-h-[1.167rem] text-[0.875rem] text-[var(--accent)] hover:underline [text-box:trim-both_cap_alphabetic]"
                                     >
                                       Use preset
                                     </button>
@@ -655,7 +655,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                                         onChangePrefs((p) => ({ ...p, aiModel: String(val) }));
                                       }
                                     }}
-                                    triggerClassName="w-full h-8.5 px-3 flex items-center justify-between gap-2 rounded-[0.5em] bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] focus-visible:border-[var(--accent)] text-[0.9167rem] font-mono-num text-[var(--text-primary)] cursor-pointer"
+                                    triggerClassName="w-full h-8.5 pl-3 pr-2 flex items-center justify-between gap-2 rounded-[0.5em] bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] focus-visible:border-[var(--accent)] text-[0.9167rem] font-mono-num text-[var(--text-primary)] cursor-pointer"
                                   />
                                 ) : (
                                   <input
@@ -755,10 +755,10 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                                 onClose();
                                 onOpenAiDesigner();
                               }}
-                              className="h-8.5 px-3.5 rounded-[0.5em] flex items-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[0.9167rem] font-medium transition-colors"
+                              className="h-8.5 pl-[11px] pr-3.5 rounded-[0.5em] flex items-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[0.9167rem] font-medium transition-colors"
                             >
                               <IconSparkles />
-                              <span>Open AI Designer</span>
+                              <span className="[text-box:trim-both_cap_alphabetic]">Open AI Designer</span>
                             </button>
                             <button
                               type="button"
@@ -766,10 +766,10 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                                 onClose();
                                 onOpenSchemaGuide();
                               }}
-                              className="h-8.5 px-3.5 rounded-[0.5em] flex items-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[0.9167rem] font-medium text-[var(--text-primary)] transition-colors"
+                              className="h-8.5 pl-3 pr-3.5 rounded-[0.5em] flex items-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[0.9167rem] font-medium text-[var(--text-primary)] transition-colors"
                             >
                               <IconCode />
-                              <span>View Schema Guide</span>
+                              <span className="[text-box:trim-both_cap_alphabetic]">View Schema Guide</span>
                             </button>
                           </div>
                         </>
@@ -794,10 +794,10 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                             onClose();
                             onOpenShortcuts();
                           }}
-                          className="h-8 px-3.5 rounded-[0.5em] flex items-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[0.9167rem] font-medium text-[var(--text-primary)] transition-colors shrink-0"
+                          className="h-8 pl-3 pr-3.5 rounded-[0.5em] flex items-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[0.9167rem] font-medium text-[var(--text-primary)] transition-colors shrink-0"
                         >
                           <IconKeyboard />
-                          <span>Customize</span>
+                          <span className="[text-box:trim-both_cap_alphabetic]">Customize</span>
                         </button>
                       </SettingRow>
 
@@ -808,10 +808,10 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                         <button
                           type="button"
                           onClick={resetAllPreferences}
-                          className="h-8 px-3.5 rounded-[0.5em] flex items-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[0.9167rem] font-medium text-[var(--text-primary)] transition-colors shrink-0"
+                          className={`h-8 ${resetPrefsDone ? 'pl-[11px] pr-3.5' : 'px-3.5'} rounded-[0.5em] flex items-center justify-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[0.9167rem] font-medium text-[var(--text-primary)] transition-colors shrink-0`}
                         >
                           {resetPrefsDone && <IconCheck className="text-[var(--accent)]" />}
-                          <span>{resetPrefsDone ? 'Restored' : 'Restore defaults'}</span>
+                          <span className="[text-box:trim-both_cap_alphabetic]">{resetPrefsDone ? 'Restored' : 'Restore defaults'}</span>
                         </button>
                       </SettingRow>
 
@@ -823,9 +823,9 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setConfirmResetWorkspace(true)}
-                            className="h-8 px-3.5 rounded-[0.5em] bg-[#DC2626]/10 border border-[#DC2626]/30 hover:bg-[#DC2626] hover:text-white text-[#DC2626] text-[0.9167rem] font-medium transition-colors shrink-0"
+                            className="h-8 px-3.5 rounded-[0.5em] inline-flex items-center justify-center bg-[#DC2626]/10 border border-[#DC2626]/30 hover:bg-[#DC2626] hover:text-white text-[#DC2626] text-[0.9167rem] font-medium transition-colors shrink-0"
                           >
-                            Reset workspace
+                            <span className="[text-box:trim-both_cap_alphabetic]">Reset workspace</span>
                           </button>
                         ) : (
                           <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-[0.5em] bg-[#DC2626]/10 border border-[#DC2626]/30 text-[0.875rem]">
@@ -838,16 +838,16 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                                 setConfirmResetWorkspace(false);
                                 onClose();
                               }}
-                              className="h-6 px-2.5 rounded-[0.3333em] bg-[#DC2626] text-white text-[0.8333rem] font-medium"
+                              className="h-6 px-2.5 rounded-[0.3333em] inline-flex items-center justify-center bg-[#DC2626] text-white text-[0.8333rem] font-medium"
                             >
-                              Confirm
+                              <span className="[text-box:trim-both_cap_alphabetic]">Confirm</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmResetWorkspace(false)}
-                              className="h-6 px-2 rounded-[0.3333em] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] text-[0.8333rem]"
+                              className="h-6 px-2 rounded-[0.3333em] inline-flex items-center justify-center hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] text-[0.8333rem]"
                             >
-                              Cancel
+                              <span className="[text-box:trim-both_cap_alphabetic]">Cancel</span>
                             </button>
                           </div>
                         )}
@@ -1041,23 +1041,23 @@ const NudgeVisualPreview: React.FC<{
           <button
             type="button"
             onClick={() => nudgeBy(-nudgeSmall, 'small')}
-            className="h-6.5 px-2.5 rounded-[0.3333em] bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.875rem] text-[var(--text-primary)] transition-colors"
+            className="h-6.5 px-2.5 rounded-[0.3333em] inline-flex items-center justify-center bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.875rem] text-[var(--text-primary)] transition-colors"
           >
-            Step Left ({nudgeSmall} px)
+            <span className="[text-box:trim-both_cap_alphabetic]">Step Left ({nudgeSmall} px)</span>
           </button>
           <button
             type="button"
             onClick={() => nudgeBy(nudgeSmall, 'small')}
-            className="h-6.5 px-2.5 rounded-[0.3333em] bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.875rem] text-[var(--text-primary)] transition-colors"
+            className="h-6.5 px-2.5 rounded-[0.3333em] inline-flex items-center justify-center bg-[var(--bg-panel)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.875rem] text-[var(--text-primary)] transition-colors"
           >
-            Step Right ({nudgeSmall} px)
+            <span className="[text-box:trim-both_cap_alphabetic]">Step Right ({nudgeSmall} px)</span>
           </button>
           <button
             type="button"
             onClick={() => nudgeBy(nudgeLarge, 'large')}
-            className="h-6.5 px-2.5 rounded-[0.3333em] bg-[var(--accent-soft)] border border-[var(--accent)]/30 hover:bg-[var(--accent)] hover:text-white text-[0.875rem] font-medium text-[var(--accent)] transition-colors"
+            className="h-6.5 px-2.5 rounded-[0.3333em] inline-flex items-center justify-center bg-[var(--accent-soft)] border border-[var(--accent)]/30 hover:bg-[var(--accent)] hover:text-white text-[0.875rem] font-medium text-[var(--accent)] transition-colors"
           >
-            Big Jump (+{nudgeLarge} px)
+            <span className="[text-box:trim-both_cap_alphabetic]">Big Jump (+{nudgeLarge} px)</span>
           </button>
           {offset !== 0 && (
             <button
@@ -1066,9 +1066,9 @@ const NudgeVisualPreview: React.FC<{
                 setOffset(0);
                 setLastMode(null);
               }}
-              className="h-6.5 px-2 rounded-[0.3333em] hover:bg-[var(--bg-hover)] text-[0.875rem] text-[var(--text-muted)]"
+              className="h-6.5 px-2 rounded-[0.3333em] inline-flex items-center justify-center hover:bg-[var(--bg-hover)] text-[0.875rem] text-[var(--text-muted)]"
             >
-              Reset
+              <span className="[text-box:trim-both_cap_alphabetic]">Reset</span>
             </button>
           )}
         </div>

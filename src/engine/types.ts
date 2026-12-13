@@ -48,8 +48,11 @@ export type BlendMode =
   | 'exclusion';
 
 export type StrokeAlign = 'center' | 'inside' | 'outside';
-export type TextAlign = 'left' | 'center' | 'right';
+export type TextAlign = 'left' | 'center' | 'right' | 'justify';
 export type TextVerticalAlign = 'top' | 'middle' | 'bottom';
+export type TextDecoration = 'none' | 'underline' | 'strikethrough';
+export type TextCase = 'none' | 'uppercase' | 'lowercase' | 'capitalize';
+export type TextAutoResize = 'auto-width' | 'auto-height' | 'fixed';
 export type AutoLayoutMode = 'none' | 'horizontal' | 'vertical';
 export type AutoLayoutAlign = 'start' | 'center' | 'end' | 'space-between';
 export type LayoutSizing = 'fixed' | 'hug' | 'fill';
@@ -75,6 +78,33 @@ export interface TextStyle {
   fontWeight: number;
   lineHeight: number;
   letterSpacing?: number;
+}
+
+export interface DesignVariable {
+  id: string;
+  name: string;
+  type: 'number' | 'string' | 'boolean' | 'color';
+  value: string | number | boolean;
+}
+
+export interface ComponentPropertyDef {
+  id: string;
+  name: string;
+  type: 'text' | 'boolean' | 'variant';
+  defaultValue: string | boolean;
+  options?: string[];
+  targetNodeId?: string;
+}
+
+export interface LayoutGrid {
+  visible: boolean;
+  pattern: 'columns' | 'rows' | 'grid';
+  count: number;
+  gutter: number;
+  margin: number;
+  size: number;
+  color: string;
+  opacity: number;
 }
 
 export interface LayoutConstraints {
@@ -110,7 +140,15 @@ export interface FillStyle {
   gradientAngle?: number; // degrees
   gradientStops?: GradientStop[];
   imageSrc?: string;
+  imageScaleMode?: 'fill' | 'fit' | 'tile';
   colorStyleId?: string | null;
+}
+
+export interface StrokeSides {
+  top: boolean;
+  right: boolean;
+  bottom: boolean;
+  left: boolean;
 }
 
 export interface StrokeStyle {
@@ -122,10 +160,12 @@ export interface StrokeStyle {
   dash: number[];
   cap: CanvasLineCap;
   join: CanvasLineJoin;
+  sides?: StrokeSides;
   colorStyleId?: string | null;
 }
 
 export interface DropShadowEffect {
+  type?: 'drop-shadow' | 'inner-shadow';
   visible: boolean;
   x: number;
   y: number;
@@ -209,6 +249,16 @@ export interface SceneNode {
   // Shape specific
   sides?: number; // polygon / star points
   innerRadius?: number; // star ratio 0.1..0.95
+  arcStart?: number; // ellipse start angle degrees (0..360)
+  arcSweep?: number; // ellipse sweep angle degrees (1..360)
+  donutRatio?: number; // ellipse inner cutout ratio (0..0.95)
+  flipX?: boolean;
+  flipY?: boolean;
+  lockAspectRatio?: boolean;
+  minWidth?: number;
+  maxWidth?: number;
+  minHeight?: number;
+  maxHeight?: number;
   // Path specific
   points?: PathPoint[];
   closed?: boolean;
@@ -219,8 +269,13 @@ export interface SceneNode {
   fontWeight?: number;
   lineHeight?: number;
   letterSpacing?: number;
+  paragraphSpacing?: number;
   textAlign?: TextAlign;
   textVerticalAlign?: TextVerticalAlign;
+  textAutoResize?: TextAutoResize;
+  textDecoration?: TextDecoration;
+  textCase?: TextCase;
+  textTruncate?: boolean;
   textStyleId?: string | null;
   // Image / Raster specific
   imageSrc?: string;
@@ -229,6 +284,7 @@ export interface SceneNode {
   adjustments?: ImageAdjustments;
   // Frame / Auto Layout / Sizing & Constraints
   autoLayout?: AutoLayoutConfig;
+  layoutGrids?: LayoutGrid[];
   layoutSizingHorizontal?: LayoutSizing;
   layoutSizingVertical?: LayoutSizing;
   constraints?: LayoutConstraints;
@@ -238,6 +294,10 @@ export interface SceneNode {
   interactions?: PrototypeInteraction[];
   // Component / Instance
   componentId?: string | null;
+  componentProperties?: ComponentPropertyDef[];
+  variantGroup?: string;
+  variantProperties?: Record<string, string>;
+  propertyValues?: Record<string, string | boolean>;
   overrides?: Record<string, unknown>;
 }
 
@@ -265,6 +325,7 @@ export interface ProjectDocument {
   colorStyles?: ColorStyle[];
   fonts?: Array<{ family: string; dataUri: string; format?: string }>;
   textStyles?: TextStyle[];
+  variables?: DesignVariable[];
   updatedAt: number;
 }
 
@@ -327,8 +388,8 @@ export const ENGINE_CONSTANTS = {
   MAX_DISPLAY_IMAGE_DIM: 1600,
   RASTER_DEFAULT_SIZE: 1024,
   HISTORY_LIMIT: 200,
-  PANEL_MIN_WIDTH: 200,
-  PANEL_MAX_WIDTH: 380,
+  PANEL_MIN_WIDTH: 160,
+  PANEL_MAX_WIDTH: 720,
   NUDGE_SMALL: 1,
   NUDGE_LARGE: 10,
 } as const;

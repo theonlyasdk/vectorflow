@@ -67,7 +67,10 @@ function getNodeShadows(node: SceneNode): DropShadowEffect[] {
 function shadowToCssValue(shadows: DropShadowEffect[]): string | null {
   if (shadows.length === 0) return null;
   return shadows
-    .map((s) => `${s.x}px ${s.y}px ${s.blur}px ${s.spread}px ${hexToRgbaCss(s.color, s.opacity)}`)
+    .map(
+      (s) =>
+        `${s.type === 'inner-shadow' ? 'inset ' : ''}${s.x}px ${s.y}px ${s.blur}px ${s.spread}px ${hexToRgbaCss(s.color, s.opacity)}`
+    )
     .join(', ');
 }
 
@@ -280,8 +283,16 @@ function buildTailwindClasses(
       fw === 400 ? 'font-normal' : fw === 500 ? 'font-medium' : fw === 600 ? 'font-semibold' : fw === 700 ? 'font-bold' : `font-[${fw}]`;
     classes.push(fwClass);
     if (node.lineHeight) classes.push(`leading-[${node.lineHeight}]`);
+    if (node.letterSpacing) classes.push(`tracking-[${node.letterSpacing}px]`);
     if (node.textAlign === 'center') classes.push('text-center');
     else if (node.textAlign === 'right') classes.push('text-right');
+    else if (node.textAlign === 'justify') classes.push('text-justify');
+    if (node.textDecoration === 'underline') classes.push('underline');
+    else if (node.textDecoration === 'strikethrough') classes.push('line-through');
+    if (node.textCase === 'uppercase') classes.push('uppercase');
+    else if (node.textCase === 'lowercase') classes.push('lowercase');
+    else if (node.textCase === 'capitalize') classes.push('capitalize');
+    if (node.textTruncate) classes.push('truncate');
     const fill = node.fills.find((f) => f.visible);
     if (fill) {
       classes.push(`text-[${hexToRgbaCss(fill.color, fill.opacity).replace(/\s+/g, '')}]`);
@@ -497,7 +508,13 @@ function buildCssOutput(
       decls.push(`font-size: ${Math.round(node.fontSize || 16)}px;`);
       decls.push(`font-weight: ${node.fontWeight || 400};`);
       decls.push(`line-height: ${node.lineHeight || 1.35};`);
+      if (node.letterSpacing) decls.push(`letter-spacing: ${node.letterSpacing}px;`);
+      if (node.paragraphSpacing) decls.push(`/* paragraph-spacing: ${node.paragraphSpacing}px */`);
       if (node.textAlign && node.textAlign !== 'left') decls.push(`text-align: ${node.textAlign};`);
+      if (node.textDecoration === 'underline') decls.push('text-decoration: underline;');
+      else if (node.textDecoration === 'strikethrough') decls.push('text-decoration: line-through;');
+      if (node.textCase && node.textCase !== 'none') decls.push(`text-transform: ${node.textCase};`);
+      if (node.textTruncate) decls.push('overflow: hidden; text-overflow: ellipsis; white-space: nowrap;');
       const fill = node.fills.find((f) => f.visible);
       if (fill) {
         const cs = fill.colorStyleId ? colorStyles.find((c) => c.id === fill.colorStyleId) : null;

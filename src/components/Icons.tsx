@@ -507,6 +507,12 @@ export const IconTextAlignRight = ({ className }: IconProps) => (
   </svg>
 );
 
+export const IconTextAlignJustify = ({ className }: IconProps) => (
+  <svg {...base} className={cls(className)}>
+    <path d="M2.5 4.5H13.5M2.5 8.5H13.5M2.5 12.5H13.5" />
+  </svg>
+);
+
 export const IconTextVAlignTop = ({ className }: IconProps) => (
   <svg {...base} className={cls(className)}>
     <path d="M3 3.5H12M7.5 5.5V13M5 8L7.5 5.5L10 8" />

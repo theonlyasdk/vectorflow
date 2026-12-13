@@ -81,7 +81,12 @@ export const PrototypePlayer: React.FC<PrototypePlayerProps> = ({ store, onClose
   const frameCanvasRef = useRef<HTMLCanvasElement>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
 
-  const page = store.getActivePage();
+  const pages = store.state.doc.pages;
+  const [activePageId, setActivePageId] = useState<string>(() => store.getActivePage().id);
+  const page = useMemo(
+    () => pages.find((p) => p.id === activePageId) || pages[0] || store.getActivePage(),
+    [pages, activePageId, store]
+  );
   const topFrames = useMemo(
     () =>
       page.rootIds
@@ -90,12 +95,20 @@ export const PrototypePlayer: React.FC<PrototypePlayerProps> = ({ store, onClose
     [page]
   );
 
-  const startId = useMemo(() => {
-    if (page.prototypeStartFrameId && topFrames.some((f) => f.id === page.prototypeStartFrameId)) {
-      return page.prototypeStartFrameId;
-    }
-    return topFrames[0]?.id || null;
-  }, [page.prototypeStartFrameId, topFrames]);
+  const getStartFrameId = useCallback(
+    (p: Page) => {
+      const frames = p.rootIds
+        .map((id) => p.nodes[id])
+        .filter((n): n is SceneNode => Boolean(n && n.visible && (n.type === 'frame' || n.type === 'component')));
+      if (p.prototypeStartFrameId && frames.some((f) => f.id === p.prototypeStartFrameId)) {
+        return p.prototypeStartFrameId;
+      }
+      return frames[0]?.id || null;
+    },
+    []
+  );
+
+  const startId = useMemo(() => getStartFrameId(page), [getStartFrameId, page]);
 
   const [currentFrameId, setCurrentFrameId] = useState<string | null>(startId);
   const [history, setHistory] = useState<string[]>([]);
@@ -263,17 +276,71 @@ export const PrototypePlayer: React.FC<PrototypePlayerProps> = ({ store, onClose
     [currentFrameId, history, overlayFrameId, page.nodes, triggerTransition]
   );
 
+  const switchToPage = useCallback(
+    (targetPageId: string) => {
+      const targetPage = pages.find((p) => p.id === targetPageId);
+      if (!targetPage) return;
+      setActivePageId(targetPage.id);
+      setOverlayFrameId(null);
+      setHistory([]);
+      setCurrentFrameId(getStartFrameId(targetPage));
+      lastHoverTriggerIdRef.current = null;
+    },
+    [pages, getStartFrameId]
+  );
+
   const restartFlow = useCallback(() => {
+    const initialPage = store.getActivePage();
+    setActivePageId(initialPage.id);
     setHistory([]);
     setOverlayFrameId(null);
-    setCurrentFrameId(startId);
+    setCurrentFrameId(getStartFrameId(initialPage));
     lastHoverTriggerIdRef.current = null;
-  }, [startId]);
+  }, [store, getStartFrameId]);
+
+  const currentIdx = currentFrame ? topFrames.findIndex((f) => f.id === currentFrame.id) : -1;
+  const pageIdx = pages.findIndex((p) => p.id === page.id);
+
+  const goPrev = useCallback(() => {
+    if (currentIdx > 0) {
+      setOverlayFrameId(null);
+      setCurrentFrameId(topFrames[currentIdx - 1].id);
+    } else if (pageIdx > 0) {
+      const prevPage = pages[pageIdx - 1];
+      const prevFrames = prevPage.rootIds
+        .map((id) => prevPage.nodes[id])
+        .filter((n): n is SceneNode => Boolean(n && n.visible && (n.type === 'frame' || n.type === 'component')));
+      setActivePageId(prevPage.id);
+      setOverlayFrameId(null);
+      setHistory([]);
+      setCurrentFrameId(prevFrames[prevFrames.length - 1]?.id || null);
+    }
+  }, [currentIdx, pageIdx, pages, topFrames]);
+
+  const goNext = useCallback(() => {
+    if (currentIdx >= 0 && currentIdx < topFrames.length - 1) {
+      setOverlayFrameId(null);
+      setCurrentFrameId(topFrames[currentIdx + 1].id);
+    } else if (pageIdx >= 0 && pageIdx < pages.length - 1) {
+      switchToPage(pages[pageIdx + 1].id);
+    }
+  }, [currentIdx, pageIdx, pages, topFrames, switchToPage]);
+
+  const canGoPrev = currentIdx > 0 || pageIdx > 0;
+  const canGoNext =
+    (currentIdx >= 0 && currentIdx < topFrames.length - 1) ||
+    (pageIdx >= 0 && pageIdx < pages.length - 1);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'r' || e.key === 'R') {
         restartFlow();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        goPrev();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        goNext();
       } else if (e.key === 'Backspace' && history.length > 0) {
         e.preventDefault();
         const prev = history[history.length - 1];
@@ -283,7 +350,7 @@ export const PrototypePlayer: React.FC<PrototypePlayerProps> = ({ store, onClose
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [history, restartFlow]);
+  }, [history, restartFlow, goPrev, goNext]);
 
   const toFramePt = (canvas: HTMLCanvasElement, clientX: number, clientY: number): Point2D => {
     const rect = canvas.getBoundingClientRect();
@@ -341,8 +408,6 @@ export const PrototypePlayer: React.FC<PrototypePlayerProps> = ({ store, onClose
     };
   };
 
-  const currentIdx = currentFrame ? topFrames.findIndex((f) => f.id === currentFrame.id) : -1;
-
   return (
     <dialog
       ref={dialogRef}
@@ -353,7 +418,7 @@ export const PrototypePlayer: React.FC<PrototypePlayerProps> = ({ store, onClose
       {/* Titlebar: text only on left (per AGENTS.md), right-aligned controls */}
       <div className="h-10 px-3.5 flex items-center justify-between border-b border-[var(--border-hairline)] shrink-0">
         <h1 id="proto-player-title" className="text-[1rem] font-medium text-[var(--text-primary)] truncate">
-          Prototype Preview
+          Demo Preview — {page.name}
         </h1>
         <div className="flex items-center gap-1.5">
           {history.length > 0 && (
@@ -365,36 +430,36 @@ export const PrototypePlayer: React.FC<PrototypePlayerProps> = ({ store, onClose
                 setCurrentFrameId(prev);
                 setOverlayFrameId(null);
               }}
-              className="h-6 px-2 rounded-[0.3333em] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[0.9167rem]"
+              className="h-6 px-2 rounded-[0.3333em] inline-flex items-center justify-center border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[0.9167rem]"
             >
-              Back
+              <span className="[text-box:trim-both_cap_alphabetic]">Back</span>
             </button>
           )}
           <button
             type="button"
             title="Restart Flow (R)"
             onClick={restartFlow}
-            className="h-6 px-2 rounded-[0.3333em] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[0.9167rem]"
+            className="h-6 px-2 rounded-[0.3333em] inline-flex items-center justify-center border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[0.9167rem]"
           >
-            Restart
+            <span className="[text-box:trim-both_cap_alphabetic]">Restart</span>
           </button>
           <button
             type="button"
             onClick={() => setShowHotspots((v) => !v)}
-            className={`h-6 px-2 rounded-[0.3333em] border text-[0.9167rem] transition-colors ${
+            className={`h-6 px-2 rounded-[0.3333em] inline-flex items-center justify-center border text-[0.9167rem] transition-colors ${
               showHotspots
                 ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
                 : 'border-[var(--border-hairline)] hover:bg-[var(--bg-hover)]'
             }`}
           >
-            Hotspots
+            <span className="[text-box:trim-both_cap_alphabetic]">Hotspots</span>
           </button>
           <button
             type="button"
             onClick={() => setFitMode((m) => (m === 'fit' ? 'actual' : 'fit'))}
-            className="h-6 px-2 rounded-[0.3333em] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] font-mono-num text-[0.9167rem]"
+            className="h-6 px-2 rounded-[0.3333em] inline-flex items-center justify-center border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] font-mono-num text-[0.9167rem]"
           >
-            {fitMode === 'fit' ? 'Fit' : '100%'}
+            <span className="[text-box:trim-both_cap_alphabetic]">{fitMode === 'fit' ? 'Fit' : '100%'}</span>
           </button>
           <button
             type="button"
@@ -495,51 +560,55 @@ export const PrototypePlayer: React.FC<PrototypePlayerProps> = ({ store, onClose
       </div>
 
       {/* Bottom Flow Navigation Bar */}
-      {topFrames.length > 0 && (
-        <div className="h-9 px-3 border-t border-[var(--border-hairline)] bg-[var(--bg-panel)] flex items-center justify-between gap-2 shrink-0 text-[0.9167rem]">
+      {(topFrames.length > 0 || pages.length > 1) && (
+        <div className="h-10 px-3 border-t border-[var(--border-hairline)] bg-[var(--bg-panel)] flex items-center justify-between gap-2 shrink-0 text-[0.9167rem]">
           <div className="flex items-center gap-1.5 min-w-0">
             <button
               type="button"
-              disabled={currentIdx <= 0}
-              onClick={() => {
-                if (currentIdx > 0) {
-                  setOverlayFrameId(null);
-                  setCurrentFrameId(topFrames[currentIdx - 1].id);
-                }
-              }}
-              className="h-6 px-2 rounded-[0.3333em] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] disabled:opacity-35"
+              disabled={!canGoPrev}
+              onClick={goPrev}
+              className="h-7 px-2.5 rounded-[0.3333em] inline-flex items-center justify-center border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] disabled:opacity-35"
             >
-              Prev
+              <span className="[text-box:trim-both_cap_alphabetic]">Prev</span>
             </button>
-            <CustomSelect
-              value={currentFrame?.id || ''}
-              options={topFrames.map((f, idx) => ({
-                value: f.id,
-                label: f.name,
-                meta: `${idx + 1}/${topFrames.length}`,
-              }))}
-              onChange={(fid) => {
-                setOverlayFrameId(null);
-                setCurrentFrameId(fid);
-              }}
-              className="w-48"
-            />
+            {pages.length > 1 && (
+              <CustomSelect
+                value={page.id}
+                options={pages.map((p, idx) => ({
+                  value: p.id,
+                  label: p.name,
+                  meta: `Page ${idx + 1}/${pages.length}`,
+                }))}
+                onChange={switchToPage}
+                className="w-40"
+              />
+            )}
+            {topFrames.length > 0 && (
+              <CustomSelect
+                value={currentFrame?.id || ''}
+                options={topFrames.map((f, idx) => ({
+                  value: f.id,
+                  label: f.name,
+                  meta: `${idx + 1}/${topFrames.length}`,
+                }))}
+                onChange={(fid) => {
+                  setOverlayFrameId(null);
+                  setCurrentFrameId(fid);
+                }}
+                className="w-44"
+              />
+            )}
             <button
               type="button"
-              disabled={currentIdx < 0 || currentIdx >= topFrames.length - 1}
-              onClick={() => {
-                if (currentIdx >= 0 && currentIdx < topFrames.length - 1) {
-                  setOverlayFrameId(null);
-                  setCurrentFrameId(topFrames[currentIdx + 1].id);
-                }
-              }}
-              className="h-6 px-2 rounded-[0.3333em] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] disabled:opacity-35"
+              disabled={!canGoNext}
+              onClick={goNext}
+              className="h-7 px-2.5 rounded-[0.3333em] inline-flex items-center justify-center border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] disabled:opacity-35"
             >
-              Next
+              <span className="[text-box:trim-both_cap_alphabetic]">Next</span>
             </button>
           </div>
           <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)] hidden sm:inline">
-            Click hotspots to navigate · R to restart · Esc to exit
+            ←/→ to step · Click hotspots · R to restart · Esc to exit
           </span>
         </div>
       )}

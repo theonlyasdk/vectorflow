@@ -139,10 +139,10 @@ export const SchemaGuideModal: React.FC<{
             <button
               type="button"
               onClick={() => copyText('full_prompt', EXTERNAL_AI_SYSTEM_PROMPT)}
-              className="h-6 px-2.5 rounded-[0.4167em] flex items-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[0.9167rem] font-medium transition-colors"
+              className={`h-6 ${copiedKey === 'full_prompt' ? 'pl-[7px]' : 'pl-2'} pr-2.5 rounded-[0.4167em] flex items-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[0.9167rem] font-medium transition-colors`}
             >
               {copiedKey === 'full_prompt' ? <IconCheck /> : <IconCopy />}
-              <span>{copiedKey === 'full_prompt' ? 'Copied AI Prompt' : 'Copy AI Prompt'}</span>
+              <span className="[text-box:trim-both_cap_alphabetic]">{copiedKey === 'full_prompt' ? 'Copied AI Prompt' : 'Copy AI Prompt'}</span>
             </button>
             <button
               type="button"
@@ -210,10 +210,10 @@ export const SchemaGuideModal: React.FC<{
                   <button
                     type="button"
                     onClick={() => copyText('prompt_box', EXTERNAL_AI_SYSTEM_PROMPT)}
-                    className="h-6 px-2 rounded-[0.3333em] flex items-center gap-1 bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]"
+                    className={`h-6 ${copiedKey === 'prompt_box' ? 'pl-[5px]' : 'pl-1.5'} pr-2 rounded-[0.3333em] flex items-center gap-1 bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]`}
                   >
                     {copiedKey === 'prompt_box' ? <IconCheck className="text-[var(--accent)]" /> : <IconCopy />}
-                    <span>{copiedKey === 'prompt_box' ? 'Copied' : 'Copy'}</span>
+                    <span className="[text-box:trim-both_cap_alphabetic]">{copiedKey === 'prompt_box' ? 'Copied' : 'Copy'}</span>
                   </button>
                 </div>
                 <pre className="m-0 p-2.5 rounded-[0.5em] bg-[var(--bg-input)] border border-[var(--border-hairline)] font-mono-num text-[0.875rem] leading-[1.5] text-[var(--text-primary)] max-h-[24.1667rem] overflow-auto panel-scroll select-text whitespace-pre-wrap break-words">
@@ -232,10 +232,10 @@ export const SchemaGuideModal: React.FC<{
                 <button
                   type="button"
                   onClick={() => copyText('proj_ts', `${PROJECT_SCHEMA_TS}\n\n${STYLES_SCHEMA_TS}`)}
-                  className="h-6 px-2 rounded-[0.3333em] flex items-center gap-1 bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]"
+                  className={`h-6 ${copiedKey === 'proj_ts' ? 'pl-[5px]' : 'pl-1.5'} pr-2 rounded-[0.3333em] flex items-center gap-1 bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]`}
                 >
                   {copiedKey === 'proj_ts' ? <IconCheck className="text-[var(--accent)]" /> : <IconCopy />}
-                  <span>{copiedKey === 'proj_ts' ? 'Copied' : 'Copy Types'}</span>
+                  <span className="[text-box:trim-both_cap_alphabetic]">{copiedKey === 'proj_ts' ? 'Copied' : 'Copy Types'}</span>
                 </button>
               </div>
               <pre className="m-0 p-2.5 rounded-[0.5em] bg-[var(--bg-input)] border border-[var(--border-hairline)] font-mono-num text-[0.875rem] leading-[1.48] text-[var(--text-primary)] max-h-[17.5rem] overflow-auto panel-scroll select-text whitespace-pre">
@@ -254,18 +254,18 @@ export const SchemaGuideModal: React.FC<{
                       onImportProject(doc);
                       onClose();
                     }}
-                    className="h-6 px-2 rounded-[0.3333em] flex items-center gap-1 bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]"
+                    className="h-6 pl-1.5 pr-2 rounded-[0.3333em] flex items-center gap-1 bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]"
                   >
                     <IconImport />
-                    <span>Load Example</span>
+                    <span className="[text-box:trim-both_cap_alphabetic]">Load Example</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => copyText('proj_ex', EXAMPLE_PROJECT_JSON)}
-                    className="h-6 px-2 rounded-[0.3333em] flex items-center gap-1 bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]"
+                    className={`h-6 ${copiedKey === 'proj_ex' ? 'pl-[5px]' : 'pl-1.5'} pr-2 rounded-[0.3333em] flex items-center gap-1 bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]`}
                   >
                     {copiedKey === 'proj_ex' ? <IconCheck className="text-[var(--accent)]" /> : <IconCopy />}
-                    <span>{copiedKey === 'proj_ex' ? 'Copied' : 'Copy JSON'}</span>
+                    <span className="[text-box:trim-both_cap_alphabetic]">{copiedKey === 'proj_ex' ? 'Copied' : 'Copy JSON'}</span>
                   </button>
                 </div>
               </div>
@@ -284,10 +284,10 @@ export const SchemaGuideModal: React.FC<{
                 <button
                   type="button"
                   onClick={() => copyText('kit_ts', `${KIT_SCHEMA_TS}\n\n${STYLES_SCHEMA_TS}`)}
-                  className="h-6 px-2 rounded-[0.3333em] flex items-center gap-1 bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]"
+                  className={`h-6 ${copiedKey === 'kit_ts' ? 'pl-[5px]' : 'pl-1.5'} pr-2 rounded-[0.3333em] flex items-center gap-1 bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]`}
                 >
                   {copiedKey === 'kit_ts' ? <IconCheck className="text-[var(--accent)]" /> : <IconCopy />}
-                  <span>{copiedKey === 'kit_ts' ? 'Copied' : 'Copy Types'}</span>
+                  <span className="[text-box:trim-both_cap_alphabetic]">{copiedKey === 'kit_ts' ? 'Copied' : 'Copy Types'}</span>
                 </button>
               </div>
               <pre className="m-0 p-2.5 rounded-[0.5em] bg-[var(--bg-input)] border border-[var(--border-hairline)] font-mono-num text-[0.875rem] leading-[1.48] text-[var(--text-primary)] max-h-[17.5rem] overflow-auto panel-scroll select-text whitespace-pre">
@@ -301,10 +301,10 @@ export const SchemaGuideModal: React.FC<{
                 <button
                   type="button"
                   onClick={() => copyText('kit_ex', EXAMPLE_KIT_JSON)}
-                  className="h-6 px-2 rounded-[0.3333em] flex items-center gap-1 bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]"
+                  className={`h-6 ${copiedKey === 'kit_ex' ? 'pl-[5px]' : 'pl-1.5'} pr-2 rounded-[0.3333em] flex items-center gap-1 bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]`}
                 >
                   {copiedKey === 'kit_ex' ? <IconCheck className="text-[var(--accent)]" /> : <IconCopy />}
-                  <span>{copiedKey === 'kit_ex' ? 'Copied' : 'Copy JSON'}</span>
+                  <span className="[text-box:trim-both_cap_alphabetic]">{copiedKey === 'kit_ex' ? 'Copied' : 'Copy JSON'}</span>
                 </button>
               </div>
               <pre className="m-0 p-2.5 rounded-[0.5em] bg-[var(--bg-input)] border border-[var(--border-hairline)] font-mono-num text-[0.875rem] leading-[1.48] text-[var(--text-secondary)] max-h-[13.3333rem] overflow-auto panel-scroll select-text whitespace-pre">
@@ -352,18 +352,18 @@ export const SchemaGuideModal: React.FC<{
                     setPastedJson('');
                     setPasteError(null);
                   }}
-                  className="h-7 px-3 rounded-[0.4167em] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[0.9167rem]"
+                  className="h-7 px-3 rounded-[0.4167em] inline-flex items-center justify-center border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[0.9167rem]"
                 >
-                  Clear
+                  <span className="[text-box:trim-both_cap_alphabetic]">Clear</span>
                 </button>
                 <button
                   type="button"
                   disabled={!detectedPaste || 'error' in detectedPaste}
                   onClick={handleApplyPasted}
-                  className="h-7 px-3 rounded-[0.4167em] flex items-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[0.9167rem] font-medium disabled:opacity-40 transition-colors"
+                  className="h-7 pl-2.5 pr-3 rounded-[0.4167em] flex items-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[0.9167rem] font-medium disabled:opacity-40 transition-colors"
                 >
                   <IconImport />
-                  <span>Import JSON</span>
+                  <span className="[text-box:trim-both_cap_alphabetic]">Import JSON</span>
                 </button>
               </div>
             </div>

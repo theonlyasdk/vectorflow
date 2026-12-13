@@ -60,9 +60,11 @@ export const GroundingSourcesPanel: React.FC<{
               target="_blank"
               rel="noopener noreferrer"
               title={`${src.title} — ${src.uri}`}
-              className="inline-flex items-center gap-1 max-w-[18.3333rem] h-6 px-2 rounded-[0.3333em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.875rem] text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
+              className="inline-flex items-center gap-1 max-w-[18.3333rem] h-6 pl-2 pr-1.5 rounded-[0.3333em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.875rem] text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
             >
-              <span className="truncate">{src.title || getHostnameLabel(src.uri)}</span>
+              <span className="min-w-0 truncate py-1 [text-box:trim-both_cap_alphabetic]">
+                {src.title || getHostnameLabel(src.uri)}
+              </span>
               <IconExternalLink className="w-3 h-3 shrink-0 text-[var(--text-muted)]" />
             </a>
           ))}

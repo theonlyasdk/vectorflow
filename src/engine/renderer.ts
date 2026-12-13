@@ -188,13 +188,35 @@ export function buildImageFilterString(adj?: ImageAdjustments): string {
   return parts.length > 0 ? parts.join(' ') : 'none';
 }
 
-export function traceNodeShape(ctx: CanvasRenderingContext2D, node: SceneNode): void {
+export function traceSubPath(ctx: CanvasRenderingContext2D, node: SceneNode): void {
   const w = node.width;
   const h = node.height;
-  ctx.beginPath();
 
   if (node.type === 'ellipse') {
-    ctx.ellipse(w / 2, h / 2, Math.max(0.5, w / 2), Math.max(0.5, h / 2), 0, 0, Math.PI * 2);
+    const rx = Math.max(0.5, w / 2);
+    const ry = Math.max(0.5, h / 2);
+    const cx = w / 2;
+    const cy = h / 2;
+    const sweepDeg = Math.max(1, Math.min(360, node.arcSweep ?? 360));
+    const donut = Math.max(0, Math.min(0.95, node.donutRatio ?? 0));
+    const startRad = ((node.arcStart ?? 0) - 90) * DEG_TO_RAD;
+    const endRad = startRad + sweepDeg * DEG_TO_RAD;
+
+    if (sweepDeg >= 359.99 && donut <= 0.001) {
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    } else if (sweepDeg >= 359.99 && donut > 0.001) {
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.moveTo(cx + rx * donut, cy);
+      ctx.ellipse(cx, cy, rx * donut, ry * donut, 0, 0, Math.PI * 2, true);
+    } else if (donut > 0.001) {
+      ctx.ellipse(cx, cy, rx, ry, 0, startRad, endRad, false);
+      ctx.ellipse(cx, cy, rx * donut, ry * donut, 0, endRad, startRad, true);
+      ctx.closePath();
+    } else {
+      ctx.moveTo(cx, cy);
+      ctx.ellipse(cx, cy, rx, ry, 0, startRad, endRad, false);
+      ctx.closePath();
+    }
   } else if (node.type === 'line') {
     ctx.moveTo(0, 0);
     ctx.lineTo(w, h);
@@ -250,11 +272,17 @@ export function traceNodeShape(ctx: CanvasRenderingContext2D, node: SceneNode): 
   }
 }
 
+export function traceNodeShape(ctx: CanvasRenderingContext2D, node: SceneNode): void {
+  ctx.beginPath();
+  traceSubPath(ctx, node);
+}
+
 export function resolveFillStyle(
   ctx: CanvasRenderingContext2D,
   fill: FillStyle,
   w: number,
-  h: number
+  h: number,
+  onAssetLoad?: () => void
 ): string | CanvasGradient | CanvasPattern {
   if (fill.type === 'linear' && fill.gradientStops && fill.gradientStops.length >= 2) {
     const angle = ((fill.gradientAngle ?? 135) - 90) * DEG_TO_RAD;
@@ -289,14 +317,27 @@ export function resolveFillStyle(
     return grad;
   }
   if (fill.type === 'image' && fill.imageSrc) {
-    const cached = getCachedImage(fill.imageSrc, () => {});
+    const cached = getCachedImage(fill.imageSrc, () => onAssetLoad?.());
     if (cached.loaded && cached.full.naturalWidth > 0 && cached.full.naturalHeight > 0) {
-      const pat = ctx.createPattern(cached.full, 'no-repeat');
+      const mode = fill.imageScaleMode || 'fill';
+      const pat = ctx.createPattern(cached.full, mode === 'tile' ? 'repeat' : 'no-repeat');
       if (pat) {
         if (typeof DOMMatrix !== 'undefined' && typeof pat.setTransform === 'function') {
-          pat.setTransform(
-            new DOMMatrix().scale(w / cached.full.naturalWidth, h / cached.full.naturalHeight)
-          );
+          const nw = cached.full.naturalWidth;
+          const nh = cached.full.naturalHeight;
+          if (mode === 'tile') {
+            pat.setTransform(new DOMMatrix());
+          } else if (mode === 'fit') {
+            const s = Math.min(w / nw, h / nh);
+            const tx = (w - nw * s) / 2;
+            const ty = (h - nh * s) / 2;
+            pat.setTransform(new DOMMatrix().translate(tx, ty).scale(s, s));
+          } else {
+            const s = Math.max(w / nw, h / nh);
+            const tx = (w - nw * s) / 2;
+            const ty = (h - nh * s) / 2;
+            pat.setTransform(new DOMMatrix().translate(tx, ty).scale(s, s));
+          }
         }
         return pat;
       }
@@ -305,18 +346,38 @@ export function resolveFillStyle(
   return fill.color;
 }
 
-export function wrapTextLines(
+export function applyTextCaseTransform(text: string, textCase?: SceneNode['textCase']): string {
+  if (!textCase || textCase === 'none') return text;
+  if (textCase === 'uppercase') return text.toUpperCase();
+  if (textCase === 'lowercase') return text.toLowerCase();
+  if (textCase === 'capitalize') {
+    return text.replace(/\b\w/g, (ch) => ch.toUpperCase());
+  }
+  return text;
+}
+
+export interface TextLineInfo {
+  text: string;
+  isParaEnd: boolean;
+}
+
+export function wrapTextLinesRich(
   ctx: CanvasRenderingContext2D,
   text: string,
-  maxWidth: number
-): string[] {
+  maxWidth: number,
+  noWrap = false
+): TextLineInfo[] {
   const paragraphs = (text || '').split('\n');
-  const lines: string[] = [];
+  const lines: TextLineInfo[] = [];
   const safeMaxW = Math.max(10, maxWidth);
 
   for (const para of paragraphs) {
     if (para === '') {
-      lines.push('');
+      lines.push({ text: '', isParaEnd: true });
+      continue;
+    }
+    if (noWrap) {
+      lines.push({ text: para, isParaEnd: true });
       continue;
     }
     const words = para.split(' ');
@@ -326,13 +387,66 @@ export function wrapTextLines(
       if (ctx.measureText(test).width <= safeMaxW || !curLine) {
         curLine = test;
       } else {
-        lines.push(curLine);
+        lines.push({ text: curLine, isParaEnd: false });
         curLine = word;
       }
     }
-    if (curLine) lines.push(curLine);
+    if (curLine) lines.push({ text: curLine, isParaEnd: true });
   }
-  return lines.length > 0 ? lines : [''];
+  return lines.length > 0 ? lines : [{ text: '', isParaEnd: true }];
+}
+
+export function wrapTextLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  return wrapTextLinesRich(ctx, text, maxWidth, false).map((l) => l.text);
+}
+
+function drawLayoutGrids(ctx: CanvasRenderingContext2D, node: SceneNode): void {
+  if (!node.layoutGrids || node.layoutGrids.length === 0) return;
+  const w = node.width;
+  const h = node.height;
+  for (const g of node.layoutGrids) {
+    if (!g.visible) continue;
+    ctx.save();
+    ctx.fillStyle = hexToRgba(g.color || '#FF3B30', Math.max(0.02, Math.min(1, g.opacity ?? 0.12)));
+    ctx.strokeStyle = hexToRgba(g.color || '#FF3B30', Math.max(0.05, Math.min(1, (g.opacity ?? 0.12) * 1.5)));
+    ctx.lineWidth = 1;
+    if (g.pattern === 'grid') {
+      const step = Math.max(2, g.size || 8);
+      ctx.beginPath();
+      for (let x = step; x < w; x += step) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+      }
+      for (let y = step; y < h; y += step) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+      }
+      ctx.stroke();
+    } else if (g.pattern === 'columns') {
+      const count = Math.max(1, Math.round(g.count || 12));
+      const margin = Math.max(0, g.margin || 0);
+      const gutter = Math.max(0, g.gutter || 16);
+      const availW = Math.max(1, w - margin * 2 - gutter * Math.max(0, count - 1));
+      const colW = availW / count;
+      for (let i = 0; i < count; i++) {
+        ctx.fillRect(margin + i * (colW + gutter), 0, colW, h);
+      }
+    } else if (g.pattern === 'rows') {
+      const count = Math.max(1, Math.round(g.count || 6));
+      const margin = Math.max(0, g.margin || 0);
+      const gutter = Math.max(0, g.gutter || 16);
+      const availH = Math.max(1, h - margin * 2 - gutter * Math.max(0, count - 1));
+      const rowH = availH / count;
+      for (let i = 0; i < count; i++) {
+        ctx.fillRect(0, margin + i * (rowH + gutter), w, rowH);
+      }
+    }
+    ctx.restore();
+  }
 }
 
 export function renderNodeTree(
@@ -367,19 +481,28 @@ export function renderNodeTree(
   ctx.save();
   const m = getLocalMatrix(node);
   ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+  if (node.flipX || node.flipY) {
+    ctx.translate(node.flipX ? node.width : 0, node.flipY ? node.height : 0);
+    ctx.scale(node.flipX ? -1 : 1, node.flipY ? -1 : 1);
+  }
   ctx.globalAlpha *= node.opacity;
   if (node.blendMode && node.blendMode !== 'source-over') {
     ctx.globalCompositeOperation = node.blendMode;
   }
 
-  // Collect all visible drop shadows (supporting both shadows[] and legacy shadow)
+  // Collect all visible drop & inner shadows (supporting both shadows[] and legacy shadow)
   const rawShadows: DropShadowEffect[] =
     node.shadows !== undefined
       ? node.shadows
       : node.shadow
         ? [node.shadow]
         : [];
-  const visibleShadows = rawShadows.filter((s) => s.visible);
+  const visibleDropShadows = rawShadows.filter(
+    (s) => s.visible && (s.type ?? 'drop-shadow') === 'drop-shadow'
+  );
+  const visibleInnerShadows = rawShadows.filter(
+    (s) => s.visible && s.type === 'inner-shadow'
+  );
 
   if (node.blur && node.blur > 0) {
     ctx.filter = `blur(${node.blur}px)`;
@@ -447,7 +570,7 @@ export function renderNodeTree(
 
   // Draw extra shadows behind the primary fill pass when multiple shadows exist
   if (
-    visibleShadows.length > 1 &&
+    visibleDropShadows.length > 1 &&
     node.type !== 'group' &&
     node.type !== 'text' &&
     node.type !== 'image' &&
@@ -455,18 +578,18 @@ export function renderNodeTree(
   ) {
     const firstOpaqueFill = node.fills.find((f) => f.visible && f.opacity >= 0.99);
     if (firstOpaqueFill) {
-      for (let si = visibleShadows.length - 1; si >= 1; si--) {
+      for (let si = visibleDropShadows.length - 1; si >= 1; si--) {
         ctx.save();
-        applyShadow(visibleShadows[si]);
+        applyShadow(visibleDropShadows[si]);
         traceNodeShape(ctx, node);
-        ctx.fillStyle = resolveFillStyle(ctx, firstOpaqueFill, node.width, node.height);
-        ctx.fill();
+        ctx.fillStyle = resolveFillStyle(ctx, firstOpaqueFill, node.width, node.height, options.onAssetLoad);
+        ctx.fill(node.type === 'ellipse' && (node.donutRatio ?? 0) > 0 ? 'evenodd' : 'nonzero');
         ctx.restore();
       }
     }
   }
 
-  applyShadow(visibleShadows[0]);
+  applyShadow(visibleDropShadows[0]);
 
   // Draw own fills
   if (node.type === 'text') {
@@ -479,14 +602,36 @@ export function renderNodeTree(
     const rCanvas = getOrCreateRasterCanvas(node, options.onAssetLoad);
     ctx.drawImage(rCanvas, 0, 0, node.width, node.height);
   } else if (node.type !== 'group') {
+    const fillRule: CanvasFillRule =
+      node.type === 'ellipse' && (node.donutRatio ?? 0) > 0 ? 'evenodd' : 'nonzero';
     traceNodeShape(ctx, node);
     for (const fill of node.fills) {
       if (!fill.visible) continue;
       ctx.save();
       ctx.globalAlpha *= fill.opacity;
-      ctx.fillStyle = resolveFillStyle(ctx, fill, node.width, node.height);
-      ctx.fill();
+      ctx.fillStyle = resolveFillStyle(ctx, fill, node.width, node.height, options.onAssetLoad);
+      ctx.fill(fillRule);
       ctx.restore();
+    }
+
+    // Inner Shadows clipped inside shape
+    if (visibleInnerShadows.length > 0) {
+      const pad = Math.max(node.width, node.height, 200) + 500;
+      for (const ish of visibleInnerShadows) {
+        ctx.save();
+        traceNodeShape(ctx, node);
+        ctx.clip(fillRule);
+        ctx.beginPath();
+        ctx.rect(-pad, -pad, node.width + pad * 2, node.height + pad * 2);
+        traceSubPath(ctx, node);
+        ctx.fillStyle = '#000000';
+        ctx.shadowColor = hexToRgba(ish.color, ish.opacity);
+        ctx.shadowBlur = ish.blur;
+        ctx.shadowOffsetX = ish.x;
+        ctx.shadowOffsetY = ish.y;
+        ctx.fill('evenodd');
+        ctx.restore();
+      }
     }
   }
 
@@ -525,23 +670,75 @@ export function renderNodeTree(
     ctx.restore();
   }
 
-  // Draw strokes on top
+  // Layout grid overlay for frames & components (canvas only)
+  if (
+    !options.forExport &&
+    (node.type === 'frame' || node.type === 'component' || node.type === 'instance') &&
+    node.layoutGrids &&
+    node.layoutGrids.length > 0
+  ) {
+    drawLayoutGrids(ctx, node);
+  }
+
+  // Draw strokes on top (supports per-side strokes on box nodes, cap/join/dash, center/inside/outside)
   if (node.type !== 'group' && node.type !== 'text' && node.strokes.length > 0) {
+    const isBox =
+      node.type === 'rect' ||
+      node.type === 'frame' ||
+      node.type === 'component' ||
+      node.type === 'instance';
     for (const stroke of node.strokes) {
       if (!stroke.visible || stroke.width <= 0) continue;
       ctx.save();
       ctx.globalAlpha *= stroke.opacity;
       ctx.strokeStyle = stroke.color;
-      ctx.lineWidth = stroke.align === 'center' ? stroke.width : stroke.width * 2;
       ctx.lineCap = stroke.cap || 'round';
       ctx.lineJoin = stroke.join || 'round';
       if (stroke.dash && stroke.dash.length > 0) {
         ctx.setLineDash(stroke.dash);
       }
-      if (stroke.align === 'inside') {
+
+      const sides = stroke.sides;
+      const customSides =
+        isBox && sides && (!sides.top || !sides.right || !sides.bottom || !sides.left);
+
+      if (customSides && sides) {
+        const half = stroke.align === 'inside' ? stroke.width / 2 : stroke.align === 'outside' ? -stroke.width / 2 : 0;
+        const w = node.width;
+        const h = node.height;
+        ctx.lineWidth = stroke.width;
+        ctx.beginPath();
+        if (sides.top) {
+          ctx.moveTo(0, half);
+          ctx.lineTo(w, half);
+        }
+        if (sides.right) {
+          ctx.moveTo(w - half, 0);
+          ctx.lineTo(w - half, h);
+        }
+        if (sides.bottom) {
+          ctx.moveTo(w, h - half);
+          ctx.lineTo(0, h - half);
+        }
+        if (sides.left) {
+          ctx.moveTo(half, h);
+          ctx.lineTo(half, 0);
+        }
+        ctx.stroke();
+      } else if (stroke.align === 'inside') {
         traceNodeShape(ctx, node);
-        ctx.clip();
+        ctx.clip(node.type === 'ellipse' && (node.donutRatio ?? 0) > 0 ? 'evenodd' : 'nonzero');
         traceNodeShape(ctx, node);
+        ctx.lineWidth = stroke.width * 2;
+        ctx.stroke();
+      } else if (stroke.align === 'outside') {
+        const pad = stroke.width * 2 + 20;
+        ctx.beginPath();
+        ctx.rect(-pad, -pad, node.width + pad * 2, node.height + pad * 2);
+        traceSubPath(ctx, node);
+        ctx.clip('evenodd');
+        traceNodeShape(ctx, node);
+        ctx.lineWidth = stroke.width * 2;
         ctx.stroke();
       } else {
         traceNodeShape(ctx, node);
@@ -560,24 +757,21 @@ function drawTextNode(ctx: CanvasRenderingContext2D, node: SceneNode): void {
   const fontWeight = node.fontWeight || 400;
   const fontFamily = node.fontFamily || 'IBM Plex Sans';
   const lineHeightPx = fontSize * (node.lineHeight || 1.35);
+  const paraSpacing = node.paragraphSpacing || 0;
+  const letterSpacing = node.letterSpacing || 0;
 
   ctx.font = `${fontWeight} ${fontSize}px "${fontFamily}", system-ui, sans-serif`;
   ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = node.textAlign || 'left';
+  const ctxWithSpacing = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
+  if ('letterSpacing' in ctx) {
+    ctxWithSpacing.letterSpacing = `${letterSpacing}px`;
+  }
 
-  const fill = node.fills.find((f) => f.visible);
-  ctx.fillStyle = fill ? resolveFillStyle(ctx, fill, node.width, node.height) : '#141518';
-  if (fill) ctx.globalAlpha *= fill.opacity;
+  const rawText = applyTextCaseTransform(node.text || '', node.textCase);
+  const noWrap = node.textAutoResize === 'auto-width';
+  let lines = wrapTextLinesRich(ctx, rawText, node.width, noWrap);
 
-  const lines = wrapTextLines(ctx, node.text || '', node.width);
-  const alignX =
-    node.textAlign === 'center'
-      ? node.width / 2
-      : node.textAlign === 'right'
-        ? node.width
-        : 0;
-
-  // Use measured font metrics for consistent cross-browser vertical alignment
+  // Measure font metrics for cross-browser vertical alignment
   const mFull = ctx.measureText('Hg');
   const fontAscent =
     typeof mFull.fontBoundingBoxAscent === 'number' && mFull.fontBoundingBoxAscent > 0
@@ -593,23 +787,117 @@ function drawTextNode(ctx: CanvasRenderingContext2D, node: SceneNode): void {
       ? mCap.actualBoundingBoxAscent
       : fontSize * 0.72;
 
-  const multiLineSpan = Math.max(0, lines.length - 1) * lineHeightPx;
+  // Truncate overflowing lines with ellipsis when enabled
+  if (node.textTruncate && node.height > 0) {
+    const maxVisibleLines = Math.max(1, Math.floor((node.height + lineHeightPx * 0.15) / lineHeightPx));
+    if (lines.length > maxVisibleLines) {
+      lines = lines.slice(0, maxVisibleLines);
+      const last = lines[lines.length - 1];
+      let trimmed = last.text;
+      while (trimmed.length > 0 && ctx.measureText(`${trimmed}…`).width > Math.max(8, node.width)) {
+        trimmed = trimmed.slice(0, -1);
+      }
+      lines[lines.length - 1] = { text: `${trimmed}…`, isParaEnd: true };
+    }
+  }
+
+  // Compute y-offsets per line factoring paragraphSpacing
+  const yOffsets: number[] = [];
+  let accY = 0;
+  for (let i = 0; i < lines.length; i++) {
+    yOffsets.push(accY);
+    accY += lineHeightPx + (lines[i].isParaEnd && i < lines.length - 1 ? paraSpacing : 0);
+  }
+  const multiLineSpan = yOffsets.length > 0 ? yOffsets[yOffsets.length - 1] : 0;
   const vAlign = node.textVerticalAlign || 'top';
 
   let firstBaselineY: number;
   if (vAlign === 'middle') {
-    // Optically center the span from line 0 cap-top to last line baseline inside node.height
     firstBaselineY = (node.height - multiLineSpan + capHeight) / 2;
   } else if (vAlign === 'bottom') {
-    // Flush last line's descender against the bottom edge of the textbox
     firstBaselineY = node.height - fontDescent - multiLineSpan;
   } else {
-    // Flush first line's ascender against the top edge of the textbox
     firstBaselineY = fontAscent;
   }
 
-  for (let i = 0; i < lines.length; i++) {
-    ctx.fillText(lines[i], alignX, firstBaselineY + i * lineHeightPx);
+  const hAlign = node.textAlign || 'left';
+  ctx.textAlign = hAlign === 'justify' ? 'left' : hAlign;
+  const alignX =
+    hAlign === 'center' ? node.width / 2 : hAlign === 'right' ? node.width : 0;
+
+  const visibleFills = node.fills.filter((f) => f.visible);
+  const visibleStrokes = node.strokes.filter((s) => s.visible && s.width > 0);
+  const fillsToDraw =
+    visibleFills.length > 0
+      ? visibleFills
+      : [{ type: 'solid' as const, color: '#141518', opacity: 1, visible: true }];
+
+  const renderLine = (
+    lineInfo: TextLineInfo,
+    y: number,
+    drawWord: (str: string, x: number, baselineY: number) => void
+  ) => {
+    if (hAlign === 'justify' && !lineInfo.isParaEnd) {
+      const words = lineInfo.text.trim().split(/\s+/);
+      if (words.length > 1) {
+        const wordWidths = words.map((w) => ctx.measureText(w).width);
+        const totalWordsW = wordWidths.reduce((s, v) => s + v, 0);
+        const spaceW = Math.max(2, (node.width - totalWordsW) / (words.length - 1));
+        let curX = 0;
+        for (let wi = 0; wi < words.length; wi++) {
+          drawWord(words[wi], curX, y);
+          curX += wordWidths[wi] + spaceW;
+        }
+        return;
+      }
+    }
+    drawWord(lineInfo.text, alignX, y);
+  };
+
+  for (const fill of fillsToDraw) {
+    ctx.save();
+    ctx.globalAlpha *= fill.opacity;
+    ctx.fillStyle = resolveFillStyle(ctx, fill, node.width, node.height);
+    for (let i = 0; i < lines.length; i++) {
+      const baselineY = firstBaselineY + yOffsets[i];
+      renderLine(lines[i], baselineY, (s, x, y) => ctx.fillText(s, x, y));
+
+      if (node.textDecoration && node.textDecoration !== 'none' && lines[i].text.length > 0) {
+        const lw = ctx.measureText(lines[i].text).width;
+        const lineStartX =
+          hAlign === 'center'
+            ? node.width / 2 - lw / 2
+            : hAlign === 'right'
+              ? node.width - lw
+              : 0;
+        const decW = hAlign === 'justify' && !lines[i].isParaEnd ? node.width : lw;
+        const decY =
+          node.textDecoration === 'underline'
+            ? baselineY + Math.max(1.5, fontSize * 0.1)
+            : baselineY - capHeight * 0.42;
+        ctx.fillRect(lineStartX, decY, decW, Math.max(1, fontSize * 0.07));
+      }
+    }
+    ctx.restore();
+  }
+
+  for (const st of visibleStrokes) {
+    ctx.save();
+    ctx.globalAlpha *= st.opacity;
+    ctx.strokeStyle = st.color;
+    ctx.lineWidth = st.width;
+    ctx.lineCap = st.cap || 'round';
+    ctx.lineJoin = st.join || 'round';
+    if (st.dash && st.dash.length > 0) ctx.setLineDash(st.dash);
+    for (let i = 0; i < lines.length; i++) {
+      const baselineY = firstBaselineY + yOffsets[i];
+      renderLine(lines[i], baselineY, (s, x, y) => ctx.strokeText(s, x, y));
+    }
+    ctx.restore();
+  }
+
+  if ('letterSpacing' in ctx) {
+    ctxWithSpacing.letterSpacing = '0px';
   }
 }
 

@@ -378,7 +378,7 @@ export const IconifyModal: React.FC<{
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="text-[0.875rem] text-[var(--text-muted)] hover:text-[var(--text-primary)] ml-1"
+              className="inline-flex items-center min-h-[1.167rem] text-[0.875rem] text-[var(--text-muted)] hover:text-[var(--text-primary)] ml-1 [text-box:trim-both_cap_alphabetic]"
             >
               Clear
             </button>
@@ -394,13 +394,13 @@ export const IconifyModal: React.FC<{
                 key={set.id}
                 type="button"
                 onClick={() => setActiveSet(set.id)}
-                className={`h-6 px-2 rounded-[0.3333em] text-[0.875rem] font-normal whitespace-nowrap shrink-0 ${
+                className={`h-6 px-2 rounded-[0.3333em] inline-flex items-center justify-center text-[0.875rem] font-normal whitespace-nowrap shrink-0 ${
                   active
                     ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                     : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {set.label}
+                <span className="[text-box:trim-both_cap_alphabetic]">{set.label}</span>
               </button>
             );
           })}
@@ -415,13 +415,13 @@ export const IconifyModal: React.FC<{
                 key={sz}
                 type="button"
                 onClick={() => setIconSize(sz)}
-                className={`h-5 px-1.5 rounded-[0.25em] text-[0.8333rem] font-mono-num ${
+                className={`h-5 px-1.5 rounded-[0.25em] inline-flex items-center justify-center text-[0.8333rem] font-mono-num ${
                   iconSize === sz
                     ? 'bg-[var(--accent)] text-white'
                     : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
-                {sz}
+                <span className="[text-box:trim-both_cap_alphabetic]">{sz}</span>
               </button>
             ))}
           </div>
@@ -436,7 +436,7 @@ export const IconifyModal: React.FC<{
                 style={{ backgroundColor: iconColor }}
                 className="w-3.5 h-3.5 rounded-[0.25em] border border-[var(--border-strong)] shrink-0"
               />
-              <span className="font-mono-num text-[0.8333rem] text-[var(--text-primary)]">
+              <span className="font-mono-num text-[0.8333rem] text-[var(--text-primary)] [text-box:trim-both_cap_alphabetic]">
                 {iconColor.toUpperCase()}
               </span>
             </button>
@@ -518,9 +518,11 @@ export const IconifyModal: React.FC<{
                 <button
                   type="button"
                   onClick={() => setVisibleLimit((n) => n + PAGE_BATCH)}
-                  className="h-7 px-3 rounded-[0.4167em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem] text-[var(--text-primary)]"
+                  className="h-7 px-3 rounded-[0.4167em] inline-flex items-center justify-center bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem] text-[var(--text-primary)]"
                 >
-                  Load more ({allIcons.length - visibleLimit} remaining)
+                  <span className="[text-box:trim-both_cap_alphabetic]">
+                    Load more ({allIcons.length - visibleLimit} remaining)
+                  </span>
                 </button>
               </div>
             )}

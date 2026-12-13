@@ -307,15 +307,15 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
                     store.setTool(s.tool);
                     closeMenu();
                   }}
-                  className={`w-full h-8 px-3 flex items-center justify-between text-[1rem] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white ${
+                  className={`w-full h-8 pl-2.5 pr-3 flex items-center justify-between text-[1rem] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white ${
                     activeTool === s.tool ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
                     {s.renderIcon(MENU_ICON_PROPS)}
-                    <span>{s.label}</span>
+                    <span className="[text-box:trim-both_cap_alphabetic]">{s.label}</span>
                   </span>
-                  <span className="font-mono-num text-[0.875rem] text-[var(--text-muted)]">
+                  <span className="font-mono-num text-[0.875rem] text-[var(--text-muted)] [text-box:trim-both_cap_alphabetic]">
                     {formatShortcutDisplay(shortcuts.find((b) => b.id === s.shortcutId)?.keys || '')}
                   </span>
                 </button>
@@ -361,13 +361,15 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
                   key={p.name}
                   type="button"
                   onClick={() => insertPresetFrame(p.name, p.width, p.height)}
-                  className="w-full h-8 px-3 flex items-center justify-between gap-2 text-[1rem] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white text-[var(--text-primary)]"
+                  className="w-full h-8 pl-2.5 pr-3 flex items-center justify-between gap-2 text-[1rem] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white text-[var(--text-primary)]"
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <Frame {...MENU_ICON_PROPS} className="text-[var(--text-secondary)] shrink-0" />
-                    <span className="truncate">{p.name}</span>
+                    <span className="min-w-0 truncate py-1 [text-box:trim-both_cap_alphabetic]">
+                      {p.name}
+                    </span>
                   </span>
-                  <span className="font-mono-num text-[0.875rem] text-[var(--text-muted)] shrink-0">
+                  <span className="font-mono-num text-[0.875rem] text-[var(--text-muted)] shrink-0 [text-box:trim-both_cap_alphabetic]">
                     {p.width}×{p.height}
                   </span>
                 </button>
@@ -417,16 +419,16 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
                     store.setTool(s.tool);
                     closeMenu();
                   }}
-                  className={`w-full h-8 px-3 flex items-center justify-between text-[1rem] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white ${
+                  className={`w-full h-8 pl-2.5 pr-3 flex items-center justify-between text-[1rem] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white ${
                     activeTool === s.tool ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
                     {s.renderIcon(MENU_ICON_PROPS)}
-                    <span>{s.label}</span>
+                    <span className="[text-box:trim-both_cap_alphabetic]">{s.label}</span>
                   </span>
                   {s.shortcutId && (
-                    <span className="font-mono-num text-[0.875rem] text-[var(--text-muted)]">
+                    <span className="font-mono-num text-[0.875rem] text-[var(--text-muted)] [text-box:trim-both_cap_alphabetic]">
                       {formatShortcutDisplay(shortcuts.find((b) => b.id === s.shortcutId)?.keys || '')}
                     </span>
                   )}

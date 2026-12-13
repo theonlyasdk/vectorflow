@@ -1275,10 +1275,24 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
         newH = ib.height - clampedDy;
       }
 
-      if (e.shiftKey && ib.width > 0 && ib.height > 0) {
+      const anyAspectLocked = Array.from(drag.initNodes.keys()).some(
+        (id) => page.nodes[id]?.lockAspectRatio
+      );
+      if ((e.shiftKey || anyAspectLocked) && ib.width > 0 && ib.height > 0) {
         const aspect = ib.width / ib.height;
         if (newW / newH > aspect) newW = newH * aspect;
         else newH = newW / aspect;
+      }
+
+      if (drag.initNodes.size === 1) {
+        const [onlyId] = Array.from(drag.initNodes.keys());
+        const onlyNode = page.nodes[onlyId];
+        if (onlyNode) {
+          if (typeof onlyNode.minWidth === 'number') newW = Math.max(onlyNode.minWidth, newW);
+          if (typeof onlyNode.maxWidth === 'number') newW = Math.min(onlyNode.maxWidth, newW);
+          if (typeof onlyNode.minHeight === 'number') newH = Math.max(onlyNode.minHeight, newH);
+          if (typeof onlyNode.maxHeight === 'number') newH = Math.min(onlyNode.maxHeight, newH);
+        }
       }
 
       const scaleX = newW / Math.max(1, ib.width);
@@ -1772,7 +1786,9 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
       fontWeight: tn.fontWeight || 400,
       fontFamily: `"${tn.fontFamily || 'IBM Plex Sans'}", system-ui, sans-serif`,
       lineHeight: tn.lineHeight || 1.35,
+      letterSpacing: tn.letterSpacing ? `${tn.letterSpacing * zoom}px` : undefined,
       textAlign: tn.textAlign || 'left',
+      textTransform: tn.textCase && tn.textCase !== 'none' ? tn.textCase : undefined,
       color: fill?.color || '#141518',
     };
   }
@@ -1838,8 +1854,8 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
             </svg>
             {/* Agent label pill */}
             {agentCursor.label && (
-              <div className="ml-4 -mt-1 px-2 py-0.5 rounded-full bg-[#2563EB] text-white text-[11px] font-medium whitespace-nowrap shadow-md border border-white/25">
-                {agentCursor.label}
+              <div className="ml-4 -mt-1 px-2 py-0.5 min-h-[21px] inline-flex items-center justify-center rounded-full bg-[#2563EB] text-white text-[11px] font-medium whitespace-nowrap shadow-md border border-white/25">
+                <span className="[text-box:trim-both_cap_alphabetic]">{agentCursor.label}</span>
               </div>
             )}
           </div>

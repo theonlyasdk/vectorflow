@@ -1,4 +1,5 @@
 export const PREFS_STORAGE_KEY = 'vecta_panel_prefs_v1';
+const PREFS_SCHEMA_VERSION = 2;
 
 export type AiProviderId =
   | 'builtin'
@@ -177,15 +178,16 @@ export function loadPreferences(): AppPreferences {
   try {
     const raw = localStorage.getItem(PREFS_STORAGE_KEY);
     if (raw) {
-      const p = JSON.parse(raw) as Partial<AppPreferences>;
+      const p = JSON.parse(raw) as Partial<AppPreferences> & { prefsVersion?: number };
       const provider: AiProviderId =
         typeof p.aiProvider === 'string' && VALID_PROVIDERS.has(p.aiProvider as AiProviderId)
           ? (p.aiProvider as AiProviderId)
           : DEFAULT_PREFERENCES.aiProvider;
       const preset = getAiProviderPreset(provider);
+      const isCurrentSchema = p.prefsVersion === PREFS_SCHEMA_VERSION;
       return {
-        leftWidth: clampNum(p.leftWidth, 240, 420, DEFAULT_PREFERENCES.leftWidth),
-        rightWidth: clampNum(p.rightWidth, 260, 400, DEFAULT_PREFERENCES.rightWidth),
+        leftWidth: clampNum(p.leftWidth, 160, 720, DEFAULT_PREFERENCES.leftWidth),
+        rightWidth: clampNum(p.rightWidth, 200, 720, DEFAULT_PREFERENCES.rightWidth),
         theme: p.theme === 'light' || p.theme === 'dark' ? p.theme : 'system',
         accentColor:
           typeof p.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.accentColor)
@@ -204,7 +206,10 @@ export function loadPreferences(): AppPreferences {
           typeof p.defaultPageBg === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.defaultPageBg)
             ? p.defaultPageBg.toUpperCase()
             : DEFAULT_PREFERENCES.defaultPageBg,
-        aiEnabled: typeof p.aiEnabled === 'boolean' ? p.aiEnabled : DEFAULT_PREFERENCES.aiEnabled,
+        aiEnabled:
+          isCurrentSchema && typeof p.aiEnabled === 'boolean'
+            ? p.aiEnabled
+            : DEFAULT_PREFERENCES.aiEnabled,
         aiMatchPalette: typeof p.aiMatchPalette === 'boolean' ? p.aiMatchPalette : DEFAULT_PREFERENCES.aiMatchPalette,
         aiAutoFitCamera: typeof p.aiAutoFitCamera === 'boolean' ? p.aiAutoFitCamera : DEFAULT_PREFERENCES.aiAutoFitCamera,
         aiProvider: provider,
@@ -227,7 +232,10 @@ export function loadPreferences(): AppPreferences {
 
 export function savePreferences(prefs: AppPreferences): void {
   try {
-    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+    localStorage.setItem(
+      PREFS_STORAGE_KEY,
+      JSON.stringify({ ...prefs, prefsVersion: PREFS_SCHEMA_VERSION })
+    );
   } catch {
     // ignore
   }

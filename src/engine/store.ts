@@ -4,9 +4,11 @@ import {
   BrushConfig,
   Camera,
   ColorStyle,
+  ComponentPropertyDef,
   DEFAULT_AUTO_LAYOUT,
   DEFAULT_CONSTRAINTS,
   DEFAULT_IMAGE_ADJUSTMENTS,
+  DesignVariable,
   ENGINE_CONSTANTS,
   FrameThemeMode,
   GuideLine,
@@ -632,6 +634,18 @@ export class DesignStore {
         const node = page.nodes[id];
         if (!node) continue;
         updater(node);
+        if (node.type === 'text' && (node.textAutoResize === 'auto-width' || node.textAutoResize === 'auto-height')) {
+          const measured = measureTextHugSize(
+            {
+              ...node,
+              layoutSizingHorizontal: node.textAutoResize === 'auto-width' ? 'hug' : 'fixed',
+            },
+            node.textAutoResize === 'auto-height' ? node.width : undefined
+          );
+          if (node.textAutoResize === 'auto-width') node.width = measured.width;
+          node.height = measured.height;
+        }
+        clampNodeMinMax(node);
         if (node.parentId) parentsToReflow.add(node.parentId);
         if (node.autoLayout && node.autoLayout.mode !== 'none') {
           parentsToReflow.add(node.id);
@@ -995,6 +1009,7 @@ export class DesignStore {
         const oldH = node.height;
         if (nextW !== null) node.width = Math.max(1, nextW);
         if (nextH !== null) node.height = Math.max(1, nextH);
+        clampNodeMinMax(node);
 
         if (node.autoLayout && node.autoLayout.mode !== 'none') {
           parentsToReflow.add(node.id);
@@ -1026,20 +1041,72 @@ export class DesignStore {
         node.fills = JSON.parse(JSON.stringify(master.fills));
         node.strokes = JSON.parse(JSON.stringify(master.strokes));
         node.cornerRadius = master.cornerRadius;
+        node.cornerRadii = master.cornerRadii ? [...master.cornerRadii] : undefined;
+        node.blur = master.blur;
+        node.backdropBlur = master.backdropBlur;
+        node.flipX = master.flipX;
+        node.flipY = master.flipY;
+        node.layoutGrids = master.layoutGrids ? JSON.parse(JSON.stringify(master.layoutGrids)) : undefined;
         node.shadow = master.shadow ? { ...master.shadow } : undefined;
         node.shadows = master.shadows ? JSON.parse(JSON.stringify(master.shadows)) : undefined;
         node.autoLayout = master.autoLayout ? { ...master.autoLayout } : undefined;
+        node.componentProperties = master.componentProperties
+          ? JSON.parse(JSON.stringify(master.componentProperties))
+          : undefined;
         // Rebuild instance children cleanly from master
         for (const oldCid of node.children) {
           this.deleteSubtreeInPage(page, oldCid);
         }
         node.children = [];
+        const childMap = new Map<string, string>();
         for (const mCid of master.children) {
-          const clonedId = this.cloneSubtreeInPage(page, mCid, node.id, 0, 0);
+          const clonedId = this.cloneSubtreeWithMap(page, mCid, node.id, 0, 0, childMap);
           if (clonedId) node.children.push(clonedId);
+        }
+        // Re-apply stored property overrides
+        if (node.propertyValues && master.componentProperties) {
+          for (const prop of master.componentProperties) {
+            if (!(prop.id in node.propertyValues)) continue;
+            const val = node.propertyValues[prop.id];
+            const mappedTarget = prop.targetNodeId ? childMap.get(prop.targetNodeId) : undefined;
+            if (prop.type === 'text' && mappedTarget && page.nodes[mappedTarget]) {
+              page.nodes[mappedTarget].text = String(val);
+            } else if (prop.type === 'boolean' && mappedTarget && page.nodes[mappedTarget]) {
+              page.nodes[mappedTarget].visible = Boolean(val);
+            }
+          }
+        }
+        if (node.autoLayout && node.autoLayout.mode !== 'none') {
+          this.reflowAutoLayout(page, node.id);
         }
       }
     }
+  }
+
+  private cloneSubtreeWithMap(
+    page: Page,
+    srcId: string,
+    newParentId: string | null,
+    offsetX: number,
+    offsetY: number,
+    idMap: Map<string, string>
+  ): string | null {
+    const src = page.nodes[srcId];
+    if (!src) return null;
+    const newId = createUid(src.type.slice(0, 3));
+    idMap.set(srcId, newId);
+    const cloned: SceneNode = JSON.parse(JSON.stringify(src));
+    cloned.id = newId;
+    cloned.parentId = newParentId;
+    cloned.x += offsetX;
+    cloned.y += offsetY;
+    cloned.children = [];
+    page.nodes[newId] = cloned;
+    for (const cid of src.children) {
+      const childNew = this.cloneSubtreeWithMap(page, cid, newId, 0, 0, idMap);
+      if (childNew) cloned.children.push(childNew);
+    }
+    return newId;
   }
 
   private deleteSubtreeInPage(page: Page, id: string): void {
@@ -1333,8 +1400,113 @@ export class DesignStore {
       if (n.type === 'instance') {
         n.type = 'frame';
         n.componentId = null;
+        n.overrides = undefined;
+        n.propertyValues = undefined;
       }
     });
+  }
+
+  public swapInstance(instanceId: string, newComponentId: string): void {
+    this.mutateDoc((_doc, page) => {
+      const inst = page.nodes[instanceId];
+      const master = page.nodes[newComponentId];
+      if (!inst || inst.type !== 'instance' || !master || master.type !== 'component') return;
+      inst.componentId = newComponentId;
+      inst.width = master.width;
+      inst.height = master.height;
+      inst.variantProperties = master.variantProperties ? { ...master.variantProperties } : undefined;
+      inst.overrides = undefined;
+      inst.propertyValues = undefined;
+      this.syncComponentInstances(page, newComponentId);
+      if (inst.parentId) this.reflowAutoLayout(page, inst.parentId);
+    });
+  }
+
+  public resetInstanceOverrides(instanceId: string): void {
+    this.mutateDoc((_doc, page) => {
+      const inst = page.nodes[instanceId];
+      if (!inst || inst.type !== 'instance' || !inst.componentId) return;
+      const master = page.nodes[inst.componentId];
+      if (!master) return;
+      inst.overrides = undefined;
+      inst.propertyValues = undefined;
+      inst.width = master.width;
+      inst.height = master.height;
+      inst.opacity = master.opacity;
+      inst.blendMode = master.blendMode;
+      this.syncComponentInstances(page, master.id);
+      if (inst.parentId) this.reflowAutoLayout(page, inst.parentId);
+    });
+  }
+
+  public addComponentProperty(componentId: string, prop: Omit<ComponentPropertyDef, 'id'>): string {
+    const id = createUid('prop');
+    this.mutateDoc((_doc, page) => {
+      const comp = page.nodes[componentId];
+      if (!comp || comp.type !== 'component') return;
+      if (!comp.componentProperties) comp.componentProperties = [];
+      comp.componentProperties.push({ id, ...prop });
+      this.syncComponentInstances(page, componentId);
+    });
+    return id;
+  }
+
+  public removeComponentProperty(componentId: string, propId: string): void {
+    this.mutateDoc((_doc, page) => {
+      const comp = page.nodes[componentId];
+      if (!comp || comp.type !== 'component') return;
+      comp.componentProperties = (comp.componentProperties || []).filter((p) => p.id !== propId);
+      this.syncComponentInstances(page, componentId);
+    });
+  }
+
+  public setInstancePropertyValue(instanceId: string, propId: string, value: string | boolean): void {
+    this.mutateDoc((_doc, page) => {
+      const inst = page.nodes[instanceId];
+      if (!inst || inst.type !== 'instance' || !inst.componentId) return;
+      if (!inst.propertyValues) inst.propertyValues = {};
+      inst.propertyValues[propId] = value;
+      inst.overrides = { ...(inst.overrides || {}), [propId]: value };
+      this.syncComponentInstances(page, inst.componentId);
+      if (inst.parentId) this.reflowAutoLayout(page, inst.parentId);
+    });
+  }
+
+  public createComponentVariant(componentId: string): string | null {
+    const page = this.getActivePage();
+    const master = page.nodes[componentId];
+    if (!master || master.type !== 'component') return null;
+    const newId = createUid('cmp');
+    this.mutateDoc((_doc, p) => {
+      const m = p.nodes[componentId];
+      if (!m) return;
+      const groupId = m.variantGroup || createUid('vg');
+      m.variantGroup = groupId;
+      if (!m.variantProperties) m.variantProperties = { Variant: 'Default' };
+      const existingCount = Object.values(p.nodes).filter(
+        (n) => n.type === 'component' && n.variantGroup === groupId
+      ).length;
+      const cloned: SceneNode = JSON.parse(JSON.stringify(m));
+      cloned.id = newId;
+      cloned.name = `${m.name.split('/')[0].trim()} / Variant ${existingCount + 1}`;
+      cloned.x = m.x + m.width + 24;
+      cloned.y = m.y;
+      cloned.variantGroup = groupId;
+      cloned.variantProperties = { Variant: `Variant ${existingCount + 1}` };
+      cloned.children = [];
+      p.nodes[newId] = cloned;
+      for (const cid of m.children) {
+        const ch = this.cloneSubtreeInPage(p, cid, newId, 0, 0);
+        if (ch) cloned.children.push(ch);
+      }
+      if (m.parentId && p.nodes[m.parentId]) {
+        p.nodes[m.parentId].children.push(newId);
+      } else {
+        p.rootIds.push(newId);
+      }
+    });
+    this.setSelection([newId]);
+    return newId;
   }
 
   public reparentNode(
@@ -1461,8 +1633,27 @@ export class DesignStore {
     mode: 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom'
   ): void {
     const ids = this.filterTopMostSelection(this.state.selectedIds);
-    if (ids.length < 2) return;
+    if (ids.length === 0) return;
     const page = this.getActivePage();
+
+    // Single selection inside a parent container aligns to the parent's bounds
+    if (ids.length === 1) {
+      const single = page.nodes[ids[0]];
+      if (!single || single.locked || !single.parentId || !page.nodes[single.parentId]) return;
+      const parent = page.nodes[single.parentId];
+      this.mutateDoc((_doc, p) => {
+        const node = p.nodes[single.id];
+        if (!node) return;
+        if (mode === 'left') node.x = 0;
+        else if (mode === 'centerX') node.x = Math.round((parent.width - node.width) / 2);
+        else if (mode === 'right') node.x = Math.round(parent.width - node.width);
+        else if (mode === 'top') node.y = 0;
+        else if (mode === 'centerY') node.y = Math.round((parent.height - node.height) / 2);
+        else if (mode === 'bottom') node.y = Math.round(parent.height - node.height);
+      });
+      return;
+    }
+
     const bounds = getSelectionBounds(page, ids);
     if (!bounds) return;
 
@@ -1629,19 +1820,42 @@ export class DesignStore {
     const ids = this.filterTopMostSelection(this.state.selectedIds);
     if (ids.length === 0) return;
     this.updateNodes(ids, (node) => {
-      if (node.type === 'path' && node.points) {
-        node.points = node.points.map((pt) => ({
-          ...pt,
-          x: axis === 'h' ? node.width - pt.x : pt.x,
-          y: axis === 'v' ? node.height - pt.y : pt.y,
-          inX: axis === 'h' && pt.inX !== undefined ? -pt.inX : pt.inX,
-          outX: axis === 'h' && pt.outX !== undefined ? -pt.outX : pt.outX,
-          inY: axis === 'v' && pt.inY !== undefined ? -pt.inY : pt.inY,
-          outY: axis === 'v' && pt.outY !== undefined ? -pt.outY : pt.outY,
-        }));
-      } else {
-        node.rotation = (360 - node.rotation) % 360;
-      }
+      if (axis === 'h') node.flipX = !node.flipX;
+      else node.flipY = !node.flipY;
+    });
+  }
+
+  public replaceSelectionColor(rootIds: string[], oldHex: string, newHex: string): void {
+    const target = oldHex.toUpperCase();
+    const next = newHex.toUpperCase();
+    if (target === next || rootIds.length === 0) return;
+    this.mutateDoc((_doc, page) => {
+      const visited = new Set<string>();
+      const walk = (id: string) => {
+        if (visited.has(id)) return;
+        visited.add(id);
+        const node = page.nodes[id];
+        if (!node) return;
+        for (const f of node.fills) {
+          if (f.color.toUpperCase() === target) {
+            f.color = next;
+            f.colorStyleId = null;
+          }
+          if (f.gradientStops) {
+            for (const st of f.gradientStops) {
+              if (st.color.toUpperCase() === target) st.color = next;
+            }
+          }
+        }
+        for (const s of node.strokes) {
+          if (s.color.toUpperCase() === target) {
+            s.color = next;
+            s.colorStyleId = null;
+          }
+        }
+        for (const cid of node.children) walk(cid);
+      };
+      for (const rid of rootIds) walk(rid);
     });
   }
 
@@ -2032,6 +2246,36 @@ export class DesignStore {
     });
   }
 
+  public addVariable(variable: Omit<DesignVariable, 'id'>): string {
+    const id = createUid('var');
+    this.mutateDoc((doc) => {
+      if (!doc.variables) doc.variables = [];
+      doc.variables.push({
+        id,
+        ...variable,
+        name: variable.name.trim() || `variable-${doc.variables.length + 1}`,
+      });
+    });
+    return id;
+  }
+
+  public updateVariable(
+    varId: string,
+    patch: Partial<Omit<DesignVariable, 'id'>>,
+    recordHistory = true
+  ): void {
+    this.mutateDoc((doc) => {
+      const v = (doc.variables || []).find((item) => item.id === varId);
+      if (v) Object.assign(v, patch);
+    }, recordHistory);
+  }
+
+  public deleteVariable(varId: string): void {
+    this.mutateDoc((doc) => {
+      doc.variables = (doc.variables || []).filter((item) => item.id !== varId);
+    });
+  }
+
   // ------------------------------------------------------------------------
   // Interactive Prototyping
   // ------------------------------------------------------------------------
@@ -2216,6 +2460,13 @@ export function applyAxisConstraint(
   }
 }
 
+function clampNodeMinMax(node: SceneNode): void {
+  if (typeof node.minWidth === 'number') node.width = Math.max(node.minWidth, node.width);
+  if (typeof node.maxWidth === 'number') node.width = Math.min(node.maxWidth, node.width);
+  if (typeof node.minHeight === 'number') node.height = Math.max(node.minHeight, node.height);
+  if (typeof node.maxHeight === 'number') node.height = Math.min(node.maxHeight, node.height);
+}
+
 let measureCanvasCtx: CanvasRenderingContext2D | null = null;
 export function measureTextHugSize(
   node: SceneNode,
@@ -2226,7 +2477,11 @@ export function measureTextHugSize(
   const fontFamily = node.fontFamily || 'IBM Plex Sans';
   const lineHeight = node.lineHeight || 1.35;
   const lineHeightPx = fontSize * lineHeight;
-  const text = node.text || '';
+  const paraSpacing = node.paragraphSpacing || 0;
+  let text = node.text || '';
+  if (node.textCase === 'uppercase') text = text.toUpperCase();
+  else if (node.textCase === 'lowercase') text = text.toLowerCase();
+  else if (node.textCase === 'capitalize') text = text.replace(/\b\w/g, (c) => c.toUpperCase());
 
   if (typeof document !== 'undefined' && !measureCanvasCtx) {
     const c = document.createElement('canvas');
@@ -2237,20 +2492,25 @@ export function measureTextHugSize(
     const approxLines = Math.max(1, text.split('\n').length);
     return {
       width: Math.max(20, Math.round(text.length * fontSize * 0.58)),
-      height: Math.max(fontSize, Math.round(approxLines * lineHeightPx)),
+      height: Math.max(fontSize, Math.round(approxLines * lineHeightPx + Math.max(0, approxLines - 1) * paraSpacing)),
     };
   }
   ctx.font = `${fontWeight} ${fontSize}px "${fontFamily}", system-ui, sans-serif`;
+  const ctxWithSpacing = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
+  if ('letterSpacing' in ctx) {
+    ctxWithSpacing.letterSpacing = `${node.letterSpacing || 0}px`;
+  }
 
-  if (node.layoutSizingHorizontal === 'hug' && wrapWidth === undefined) {
+  if ((node.layoutSizingHorizontal === 'hug' || node.textAutoResize === 'auto-width') && wrapWidth === undefined) {
     const paragraphs = text.split('\n');
     let maxW = 0;
     for (const p of paragraphs) {
       maxW = Math.max(maxW, ctx.measureText(p || ' ').width);
     }
+    const paraExtra = Math.max(0, paragraphs.length - 1) * paraSpacing;
     return {
       width: Math.max(8, Math.ceil(maxW) + 2),
-      height: Math.max(Math.ceil(lineHeightPx), Math.ceil(paragraphs.length * lineHeightPx)),
+      height: Math.max(Math.ceil(lineHeightPx), Math.ceil(paragraphs.length * lineHeightPx + paraExtra)),
     };
   }
 
@@ -2280,9 +2540,10 @@ export function measureTextHugSize(
     if (cur) lineCount += 1;
   }
   lineCount = Math.max(1, lineCount);
+  const paraExtra = Math.max(0, paragraphs.length - 1) * paraSpacing;
   return {
     width: Math.max(8, Math.ceil(widest) + 2),
-    height: Math.max(Math.ceil(lineHeightPx), Math.ceil(lineCount * lineHeightPx)),
+    height: Math.max(Math.ceil(lineHeightPx), Math.ceil(lineCount * lineHeightPx + paraExtra)),
   };
 }
 

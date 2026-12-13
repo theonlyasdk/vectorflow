@@ -94,7 +94,7 @@ export const ContextMenu: React.FC<{
                 item.action?.();
                 onRequestClose();
               }}
-              className={`w-full h-7 px-3 flex items-center justify-between gap-5 text-[1rem] whitespace-nowrap disabled:opacity-35 disabled:pointer-events-none ${
+              className={`w-full h-7 pl-2.5 pr-3 flex items-center justify-between gap-5 text-[1rem] whitespace-nowrap disabled:opacity-35 disabled:pointer-events-none ${
                 item.danger
                   ? 'text-[#DC2626] hover:bg-[#DC2626]/10 active:bg-[#DC2626] active:text-white active:[&_*]:!text-white'
                   : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white'
@@ -106,10 +106,10 @@ export const ContextMenu: React.FC<{
                     {item.icon}
                   </span>
                 )}
-                <span>{item.label}</span>
+                <span className="[text-box:trim-both_cap_alphabetic]">{item.label}</span>
               </span>
               {item.shortcut && (
-                <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)] shrink-0">
+                <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)] shrink-0 [text-box:trim-both_cap_alphabetic]">
                   {item.shortcut}
                 </span>
               )}
@@ -229,9 +229,9 @@ export const CommandPalette: React.FC<{
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                className="mt-2 h-6 px-2.5 rounded-[0.3333em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]"
+                className="mt-2 h-6 px-2.5 rounded-[0.3333em] inline-flex items-center justify-center bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]"
               >
-                Clear search
+                <span className="[text-box:trim-both_cap_alphabetic]">Clear search</span>
               </button>
             </div>
           ) : (
@@ -245,7 +245,7 @@ export const CommandPalette: React.FC<{
                     item.run();
                     onClose();
                   }}
-                  className={`w-full h-8 px-3 flex items-center justify-between gap-2 text-[1rem] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white ${
+                  className={`w-full h-8 pl-2.5 pr-3 flex items-center justify-between gap-2 text-[1rem] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white ${
                     idx === selectedIndex
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                       : 'text-[var(--text-primary)]'
@@ -259,10 +259,12 @@ export const CommandPalette: React.FC<{
                     >
                       {item.icon}
                     </span>
-                    <span className="truncate">{item.label}</span>
+                    <span className="min-w-0 truncate py-1 [text-box:trim-both_cap_alphabetic]">
+                      {item.label}
+                    </span>
                   </span>
                   {item.shortcut && (
-                    <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)] shrink-0">
+                    <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)] shrink-0 [text-box:trim-both_cap_alphabetic]">
                       {item.shortcut}
                     </span>
                   )}
@@ -340,9 +342,9 @@ export const ShortcutsModal: React.FC<{
             <button
               type="button"
               onClick={() => onChangeShortcuts(DEFAULT_SHORTCUTS.map((s) => ({ ...s })))}
-              className="h-6 px-2 rounded-[0.3333em] text-[0.9167rem] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)]"
+              className="h-6 px-2 rounded-[0.3333em] inline-flex items-center justify-center text-[0.9167rem] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)]"
             >
-              Reset All
+              <span className="[text-box:trim-both_cap_alphabetic]">Reset All</span>
             </button>
             <button
               type="button"
@@ -380,9 +382,9 @@ export const ShortcutsModal: React.FC<{
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                className="mt-2 h-6 px-2.5 rounded-[0.3333em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[0.9167rem]"
+                className="mt-2 h-6 px-2.5 rounded-[0.3333em] inline-flex items-center justify-center bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[0.9167rem]"
               >
-                Clear filter
+                <span className="[text-box:trim-both_cap_alphabetic]">Clear filter</span>
               </button>
             </div>
           ) : (
@@ -410,7 +412,7 @@ export const ShortcutsModal: React.FC<{
                               )
                             )
                           }
-                          className="text-[0.8333rem] text-[var(--text-muted)] hover:text-[var(--text-primary)] px-1"
+                          className="inline-flex items-center justify-center min-h-[1.111rem] text-[0.8333rem] text-[var(--text-muted)] hover:text-[var(--text-primary)] px-1 [text-box:trim-both_cap_alphabetic]"
                         >
                           Reset
                         </button>
@@ -418,13 +420,15 @@ export const ShortcutsModal: React.FC<{
                       <button
                         type="button"
                         onClick={() => setRecordingId(isRec ? null : s.id)}
-                        className={`min-w-20 h-6 px-2 rounded-[0.3333em] font-mono-num text-[0.9167rem] border transition-colors ${
+                        className={`min-w-20 h-6 px-2 rounded-[0.3333em] inline-flex items-center justify-center font-mono-num text-[0.9167rem] border transition-colors ${
                           isRec
                             ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
                             : 'bg-[var(--bg-input)] border-[var(--border-hairline)] hover:border-[var(--accent)]'
                         }`}
                       >
-                        {isRec ? 'Press keys...' : formatShortcutDisplay(s.keys)}
+                        <span className="[text-box:trim-both_cap_alphabetic]">
+                          {isRec ? 'Press keys...' : formatShortcutDisplay(s.keys)}
+                        </span>
                       </button>
                     </div>
                   </div>
@@ -626,10 +630,10 @@ export const ExportModal: React.FC<{
                   size="sm"
                   value={scale}
                   options={[
-                    { value: 1, label: <span className="font-mono-num">1x</span> },
-                    { value: 2, label: <span className="font-mono-num">2x</span> },
-                    { value: 3, label: <span className="font-mono-num">3x</span> },
-                    { value: 4, label: <span className="font-mono-num">4x</span> },
+                    { value: 1, label: <span className="font-mono-num [text-box:trim-both_cap_alphabetic]">1x</span> },
+                    { value: 2, label: <span className="font-mono-num [text-box:trim-both_cap_alphabetic]">2x</span> },
+                    { value: 3, label: <span className="font-mono-num [text-box:trim-both_cap_alphabetic]">3x</span> },
+                    { value: 4, label: <span className="font-mono-num [text-box:trim-both_cap_alphabetic]">4x</span> },
                   ]}
                   onChange={(val) => setScale(val)}
                   className="w-44"
@@ -671,7 +675,7 @@ export const ExportModal: React.FC<{
               className="w-full h-8 rounded-[0.5em] flex items-center justify-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[1rem] font-medium disabled:opacity-40 transition-colors"
             >
               <IconExport />
-              <span>Download {format.toUpperCase()}</span>
+              <span className="[text-box:trim-both_cap_alphabetic]">Download {format.toUpperCase()}</span>
             </button>
           </div>
         </LerpHeightBox>

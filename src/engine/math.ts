@@ -286,7 +286,19 @@ export function hitTestNodeLocal(node: SceneNode, localPt: Point2D, zoom: number
     const ry = Math.max(0.5, node.height / 2);
     const nx = (localPt.x - rx) / rx;
     const ny = (localPt.y - ry) / ry;
-    return nx * nx + ny * ny <= 1.05;
+    const distSq = nx * nx + ny * ny;
+    if (distSq > 1.05) return false;
+    const donut = Math.max(0, Math.min(0.95, node.donutRatio ?? 0));
+    if (donut > 0 && distSq < donut * donut * 0.92) return false;
+    const sweep = node.arcSweep ?? 360;
+    if (sweep < 360) {
+      let deg = (Math.atan2(ny, nx) * 180) / Math.PI;
+      if (deg < 0) deg += 360;
+      const start = (((node.arcStart ?? 0) % 360) + 360) % 360;
+      const rel = ((deg - start) + 360) % 360;
+      if (rel > Math.max(1, sweep)) return false;
+    }
+    return true;
   }
   if (node.type === 'polygon') {
     const poly = getPolygonVertices(node.width, node.height, node.sides || 3);

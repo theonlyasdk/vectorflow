@@ -4,6 +4,7 @@ import { CodeExportFormat, generateCodeForSelection } from '../engine/codeGen';
 import {
   ColorStyle,
   DEFAULT_CONSTRAINTS,
+  DesignVariable,
   HorizontalConstraint,
   LayoutConstraints,
   PrototypeActionType,
@@ -48,8 +49,10 @@ export const LocalStylesSection: React.FC<{ store: DesignStore }> = ({ store }) 
   const doc = store.state.doc;
   const colorStyles = doc.colorStyles || [];
   const textStyles = doc.textStyles || [];
+  const variables = doc.variables || [];
   const [editingColorId, setEditingColorId] = useState<string | null>(null);
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
+  const [editingVarId, setEditingVarId] = useState<string | null>(null);
 
   return (
     <>
@@ -89,14 +92,14 @@ export const LocalStylesSection: React.FC<{ store: DesignStore }> = ({ store }) 
                     <button
                       type="button"
                       onClick={() => setEditingColorId(isOpen ? null : cs.id)}
-                      className="flex items-center gap-2 min-w-0 flex-1 text-left"
+                      className="flex items-center gap-2 min-w-0 min-h-[1.222rem] flex-1 text-left"
                     >
                       <span
                         title={`Light: ${cs.lightHex} · Dark: ${cs.darkHex}`}
                         style={{ backgroundColor: cs.lightHex }}
                         className="w-3.5 h-3.5 rounded-full border border-[var(--border-hairline)] shrink-0"
                       />
-                      <span className="text-[0.9167rem] text-[var(--text-primary)] truncate">
+                      <span className="min-w-0 truncate py-1 text-[0.9167rem] text-[var(--text-primary)] [text-box:trim-both_cap_alphabetic]">
                         {cs.name}
                       </span>
                     </button>
@@ -196,12 +199,12 @@ export const LocalStylesSection: React.FC<{ store: DesignStore }> = ({ store }) 
                     <button
                       type="button"
                       onClick={() => setEditingTextId(isOpen ? null : ts.id)}
-                      className="flex items-center gap-2 min-w-0 flex-1 text-left"
+                      className="flex items-center gap-2 min-w-0 min-h-[1.222rem] flex-1 text-left"
                     >
-                      <span className="text-[0.8333rem] font-medium text-[var(--text-muted)] w-4 shrink-0">
+                      <span className="text-[0.8333rem] font-medium text-[var(--text-muted)] w-4 shrink-0 [text-box:trim-both_cap_alphabetic]">
                         Ag
                       </span>
-                      <span className="text-[0.9167rem] text-[var(--text-primary)] truncate">
+                      <span className="min-w-0 truncate py-1 text-[0.9167rem] text-[var(--text-primary)] [text-box:trim-both_cap_alphabetic]">
                         {ts.name}
                       </span>
                     </button>
@@ -261,6 +264,144 @@ export const LocalStylesSection: React.FC<{ store: DesignStore }> = ({ store }) 
                         onChange={(v) => store.updateTextStyle(ts.id, { lineHeight: v }, false)}
                         onCommit={(v) => store.updateTextStyle(ts.id, { lineHeight: v }, true)}
                       />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
+
+      {/* Local Design Variables (Number / String / Boolean / Color) */}
+      <div className="p-2.5 space-y-1.5">
+        <div className="flex items-center justify-between">
+          <span className="text-[0.875rem] font-medium text-[var(--text-secondary)]">Variables</span>
+          <button
+            type="button"
+            title="Add Design Variable"
+            onClick={() => {
+              const id = store.addVariable({
+                name: `token-${variables.length + 1}`,
+                type: 'number',
+                value: 16,
+              });
+              setEditingVarId(id);
+            }}
+            className="w-6 h-6 rounded-[0.3333em] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+          >
+            <IconPlus />
+          </button>
+        </div>
+
+        {variables.length === 0 ? (
+          <div className="text-[0.9167rem] text-[var(--text-muted)] py-1">No variables yet.</div>
+        ) : (
+          <div className="space-y-0.5">
+            {variables.map((v: DesignVariable) => {
+              const isOpen = editingVarId === v.id;
+              return (
+                <div
+                  key={v.id}
+                  className={`rounded-[0.4167em] overflow-hidden ${
+                    isOpen ? 'bg-[var(--bg-surface)] border border-[var(--border-hairline)]' : ''
+                  }`}
+                >
+                  <div className="group h-7 px-1.5 rounded-[0.4167em] flex items-center justify-between gap-1.5 hover:bg-[var(--bg-hover)]">
+                    <button
+                      type="button"
+                      onClick={() => setEditingVarId(isOpen ? null : v.id)}
+                      className="flex items-center gap-2 min-w-0 min-h-[1.222rem] flex-1 text-left"
+                    >
+                      <IconVariable className="text-[var(--text-muted)] shrink-0" />
+                      <span className="min-w-0 truncate py-1 text-[0.9167rem] text-[var(--text-primary)] [text-box:trim-both_cap_alphabetic]">
+                        {v.name}
+                      </span>
+                    </button>
+                    <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)] shrink-0 max-w-[5.5rem] truncate">
+                      {String(v.value)}
+                    </span>
+                    <button
+                      type="button"
+                      title="Delete Variable"
+                      onClick={() => {
+                        if (isOpen) setEditingVarId(null);
+                        store.deleteVariable(v.id);
+                      }}
+                      className="w-5 h-5 rounded-[0.25em] flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 text-[var(--text-muted)] hover:text-[#DC2626] hover:bg-[var(--bg-active)] shrink-0 transition-opacity"
+                    >
+                      <IconMinus />
+                    </button>
+                  </div>
+
+                  {isOpen && (
+                    <div className="p-2 pt-1.5 border-t border-[var(--border-hairline)] bg-[var(--bg-panel)] space-y-1.5">
+                      <input
+                        type="text"
+                        value={v.name}
+                        onChange={(e) => store.updateVariable(v.id, { name: e.target.value })}
+                        placeholder="Variable name"
+                        className="w-full h-6 px-1.5 rounded-[0.3333em] bg-[var(--bg-input)] border border-[var(--border-hairline)] text-[0.9167rem] outline-none focus:border-[var(--accent)]"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <CustomSelect
+                          value={v.type}
+                          options={[
+                            { value: 'number', label: 'Number' },
+                            { value: 'string', label: 'String' },
+                            { value: 'boolean', label: 'Boolean' },
+                            { value: 'color', label: 'Color' },
+                          ]}
+                          onChange={(t) =>
+                            store.updateVariable(v.id, {
+                              type: t,
+                              value:
+                                t === 'number'
+                                  ? 16
+                                  : t === 'boolean'
+                                    ? true
+                                    : t === 'color'
+                                      ? '#0B63F6'
+                                      : 'value',
+                            })
+                          }
+                        />
+                        {v.type === 'number' ? (
+                          <NumberField
+                            value={Number(v.value) || 0}
+                            onChange={(num) => store.updateVariable(v.id, { value: num }, false)}
+                            onCommit={(num) => store.updateVariable(v.id, { value: num }, true)}
+                          />
+                        ) : v.type === 'boolean' ? (
+                          <CustomSelect
+                            value={String(Boolean(v.value))}
+                            options={[
+                              { value: 'true', label: 'true' },
+                              { value: 'false', label: 'false' },
+                            ]}
+                            onChange={(val) => store.updateVariable(v.id, { value: val === 'true' })}
+                          />
+                        ) : v.type === 'color' ? (
+                          <label className="flex items-center gap-1.5 h-7 px-1.5 rounded-[0.3333em] bg-[var(--bg-input)] border border-[var(--border-hairline)] cursor-pointer">
+                            <input
+                              type="color"
+                              value={typeof v.value === 'string' && v.value.startsWith('#') ? v.value : '#0B63F6'}
+                              onChange={(e) => store.updateVariable(v.id, { value: e.target.value.toUpperCase() })}
+                              className="w-4 h-4 rounded-[0.1667em] border-0 p-0 bg-transparent cursor-pointer shrink-0"
+                            />
+                            <span className="font-mono-num text-[0.8333rem] truncate">{String(v.value)}</span>
+                          </label>
+                        ) : (
+                          <input
+                            type="text"
+                            value={String(v.value)}
+                            onChange={(e) => store.updateVariable(v.id, { value: e.target.value })}
+                            className="w-full h-7 px-1.5 rounded-[0.3333em] bg-[var(--bg-input)] border border-[var(--border-hairline)] text-[0.9167rem] outline-none focus:border-[var(--accent)]"
+                          />
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -431,11 +572,11 @@ const TRIGGER_OPTIONS: { value: PrototypeTrigger; label: string }[] = [
 ];
 
 const ACTION_OPTIONS: { value: PrototypeActionType; label: string }[] = [
-  { value: 'navigate', label: 'Navigate to' },
+  { value: 'navigate', label: 'Go to Screen' },
   { value: 'overlay', label: 'Open Overlay' },
-  { value: 'back', label: 'Back' },
+  { value: 'back', label: 'Go Back' },
   { value: 'close-overlay', label: 'Close Overlay' },
-  { value: 'url', label: 'Open URL' },
+  { value: 'url', label: 'Open Link' },
 ];
 
 const TRANSITION_OPTIONS: { value: PrototypeTransition; label: string }[] = [
@@ -451,70 +592,71 @@ export const PrototypeInspector: React.FC<{
   primary: SceneNode | null;
   onPlayPrototype: () => void;
 }> = ({ store, primary, onPlayPrototype }) => {
+  const doc = store.state.doc;
   const page = store.getActivePage();
+  const pages = doc.pages;
   const topFrames = page.rootIds
     .map((id) => page.nodes[id])
     .filter((n): n is SceneNode => Boolean(n && (n.type === 'frame' || n.type === 'component')));
 
-  const isTopFrame = Boolean(
-    primary && !primary.parentId && (primary.type === 'frame' || primary.type === 'component')
-  );
-  const isFlowStart = Boolean(primary && page.prototypeStartFrameId === primary.id);
+  const pageFlows = useMemo(() => {
+    const out: Array<{ node: SceneNode; interaction: PrototypeInteraction }> = [];
+    for (const node of Object.values(page.nodes)) {
+      if (node.interactions && node.interactions.length > 0) {
+        for (const inter of node.interactions) {
+          out.push({ node, interaction: inter });
+        }
+      }
+    }
+    return out;
+  }, [page]);
+
   const interactions = primary?.interactions || [];
 
   return (
-    <div className="p-2.5 space-y-3">
-      {/* Play Prototype CTA */}
-      <button
-        type="button"
-        onClick={onPlayPrototype}
-        className="w-full h-8 rounded-[0.5em] flex items-center justify-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[0.9167rem] font-medium transition-colors"
-      >
-        <IconPlay />
-        <span>Play Prototype</span>
-      </button>
+    <div className="divide-y divide-[var(--border-hairline)]">
+      {/* Flow Playback & Starting Frame */}
+      <div className="p-2.5 space-y-2">
+        <button
+          type="button"
+          onClick={onPlayPrototype}
+          disabled={topFrames.length === 0}
+          className={`w-full h-7 rounded-[0.4167em] flex items-center justify-center gap-1.5 text-[0.9167rem] font-medium transition-colors ${
+            topFrames.length > 0
+              ? 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white'
+              : 'bg-[var(--bg-input)] text-[var(--text-muted)] border border-[var(--border-hairline)] cursor-not-allowed'
+          }`}
+        >
+          <IconPlay />
+          <span className="[text-box:trim-both_cap_alphabetic]">Present Flow</span>
+        </button>
 
-      {/* Flow Starting Point */}
-      <div className="rounded-[0.5em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-2 space-y-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[0.9167rem] font-medium text-[var(--text-primary)]">Flow Starting Frame</span>
-        </div>
-        {topFrames.length === 0 ? (
-          <div className="text-[0.875rem] text-[var(--text-muted)]">Add a Frame to create a prototype flow.</div>
+        {topFrames.length > 0 ? (
+          <div className="space-y-1">
+            <span className="text-[0.8333rem] font-medium text-[var(--text-secondary)]">
+              Starting Frame
+            </span>
+            <CustomSelect
+              value={page.prototypeStartFrameId || topFrames[0]?.id || ''}
+              options={topFrames.map((f) => ({ value: f.id, label: f.name }))}
+              onChange={(fid) => store.setPrototypeStartFrame(fid)}
+              title="Starting Frame"
+            />
+          </div>
         ) : (
-          <CustomSelect
-            value={page.prototypeStartFrameId || topFrames[0]?.id || ''}
-            options={topFrames.map((f) => ({ value: f.id, label: f.name }))}
-            onChange={(fid) => store.setPrototypeStartFrame(fid)}
-            title="Starting Frame"
-          />
-        )}
-        {isTopFrame && primary && (
-          <button
-            type="button"
-            onClick={() => store.setPrototypeStartFrame(isFlowStart ? null : primary.id)}
-            className={`w-full h-6 rounded-[0.3333em] text-[0.875rem] font-medium border transition-colors ${
-              isFlowStart
-                ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
-                : 'bg-[var(--bg-panel)] border-[var(--border-hairline)] hover:border-[var(--accent)] text-[var(--text-secondary)]'
-            }`}
-          >
-            {isFlowStart ? '✓ Flow Starting Point' : 'Set as Flow Starting Point'}
-          </button>
+          <div className="text-[0.8333rem] text-[var(--text-muted)]">
+            Add a Frame on this page to preview a prototype flow.
+          </div>
         )}
       </div>
 
-      {!primary ? (
-        <div className="text-[0.9167rem] text-[var(--text-muted)] leading-relaxed px-0.5">
-          Select any button, card, or frame to add click/hover interactions — or drag the{' '}
-          <span className="text-[var(--accent)] font-medium">+</span> connector handle on the canvas onto a target frame.
-        </div>
-      ) : (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[0.9167rem] font-medium text-[var(--text-primary)]">
-              Interactions ({interactions.length})
-            </span>
+      {/* Interactions on Selected Layer */}
+      <div className="p-2.5 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-[0.875rem] font-medium text-[var(--text-secondary)]">
+            Interactions
+          </span>
+          {primary && (
             <button
               type="button"
               title="Add Interaction"
@@ -531,111 +673,193 @@ export const PrototypeInspector: React.FC<{
                   durationMs: 240,
                 });
               }}
-              className="h-6 px-2 rounded-[0.3333em] flex items-center gap-1 bg-[var(--accent-soft)] hover:bg-[var(--accent)] text-[var(--accent)] hover:text-white text-[0.875rem] font-medium transition-colors"
+              className="w-6 h-6 rounded-[0.3333em] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
             >
               <IconPlus />
-              <span>Add</span>
             </button>
+          )}
+        </div>
+
+        {!primary ? (
+          <div className="text-[0.8333rem] text-[var(--text-muted)]">
+            Select any layer to attach a click or hover trigger.
           </div>
-
-          {interactions.length === 0 ? (
-            <div className="rounded-[0.5em] border border-dashed border-[var(--border-hairline)] p-3 text-center text-[0.9167rem] text-[var(--text-muted)]">
-              No interactions on <span className="text-[var(--text-primary)]">{primary.name}</span>.
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {interactions.map((inter: PrototypeInteraction) => {
-                const needsTarget = inter.action === 'navigate' || inter.action === 'overlay';
-                const needsTransition = inter.action === 'navigate' || inter.action === 'back';
-                return (
-                  <div
-                    key={inter.id}
-                    className="rounded-[0.5em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-2 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-1.5">
-                      <CustomSelect
-                        value={inter.trigger}
-                        options={TRIGGER_OPTIONS}
-                        onChange={(val) =>
-                          store.updateInteraction(primary.id, inter.id, { trigger: val })
-                        }
-                        className="flex-1"
-                      />
-                      <button
-                        type="button"
-                        title="Remove Interaction"
-                        onClick={() => store.removeInteraction(primary.id, inter.id)}
-                        className="w-6 h-6 rounded-[0.3333em] flex items-center justify-center text-[var(--text-muted)] hover:text-[#DC2626] hover:bg-[var(--bg-hover)] shrink-0"
-                      >
-                        <IconTrash />
-                      </button>
-                    </div>
-
+        ) : interactions.length === 0 ? (
+          <div className="text-[0.8333rem] text-[var(--text-muted)]">
+            No interactions on <span className="text-[var(--text-primary)]">{primary.name}</span>.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {interactions.map((inter: PrototypeInteraction) => {
+              const needsTarget = inter.action === 'navigate' || inter.action === 'overlay';
+              const needsTransition = inter.action === 'navigate' || inter.action === 'back';
+              return (
+                <div
+                  key={inter.id}
+                  className="rounded-[0.4167em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-2 space-y-1.5"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <CustomSelect
+                      value={inter.trigger}
+                      options={TRIGGER_OPTIONS}
+                      onChange={(val) =>
+                        store.updateInteraction(primary.id, inter.id, { trigger: val })
+                      }
+                      className="w-[44%]"
+                    />
                     <CustomSelect
                       value={inter.action}
                       options={ACTION_OPTIONS}
                       onChange={(val) =>
                         store.updateInteraction(primary.id, inter.id, { action: val })
                       }
+                      className="flex-1 min-w-0"
                     />
-
-                    {needsTarget && (
-                      <CustomSelect
-                        value={inter.targetFrameId || ''}
-                        options={
-                          topFrames.length > 0
-                            ? topFrames.map((f) => ({ value: f.id, label: f.name }))
-                            : [{ value: '', label: 'No frames available' }]
-                        }
-                        onChange={(val) =>
-                          store.updateInteraction(primary.id, inter.id, { targetFrameId: val })
-                        }
-                        title="Destination Frame"
-                      />
-                    )}
-
-                    {inter.action === 'url' && (
-                      <input
-                        type="url"
-                        value={inter.url || ''}
-                        onChange={(e) =>
-                          store.updateInteraction(primary.id, inter.id, { url: e.target.value })
-                        }
-                        placeholder="https://example.com"
-                        className="w-full h-7 px-2 rounded-[0.3333em] bg-[var(--bg-input)] border border-[var(--border-hairline)] text-[0.9167rem] outline-none focus:border-[var(--accent)]"
-                      />
-                    )}
-
-                    {needsTransition && (
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <CustomSelect
-                          value={inter.transition}
-                          options={TRANSITION_OPTIONS}
-                          onChange={(val) =>
-                            store.updateInteraction(primary.id, inter.id, { transition: val })
-                          }
-                          title="Transition"
-                        />
-                        <NumberField
-                          suffix="ms"
-                          min={0}
-                          max={2000}
-                          step={20}
-                          value={inter.durationMs ?? 240}
-                          onChange={(v) =>
-                            store.updateInteraction(primary.id, inter.id, { durationMs: v })
-                          }
-                          onCommit={(v) =>
-                            store.updateInteraction(primary.id, inter.id, { durationMs: v })
-                          }
-                        />
-                      </div>
-                    )}
+                    <button
+                      type="button"
+                      title="Remove Interaction"
+                      onClick={() => store.removeInteraction(primary.id, inter.id)}
+                      className="w-6 h-6 rounded-[0.3333em] flex items-center justify-center text-[var(--text-muted)] hover:text-[#DC2626] hover:bg-[var(--bg-hover)] shrink-0"
+                    >
+                      <IconTrash />
+                    </button>
                   </div>
-                );
-              })}
-            </div>
-          )}
+
+                  {needsTarget && (
+                    <CustomSelect
+                      value={inter.targetFrameId || ''}
+                      options={
+                        topFrames.length > 0
+                          ? topFrames.map((f) => ({ value: f.id, label: f.name }))
+                          : [{ value: '', label: 'No frames on page' }]
+                      }
+                      onChange={(val) =>
+                        store.updateInteraction(primary.id, inter.id, { targetFrameId: val })
+                      }
+                      title="Destination Frame"
+                    />
+                  )}
+
+                  {inter.action === 'url' && (
+                    <input
+                      type="url"
+                      value={inter.url || ''}
+                      onChange={(e) =>
+                        store.updateInteraction(primary.id, inter.id, { url: e.target.value })
+                      }
+                      placeholder="https://example.com"
+                      className="w-full h-7 px-2 rounded-[0.3333em] bg-[var(--bg-input)] border border-[var(--border-hairline)] text-[0.9167rem] outline-none focus:border-[var(--accent)]"
+                    />
+                  )}
+
+                  {needsTransition && (
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <CustomSelect
+                        value={inter.transition}
+                        options={TRANSITION_OPTIONS}
+                        onChange={(val) =>
+                          store.updateInteraction(primary.id, inter.id, { transition: val })
+                        }
+                        title="Transition"
+                      />
+                      <NumberField
+                        suffix="ms"
+                        min={0}
+                        max={2000}
+                        step={20}
+                        value={inter.durationMs ?? 240}
+                        onChange={(v) =>
+                          store.updateInteraction(primary.id, inter.id, { durationMs: v })
+                        }
+                        onCommit={(v) =>
+                          store.updateInteraction(primary.id, inter.id, { durationMs: v })
+                        }
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Active Page Flows Overview */}
+      {pageFlows.length > 0 && (
+        <div className="p-2.5 space-y-1.5">
+          <span className="text-[0.875rem] font-medium text-[var(--text-secondary)]">
+            Connections ({pageFlows.length})
+          </span>
+          <div className="space-y-0.5">
+            {pageFlows.map(({ node, interaction }) => {
+              const targetName =
+                interaction.targetFrameId && page.nodes[interaction.targetFrameId]?.name;
+              const destLabel =
+                interaction.action === 'navigate' || interaction.action === 'overlay'
+                  ? targetName || 'Unlinked'
+                  : interaction.action === 'back'
+                    ? 'Back'
+                    : interaction.action === 'close-overlay'
+                      ? 'Close Overlay'
+                      : interaction.url || 'Link';
+              return (
+                <button
+                  key={`${node.id}-${interaction.id}`}
+                  type="button"
+                  onClick={() => store.setSelection([node.id])}
+                  className={`w-full h-6.5 px-1.5 rounded-[0.3333em] flex items-center justify-between gap-1.5 text-[0.8333rem] transition-colors ${
+                    primary?.id === node.id
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+                  }`}
+                >
+                  <span className="truncate py-0.5 [text-box:trim-both_cap_alphabetic]">
+                    {node.name}
+                  </span>
+                  <span className="text-[var(--text-muted)] shrink-0 [text-box:trim-both_cap_alphabetic]">
+                    → {destLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Pages in Document */}
+      {pages.length > 1 && (
+        <div className="p-2.5 space-y-1.5">
+          <span className="text-[0.875rem] font-medium text-[var(--text-secondary)]">
+            Pages ({pages.length})
+          </span>
+          <div className="space-y-0.5">
+            {pages.map((p, idx) => {
+              const isActive = p.id === page.id;
+              const frameCount = p.rootIds.filter((id) => {
+                const n = p.nodes[id];
+                return n && (n.type === 'frame' || n.type === 'component');
+              }).length;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => store.switchPage(p.id)}
+                  className={`w-full h-7 px-2 rounded-[0.4167em] flex items-center justify-between gap-2 text-[0.875rem] transition-colors ${
+                    isActive
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-medium'
+                      : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+                  }`}
+                >
+                  <span className="min-w-0 truncate py-1 [text-box:trim-both_cap_alphabetic]">
+                    {idx + 1}. {p.name}
+                  </span>
+                  <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)] shrink-0 [text-box:trim-both_cap_alphabetic]">
+                    {frameCount} {frameCount === 1 ? 'frame' : 'frames'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>
@@ -653,6 +877,7 @@ export const DevInspectPanel: React.FC<{
   const [format, setFormat] = useState<CodeExportFormat>('tailwind');
   const [includeChildren, setIncludeChildren] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const doc = store.state.doc;
   const page = store.getActivePage();
@@ -666,17 +891,18 @@ export const DevInspectPanel: React.FC<{
 
   if (!primary) {
     return (
-      <div className="p-4 text-center space-y-2">
-        <div className="w-9 h-9 mx-auto rounded-[0.6667em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-muted)]">
-          <IconCode />
-        </div>
-        <div className="text-[1rem] font-medium text-[var(--text-primary)]">Dev Mode Inspect</div>
-        <div className="text-[0.9167rem] text-[var(--text-muted)] leading-relaxed">
-          Select any frame, card, button, or text layer to generate ready-to-copy Tailwind CSS, CSS, or React JSX.
-        </div>
+      <div className="p-3 text-[0.875rem] text-[var(--text-muted)]">
+        Select any layer to inspect box metrics, styles, and generated code.
       </div>
     );
   }
+
+  const copyToken = (key: string, val: string) => {
+    void navigator.clipboard?.writeText(val).then(() => {
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 1200);
+    });
+  };
 
   const handleCopy = () => {
     if (!code) return;
@@ -687,116 +913,197 @@ export const DevInspectPanel: React.FC<{
   };
 
   const hasContainerChildren = primary.children.length > 0;
-  const visibleFill = primary.fills.find((f) => f.visible);
-  const linkedColorStyle = visibleFill?.colorStyleId
-    ? (doc.colorStyles || []).find((c) => c.id === visibleFill.colorStyleId)
-    : null;
+  const visibleFills = primary.fills.filter((f) => f.visible);
+  const visibleStrokes = primary.strokes.filter((s) => s.visible);
   const linkedTextStyle =
     primary.type === 'text' && primary.textStyleId
       ? (doc.textStyles || []).find((t) => t.id === primary.textStyleId)
       : null;
 
+  const radiusSummary =
+    primary.cornerRadii && primary.cornerRadii.some((r) => r > 0)
+      ? primary.cornerRadii.map((r) => Math.round(r)).join(' ')
+      : primary.cornerRadius > 0
+        ? `${Math.round(primary.cornerRadius)}px`
+        : null;
+
   return (
-    <div className="p-2.5 space-y-3 flex-1 flex flex-col min-h-0">
-      {/* Readable Layer Properties */}
-      <div className="space-y-1.5 shrink-0">
-        <div className="text-[0.9167rem] font-medium text-[var(--text-primary)] truncate">
-          {primary.name}
+    <div className="flex-1 flex flex-col min-h-0 divide-y divide-[var(--border-hairline)]">
+      {/* Header & Layout Box */}
+      <div className="p-2.5 space-y-2 shrink-0">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <span className="text-[0.9167rem] font-medium text-[var(--text-primary)] truncate">
+            {primary.name}
+          </span>
+          <span className="px-1.5 h-5 inline-flex items-center rounded-[0.25em] bg-[var(--bg-input)] border border-[var(--border-hairline)] text-[0.75rem] font-mono-num uppercase text-[var(--text-secondary)] shrink-0">
+            <span className="[text-box:trim-both_cap_alphabetic]">{primary.type}</span>
+          </span>
         </div>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[0.875rem]">
+
+        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[0.8333rem]">
           <div className="flex items-center justify-between">
-            <span className="text-[var(--text-muted)]">Size</span>
-            <span className="font-mono-num text-[var(--text-primary)]">
-              {Math.round(primary.width)} × {Math.round(primary.height)}
-            </span>
+            <span className="text-[var(--text-muted)]">Width</span>
+            <span className="font-mono-num text-[var(--text-primary)]">{Math.round(primary.width)}px</span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-[var(--text-muted)]">Position</span>
+            <span className="text-[var(--text-muted)]">Height</span>
+            <span className="font-mono-num text-[var(--text-primary)]">{Math.round(primary.height)}px</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-[var(--text-muted)]">X / Y</span>
             <span className="font-mono-num text-[var(--text-primary)]">
               {Math.round(primary.x)}, {Math.round(primary.y)}
             </span>
           </div>
-          {primary.cornerRadius > 0 && (
+          {radiusSummary ? (
             <div className="flex items-center justify-between">
               <span className="text-[var(--text-muted)]">Radius</span>
+              <span className="font-mono-num text-[var(--text-primary)]">{radiusSummary}</span>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between">
+              <span className="text-[var(--text-muted)]">Opacity</span>
               <span className="font-mono-num text-[var(--text-primary)]">
-                {Math.round(primary.cornerRadius)}px
+                {Math.round(primary.opacity * 100)}%
               </span>
-            </div>
-          )}
-          {visibleFill && (
-            <div className="flex items-center justify-between gap-1 min-w-0">
-              <span className="text-[var(--text-muted)] shrink-0">Fill</span>
-              <button
-                type="button"
-                title="Copy Color Hex"
-                onClick={() => void navigator.clipboard?.writeText(visibleFill.color.toUpperCase())}
-                className="inline-flex items-center gap-1 min-w-0 hover:text-[var(--accent)]"
-              >
-                <span
-                  style={{ backgroundColor: visibleFill.color }}
-                  className="w-2.5 h-2.5 rounded-[0.1667em] border border-[var(--border-hairline)] shrink-0"
-                />
-                <span className="font-mono-num truncate">
-                  {linkedColorStyle ? linkedColorStyle.name : visibleFill.color.toUpperCase()}
-                </span>
-              </button>
-            </div>
-          )}
-          {linkedTextStyle && (
-            <div className="flex items-center justify-between col-span-2">
-              <span className="text-[var(--text-muted)]">Text Style</span>
-              <span className="text-[var(--accent)] truncate">{linkedTextStyle.name}</span>
             </div>
           )}
         </div>
       </div>
 
-      <hr className="border-0 border-t border-[var(--border-hairline)] m-0 shrink-0" />
-
-      {/* Format Switcher */}
-      <SlidingSegmentedControl
-        size="sm"
-        variant="accent"
-        value={format}
-        options={[
-          { value: 'tailwind', label: 'Tailwind' },
-          { value: 'css', label: 'CSS' },
-          { value: 'react', label: 'React JSX' },
-        ]}
-        onChange={setFormat}
-      />
-
-      {hasContainerChildren && (
-        <CustomCheckbox
-          checked={includeChildren}
-          onChange={setIncludeChildren}
-          label={`Include nested layers (${primary.children.length})`}
-        />
+      {/* Typography Details */}
+      {primary.type === 'text' && (
+        <div className="p-2.5 space-y-1.5 shrink-0">
+          <div className="flex items-center justify-between">
+            <span className="text-[0.8333rem] font-medium text-[var(--text-secondary)]">Typography</span>
+            {linkedTextStyle && (
+              <span className="text-[0.75rem] text-[var(--accent)] font-medium truncate max-w-[10rem]">
+                {linkedTextStyle.name}
+              </span>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[0.8333rem]">
+            <div className="flex items-center justify-between col-span-2">
+              <span className="text-[var(--text-muted)]">Font</span>
+              <span className="font-mono-num text-[var(--text-primary)] truncate">
+                {primary.fontFamily || 'IBM Plex Sans'} · {primary.fontWeight || 400}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-[var(--text-muted)]">Size</span>
+              <span className="font-mono-num text-[var(--text-primary)]">{primary.fontSize || 16}px</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-[var(--text-muted)]">Line</span>
+              <span className="font-mono-num text-[var(--text-primary)]">{primary.lineHeight || 1.35}</span>
+            </div>
+          </div>
+        </div>
       )}
 
-      {/* Code Output Box */}
-      <div className="relative flex-1 min-h-[18.3333rem] flex flex-col rounded-[0.5em] border border-[var(--border-hairline)] bg-[var(--bg-input)] overflow-hidden">
-        <div className="h-8 px-2.5 flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] shrink-0">
-          <span className="font-mono-num text-[0.8333rem] text-[var(--text-secondary)]">
-            {format === 'tailwind' ? 'HTML + Tailwind' : format === 'css' ? 'CSS' : 'Component.tsx'}
-          </span>
-          <button
-            type="button"
-            onClick={handleCopy}
-            className={`h-6 px-2 rounded-[0.3333em] flex items-center gap-1 text-[0.8333rem] font-medium transition-colors ${
-              copied
-                ? 'bg-[#16A34A] text-white'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
-            }`}
-          >
-            {copied ? <IconCheck /> : <IconCopy />}
-            <span>{copied ? 'Copied' : 'Copy Code'}</span>
-          </button>
+      {/* Colors (Fills & Strokes) */}
+      {(visibleFills.length > 0 || visibleStrokes.length > 0) && (
+        <div className="p-2.5 space-y-1.5 shrink-0">
+          <span className="text-[0.8333rem] font-medium text-[var(--text-secondary)]">Colors</span>
+          <div className="space-y-1">
+            {visibleFills.map((fill, idx) => {
+              const linked = fill.colorStyleId
+                ? (doc.colorStyles || []).find((c) => c.id === fill.colorStyleId)
+                : null;
+              const hex = fill.color.toUpperCase();
+              const k = `fill-${idx}`;
+              return (
+                <div key={k} className="flex items-center justify-between gap-2 text-[0.8333rem]">
+                  <span className="text-[var(--text-muted)] shrink-0">
+                    {fill.type === 'solid' ? 'Fill' : fill.type}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => copyToken(k, hex)}
+                    className="inline-flex items-center gap-1.5 min-w-0 min-h-[1.25rem] hover:text-[var(--accent)]"
+                  >
+                    <span
+                      style={{ backgroundColor: fill.color }}
+                      className="w-2.5 h-2.5 rounded-[0.1667em] border border-[var(--border-hairline)] shrink-0"
+                    />
+                    <span className="font-mono-num truncate py-0.5 [text-box:trim-both_cap_alphabetic]">
+                      {copiedKey === k ? 'Copied' : linked ? linked.name : hex}
+                    </span>
+                  </button>
+                </div>
+              );
+            })}
+            {visibleStrokes.map((st, idx) => {
+              const hex = st.color.toUpperCase();
+              const k = `stroke-${idx}`;
+              return (
+                <div key={k} className="flex items-center justify-between gap-2 text-[0.8333rem]">
+                  <span className="text-[var(--text-muted)] shrink-0">Stroke {st.width}px</span>
+                  <button
+                    type="button"
+                    onClick={() => copyToken(k, hex)}
+                    className="inline-flex items-center gap-1.5 min-w-0 min-h-[1.25rem] hover:text-[var(--accent)]"
+                  >
+                    <span
+                      style={{ backgroundColor: st.color }}
+                      className="w-2.5 h-2.5 rounded-[0.1667em] border border-[var(--border-hairline)] shrink-0"
+                    />
+                    <span className="font-mono-num truncate py-0.5 [text-box:trim-both_cap_alphabetic]">
+                      {copiedKey === k ? 'Copied' : hex}
+                    </span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </div>
-        <pre className="flex-1 m-0 p-2.5 overflow-auto panel-scroll font-mono-num text-[0.8333rem] leading-[1.5] text-[var(--text-primary)] select-text whitespace-pre-wrap break-words">
-          <code>{code}</code>
-        </pre>
+      )}
+
+      {/* Code Generator */}
+      <div className="p-2.5 space-y-2 flex-1 flex flex-col min-h-0">
+        <div className="shrink-0 space-y-2">
+          <SlidingSegmentedControl
+            size="sm"
+            variant="accent"
+            value={format}
+            options={[
+              { value: 'tailwind', label: 'Tailwind' },
+              { value: 'css', label: 'CSS' },
+              { value: 'react', label: 'React JSX' },
+            ]}
+            onChange={setFormat}
+          />
+          {hasContainerChildren && (
+            <CustomCheckbox
+              checked={includeChildren}
+              onChange={setIncludeChildren}
+              label={`Include children (${primary.children.length})`}
+            />
+          )}
+        </div>
+
+        <div className="relative flex-1 min-h-[12rem] flex flex-col rounded-[0.4167em] border border-[var(--border-hairline)] bg-[var(--bg-input)] overflow-hidden">
+          <div className="h-7 px-2.5 flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-surface)] shrink-0">
+            <span className="font-mono-num text-[0.8333rem] text-[var(--text-secondary)]">
+              {format === 'tailwind' ? 'HTML + Tailwind' : format === 'css' ? 'styles.css' : 'Component.tsx'}
+            </span>
+            <button
+              type="button"
+              onClick={handleCopy}
+              className={`h-5.5 ${copied ? 'pl-[5px]' : 'pl-1.5'} pr-2 rounded-[0.3333em] flex items-center gap-1 text-[0.8333rem] font-medium transition-colors ${
+                copied
+                  ? 'bg-[#16A34A] text-white'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+              }`}
+            >
+              {copied ? <IconCheck /> : <IconCopy />}
+              <span className="[text-box:trim-both_cap_alphabetic]">{copied ? 'Copied' : 'Copy'}</span>
+            </button>
+          </div>
+          <pre className="flex-1 m-0 p-2.5 overflow-auto panel-scroll font-mono-num text-[0.8333rem] leading-[1.45] text-[var(--text-primary)] select-text whitespace-pre-wrap break-words">
+            <code>{code}</code>
+          </pre>
+        </div>
       </div>
     </div>
   );

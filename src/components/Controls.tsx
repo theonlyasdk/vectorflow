@@ -37,7 +37,7 @@ export const CustomCheckbox: React.FC<{
       />
     </span>
     {label && (
-      <span className="text-[0.9167rem] text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] leading-none">
+      <span className="text-[0.9167rem] text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] leading-none [text-box:trim-both_cap_alphabetic]">
         {label}
       </span>
     )}
@@ -177,12 +177,14 @@ export function CustomSelect<T extends string | number>({
         }}
         className={
           triggerClassName ||
-          'w-full h-7 px-2 flex items-center justify-between gap-1.5 bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-hairline)] focus-visible:border-[var(--accent)] rounded-[0.3333em] text-[0.9167rem] text-[var(--text-primary)] disabled:opacity-55 disabled:pointer-events-none'
+          'w-full h-7 pl-2 pr-1 flex items-center justify-between gap-1.5 bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-hairline)] focus-visible:border-[var(--accent)] rounded-[0.3333em] text-[0.9167rem] text-[var(--text-primary)] disabled:opacity-55 disabled:pointer-events-none'
         }
       >
-        <span className="flex items-center gap-1.5 min-w-0 truncate">
+        <span className="flex items-center gap-1.5 min-w-0">
           {current?.icon && <span className="shrink-0 text-[var(--text-secondary)]">{current.icon}</span>}
-          <span className="truncate">{current?.label ?? ''}</span>
+          <span className="min-w-0 truncate py-1 [text-box:trim-both_cap_alphabetic]">
+            {current?.label ?? ''}
+          </span>
         </span>
         <span className="flex items-center gap-1 shrink-0">
           {triggerBadge}
@@ -228,11 +230,13 @@ export function CustomSelect<T extends string | number>({
                       {active && <IconCheck />}
                     </span>
                   )}
-                  <span className="truncate">{opt.label}</span>
+                  <span className="min-w-0 truncate py-1 [text-box:trim-both_cap_alphabetic]">
+                    {opt.label}
+                  </span>
                 </span>
                 <span className="flex items-center gap-1 shrink-0">
                   {opt.meta && (
-                    <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)]">
+                    <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)] [text-box:trim-both_cap_alphabetic]">
                       {opt.meta}
                     </span>
                   )}
@@ -327,7 +331,11 @@ export function SlidingSegmentedControl<T extends string | number>({
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            {opt.label}
+            {typeof opt.label === 'string' || typeof opt.label === 'number' ? (
+              <span className="[text-box:trim-both_cap_alphabetic]">{opt.label}</span>
+            ) : (
+              opt.label
+            )}
           </button>
         );
       })}
@@ -421,6 +429,8 @@ export const ColorPickerPopover: React.FC<{
   onChangeColor: (hex: string) => void;
   onChangeOpacity?: (op: number) => void;
   onToggleFillType?: () => void;
+  onSetFillType?: (nextType: FillStyle['type']) => void;
+  onChangeFillPatch?: (patch: Partial<FillStyle>) => void;
   onChangeGradientEnd?: (hex: string) => void;
   onChangeGradientAngle?: (deg: number) => void;
   onEyedropper?: () => void;
@@ -437,19 +447,44 @@ export const ColorPickerPopover: React.FC<{
   onChangeColor,
   onChangeOpacity,
   onToggleFillType,
+  onSetFillType,
+  onChangeFillPatch,
   onChangeGradientEnd,
   onChangeGradientAngle,
   onEyedropper,
   onClose,
 }) => {
-  const [hsv, setHsv] = useState(() => hexToHsv(color));
-  const [hexText, setHexText] = useState(color.toUpperCase());
+  const [activeStopIdx, setActiveStopIdx] = useState(0);
+  const isGradient =
+    fill && (fill.type === 'linear' || fill.type === 'radial' || fill.type === 'conic');
+  const stops = isGradient && fill.gradientStops && fill.gradientStops.length >= 2
+    ? fill.gradientStops
+    : null;
+  const safeStopIdx = stops ? Math.min(activeStopIdx, stops.length - 1) : 0;
+  const activeColor = stops ? stops[safeStopIdx].color : color;
+
+  const [hsv, setHsv] = useState(() => hexToHsv(activeColor));
+  const [hexText, setHexText] = useState(activeColor.toUpperCase());
   const svPadRef = useRef<HTMLDivElement>(null);
+  const imgInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setHexText(color.toUpperCase());
-    setHsv(hexToHsv(color));
-  }, [color]);
+    setHexText(activeColor.toUpperCase());
+    setHsv(hexToHsv(activeColor));
+  }, [activeColor]);
+
+  const applyActiveColor = (hex: string) => {
+    if (stops && onChangeFillPatch) {
+      const nextStops = stops.map((s, idx) => (idx === safeStopIdx ? { ...s, color: hex } : s));
+      onChangeFillPatch({
+        gradientStops: nextStops,
+        ...(safeStopIdx === 0 ? { color: hex } : {}),
+      });
+      if (safeStopIdx === 1 && onChangeGradientEnd) onChangeGradientEnd(hex);
+    } else {
+      onChangeColor(hex);
+    }
+  };
 
   const updateFromHsv = (h: number, s: number, v: number) => {
     const clampedH = ((h % 360) + 360) % 360;
@@ -458,7 +493,7 @@ export const ColorPickerPopover: React.FC<{
     setHsv({ h: clampedH, s: clampedS, v: clampedV });
     const hex = hsvToHex(clampedH, clampedS, clampedV);
     setHexText(hex);
-    onChangeColor(hex);
+    applyActiveColor(hex);
   };
 
   const handleSvPointer = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -490,20 +525,37 @@ export const ColorPickerPopover: React.FC<{
       className="w-[19.6667rem] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.6667em] overflow-hidden"
     >
       {/* Mode bar or token header bar */}
-      {allowGradient && fill && onToggleFillType ? (
-        <div className="flex items-center justify-between px-2.5 py-2 border-b border-[var(--border-hairline)]">
-          <SlidingSegmentedControl
-            size="sm"
-            className="w-32"
-            value={fill.type}
-            options={[
-              { value: 'solid', label: 'Solid' },
-              { value: 'linear', label: 'Linear' },
-            ]}
-            onChange={(nextType) => {
-              if (nextType !== fill.type) onToggleFillType();
-            }}
-          />
+      {allowGradient && fill && (onSetFillType || onToggleFillType) ? (
+        <div className="flex items-center justify-between gap-1.5 px-2.5 py-2 border-b border-[var(--border-hairline)]">
+          {onSetFillType ? (
+            <SlidingSegmentedControl
+              size="sm"
+              className="flex-1 min-w-0"
+              value={fill.type === 'conic' ? 'linear' : fill.type}
+              options={[
+                { value: 'solid', label: 'Solid' },
+                { value: 'linear', label: 'Linear' },
+                { value: 'radial', label: 'Radial' },
+                { value: 'image', label: 'Image' },
+              ]}
+              onChange={(nextType) => {
+                if (nextType !== fill.type) onSetFillType(nextType);
+              }}
+            />
+          ) : (
+            <SlidingSegmentedControl
+              size="sm"
+              className="w-32"
+              value={fill.type}
+              options={[
+                { value: 'solid', label: 'Solid' },
+                { value: 'linear', label: 'Linear' },
+              ]}
+              onChange={(nextType) => {
+                if (nextType !== fill.type) onToggleFillType?.();
+              }}
+            />
+          )}
           {onEyedropper && (
             <button
               type="button"
@@ -512,7 +564,7 @@ export const ColorPickerPopover: React.FC<{
                 onEyedropper();
                 onClose();
               }}
-              className="w-7 h-7 flex items-center justify-center rounded-[0.3333em] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              className="w-7 h-7 flex items-center justify-center rounded-[0.3333em] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] shrink-0"
             >
               <IconEyedropper />
             </button>
@@ -527,15 +579,172 @@ export const ColorPickerPopover: React.FC<{
             <button
               type="button"
               onClick={onAction}
-              className="h-5 px-2 rounded-[0.3333em] bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white text-[0.8333rem] font-medium shrink-0"
+              className="h-5 px-2 rounded-[0.3333em] inline-flex items-center justify-center bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white text-[0.8333rem] font-medium shrink-0"
             >
-              {actionLabel}
+              <span className="[text-box:trim-both_cap_alphabetic]">{actionLabel}</span>
             </button>
           )}
         </div>
       ) : null}
 
+      {fill?.type === 'image' ? (
+        <div className="p-2.5 space-y-2.5">
+          <input
+            ref={imgInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (!file || !onChangeFillPatch) return;
+              const reader = new FileReader();
+              reader.onload = () => {
+                if (typeof reader.result === 'string') {
+                  onChangeFillPatch({ type: 'image', imageSrc: reader.result });
+                }
+              };
+              reader.readAsDataURL(file);
+              e.target.value = '';
+            }}
+          />
+          <div className="relative h-28 rounded-[0.4167em] border border-[var(--border-hairline)] bg-[var(--bg-input)] overflow-hidden flex items-center justify-center">
+            {fill.imageSrc ? (
+              <img
+                src={fill.imageSrc}
+                alt="Image fill preview"
+                className={`w-full h-full ${
+                  fill.imageScaleMode === 'fit' ? 'object-contain' : 'object-cover'
+                }`}
+              />
+            ) : (
+              <span className="text-[0.8333rem] text-[var(--text-muted)]">No image chosen</span>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => imgInputRef.current?.click()}
+              className="flex-1 h-7 rounded-[0.3333em] flex items-center justify-center bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[0.875rem] font-medium"
+            >
+              <span className="[text-box:trim-both_cap_alphabetic]">
+                {fill.imageSrc ? 'Replace Image' : 'Choose Image'}
+              </span>
+            </button>
+            <SlidingSegmentedControl
+              size="sm"
+              className="w-28"
+              value={fill.imageScaleMode || 'fill'}
+              options={[
+                { value: 'fill', label: 'Fill' },
+                { value: 'fit', label: 'Fit' },
+                { value: 'tile', label: 'Tile' },
+              ]}
+              onChange={(m) => onChangeFillPatch?.({ imageScaleMode: m })}
+            />
+          </div>
+          {onChangeOpacity && (
+            <div className="flex items-center gap-2">
+              <span className="text-[0.8333rem] text-[var(--text-muted)] w-8">Alpha</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(opacity * 100)}
+                onChange={(e) => onChangeOpacity(Number(e.target.value) / 100)}
+                className="flex-1 accent-[var(--accent)]"
+              />
+              <span className="font-mono-num text-[0.8333rem] w-8 text-right text-[var(--text-secondary)]">
+                {Math.round(opacity * 100)}%
+              </span>
+            </div>
+          )}
+        </div>
+      ) : (
       <div className="p-2.5 space-y-2.5">
+        {/* Gradient stops strip */}
+        {stops && onChangeFillPatch && (
+          <div className="space-y-1.5">
+            <div
+              className="h-4 rounded-full border border-[var(--border-hairline)] relative"
+              style={{
+                background: `linear-gradient(90deg, ${[...stops]
+                  .sort((a, b) => a.offset - b.offset)
+                  .map((s) => `${s.color} ${Math.round(s.offset * 100)}%`)
+                  .join(', ')})`,
+              }}
+            />
+            <div className="flex items-center gap-1 flex-wrap">
+              {stops.map((st, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setActiveStopIdx(idx)}
+                  className={`h-6 pl-1 pr-1.5 rounded-[0.3333em] inline-flex items-center gap-1 border text-[0.75rem] font-mono-num ${
+                    safeStopIdx === idx
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-input)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <span
+                    style={{ backgroundColor: st.color }}
+                    className="w-3 h-3 rounded-full border border-[var(--border-hairline)] shrink-0"
+                  />
+                  <span className="[text-box:trim-both_cap_alphabetic]">{Math.round(st.offset * 100)}%</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                title="Add Color Stop"
+                onClick={() => {
+                  const midOffset = 0.5;
+                  const nextStops = [...stops, { offset: midOffset, color: activeColor }].sort(
+                    (a, b) => a.offset - b.offset
+                  );
+                  onChangeFillPatch({ gradientStops: nextStops });
+                  setActiveStopIdx(nextStops.findIndex((s) => s.offset === midOffset));
+                }}
+                className="w-6 h-6 rounded-[0.3333em] inline-flex items-center justify-center bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.875rem]"
+              >
+                <span className="[text-box:trim-both_cap_alphabetic]">+</span>
+              </button>
+              {stops.length > 2 && (
+                <button
+                  type="button"
+                  title="Remove Active Stop"
+                  onClick={() => {
+                    const nextStops = stops.filter((_, i) => i !== safeStopIdx);
+                    onChangeFillPatch({ gradientStops: nextStops });
+                    setActiveStopIdx(Math.max(0, safeStopIdx - 1));
+                  }}
+                  className="w-6 h-6 rounded-[0.3333em] inline-flex items-center justify-center bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[#DC2626] hover:text-[#DC2626] text-[0.875rem]"
+                >
+                  <span className="[text-box:trim-both_cap_alphabetic]">−</span>
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[0.8333rem] text-[var(--text-muted)] w-8">Stop</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(stops[safeStopIdx].offset * 100)}
+                onChange={(e) => {
+                  const nextOff = Number(e.target.value) / 100;
+                  const nextStops = stops.map((s, i) =>
+                    i === safeStopIdx ? { ...s, offset: nextOff } : s
+                  );
+                  onChangeFillPatch({ gradientStops: nextStops });
+                }}
+                className="flex-1 accent-[var(--accent)]"
+              />
+              <span className="font-mono-num text-[0.8333rem] w-8 text-right text-[var(--text-secondary)]">
+                {Math.round(stops[safeStopIdx].offset * 100)}%
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* 2D Saturation / Value Pad */}
         <div
           ref={svPadRef}
@@ -596,7 +805,7 @@ export const ColorPickerPopover: React.FC<{
         {/* Hex input */}
         <div className="flex items-center gap-1.5">
           <div
-            style={{ backgroundColor: color }}
+            style={{ backgroundColor: activeColor }}
             className="w-7 h-7 rounded-[0.3333em] border border-[var(--border-hairline)] shrink-0"
           />
           <input
@@ -606,23 +815,17 @@ export const ColorPickerPopover: React.FC<{
               const raw = e.target.value.toUpperCase();
               setHexText(raw);
               if (/^#[0-9A-F]{6}$/.test(raw)) {
-                onChangeColor(raw);
+                applyActiveColor(raw);
               }
             }}
             className="flex-1 h-7 px-2 rounded-[0.3333em] bg-[var(--bg-input)] border border-[var(--border-hairline)] font-mono-num text-[0.9167rem] outline-none"
           />
         </div>
 
-        {/* Gradient end color & angle */}
-        {fill?.type === 'linear' && fill.gradientStops && onChangeGradientEnd && onChangeGradientAngle && (
-          <div className="flex items-center gap-1.5 pt-1">
-            <input
-              type="color"
-              title="Gradient End"
-              value={fill.gradientStops[1]?.color || '#1E88E5'}
-              onChange={(e) => onChangeGradientEnd(e.target.value)}
-              className="w-7 h-7 rounded-[0.3333em] border border-[var(--border-hairline)] bg-transparent p-0 cursor-pointer shrink-0"
-            />
+        {/* Gradient angle (linear / conic) */}
+        {(fill?.type === 'linear' || fill?.type === 'conic') && onChangeGradientAngle && (
+          <div className="flex items-center gap-1.5 pt-0.5">
+            <span className="text-[0.8333rem] text-[var(--text-muted)] w-8">Angle</span>
             <input
               type="range"
               min={0}
@@ -637,6 +840,7 @@ export const ColorPickerPopover: React.FC<{
           </div>
         )}
       </div>
+      )}
 
       {/* Full-width divider */}
       <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
@@ -649,7 +853,7 @@ export const ColorPickerPopover: React.FC<{
               key={t.role}
               type="button"
               title={`${t.name} (${t.hex})`}
-              onClick={() => onChangeColor(t.hex)}
+              onClick={() => applyActiveColor(t.hex)}
               style={{ backgroundColor: t.hex }}
               className="h-5 rounded-[0.25em] border border-[var(--border-hairline)] hover:border-[var(--accent)]"
             />
@@ -794,13 +998,13 @@ export const InlineShadowEditor: React.FC<{
               key={el.label}
               type="button"
               onClick={() => onChange({ ...shadow, x: el.x, y: el.y, blur: el.blur, opacity: el.opacity }, true)}
-              className={`h-6 rounded-[0.3333em] font-mono-num text-[0.8333rem] border active:bg-[var(--accent)] active:text-white ${
+              className={`h-6 rounded-[0.3333em] flex items-center justify-center font-mono-num text-[0.8333rem] border active:bg-[var(--accent)] active:text-white ${
                 isMatched
                   ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)] font-medium'
                   : 'bg-[var(--bg-panel)] border-[var(--border-hairline)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
               }`}
             >
-              {el.label}
+              <span className="[text-box:trim-both_cap_alphabetic]">{el.label}</span>
             </button>
           );
         })}

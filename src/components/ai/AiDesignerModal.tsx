@@ -751,9 +751,9 @@ export const AiDesignerModal: React.FC<{
                       setPrompt(preset.prompt);
                       setError(null);
                     }}
-                    className="h-6 px-2.5 rounded-full bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[0.875rem] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors disabled:opacity-45 disabled:pointer-events-none"
+                    className="h-6 px-2.5 rounded-full inline-flex items-center justify-center bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[0.875rem] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors disabled:opacity-45 disabled:pointer-events-none"
                   >
-                    {preset.label}
+                    <span className="[text-box:trim-both_cap_alphabetic]">{preset.label}</span>
                   </button>
                 ))}
               </div>
@@ -790,7 +790,7 @@ export const AiDesignerModal: React.FC<{
                   type="button"
                   disabled={loading}
                   onClick={() => setShowProviderPanel((v) => !v)}
-                  className={`h-6 px-2 rounded-[0.4167em] inline-flex items-center gap-1.5 text-[0.875rem] transition-colors ${
+                  className={`h-6 pl-1.5 pr-2 rounded-[0.4167em] inline-flex items-center gap-1.5 text-[0.875rem] transition-colors ${
                     activePreset.requiresKey && !effectiveConfig.apiKey.trim()
                       ? 'text-[#DC2626] bg-[#DC2626]/10 hover:bg-[#DC2626]/15'
                       : showProviderPanel
@@ -799,7 +799,7 @@ export const AiDesignerModal: React.FC<{
                   }`}
                 >
                   <IconSliders className="w-3.5 h-3.5" />
-                  <span className="truncate max-w-[14rem]">
+                  <span className="min-w-0 truncate max-w-[14rem] py-1 [text-box:trim-both_cap_alphabetic]">
                     {activePreset.requiresKey && !effectiveConfig.apiKey.trim()
                       ? `${activePreset.label} · Add API key`
                       : `${activePreset.label} · ${effectiveConfig.model || activePreset.defaultModel}`}
@@ -834,7 +834,7 @@ export const AiDesignerModal: React.FC<{
                         };
                       })}
                       onChange={(val) => handleProviderChange(val as AiProviderId)}
-                      triggerClassName="w-full h-7 px-2.5 flex items-center justify-between gap-1.5 rounded-[0.4167em] bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] focus-visible:border-[var(--accent)] text-[0.9167rem] font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-60"
+                      triggerClassName="w-full h-7 pl-2.5 pr-1.5 flex items-center justify-between gap-1.5 rounded-[0.4167em] bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] focus-visible:border-[var(--accent)] text-[0.9167rem] font-medium text-[var(--text-primary)] cursor-pointer disabled:opacity-60"
                     />
 
                     {!customModelMode ? (
@@ -858,7 +858,7 @@ export const AiDesignerModal: React.FC<{
                           }
                           if (error) setError(null);
                         }}
-                        triggerClassName="w-full h-7 px-2.5 flex items-center justify-between gap-1.5 rounded-[0.4167em] bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] focus-visible:border-[var(--accent)] text-[0.9167rem] font-mono-num text-[var(--text-primary)] cursor-pointer disabled:opacity-60"
+                        triggerClassName="w-full h-7 pl-2.5 pr-1.5 flex items-center justify-between gap-1.5 rounded-[0.4167em] bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] focus-visible:border-[var(--accent)] text-[0.9167rem] font-mono-num text-[var(--text-primary)] cursor-pointer disabled:opacity-60"
                       />
                     ) : (
                       <div className="flex-1 min-w-[12rem] flex items-center gap-1">
@@ -882,9 +882,9 @@ export const AiDesignerModal: React.FC<{
                               updateConfig({ ...effectiveConfig, model: activePreset.defaultModel });
                             }
                           }}
-                          className="h-7 px-2 rounded-[0.4167em] bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.875rem] text-[var(--text-secondary)] shrink-0"
+                          className="h-7 px-2 rounded-[0.4167em] inline-flex items-center justify-center bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.875rem] text-[var(--text-secondary)] shrink-0"
                         >
-                          Presets
+                          <span className="[text-box:trim-both_cap_alphabetic]">Presets</span>
                         </button>
                       </div>
                     )}
@@ -948,10 +948,12 @@ export const AiDesignerModal: React.FC<{
                     </span>
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="font-mono-num text-[0.8333rem] text-[var(--text-secondary)] px-1.5 py-0.5 rounded-[0.3333em] bg-[var(--bg-panel)] border border-[var(--border-hairline)] max-w-[11.6667rem] truncate">
-                      {isGeminiProvider && useSearchGrounding
-                        ? 'gemini-4-hydrogen'
-                        : effectiveConfig.model || activePreset.defaultModel}
+                    <span className="inline-flex items-center min-h-[24px] font-mono-num text-[0.8333rem] text-[var(--text-secondary)] px-1.5 rounded-[0.3333em] bg-[var(--bg-panel)] border border-[var(--border-hairline)] max-w-[11.6667rem]">
+                      <span className="min-w-0 truncate py-1 [text-box:trim-both_cap_alphabetic]">
+                        {isGeminiProvider && useSearchGrounding
+                          ? 'gemini-4-hydrogen'
+                          : effectiveConfig.model || activePreset.defaultModel}
+                      </span>
                     </span>
                     <span className="font-mono-num text-[0.875rem] text-[var(--text-muted)]">
                       {elapsedSec}s
@@ -1132,9 +1134,9 @@ export const AiDesignerModal: React.FC<{
                   <button
                     type="button"
                     onClick={() => void handleGenerate()}
-                    className="h-6 px-2 rounded-[0.3333em] bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[0.875rem] font-medium shrink-0"
+                    className="h-6 px-2 rounded-[0.3333em] inline-flex items-center justify-center bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[0.875rem] font-medium shrink-0"
                   >
-                    Retry
+                    <span className="[text-box:trim-both_cap_alphabetic]">Retry</span>
                   </button>
                 )}
               </div>
@@ -1156,10 +1158,10 @@ export const AiDesignerModal: React.FC<{
                     type="button"
                     title="Download Generated JSON"
                     onClick={downloadResultJson}
-                    className="h-6 px-2 rounded-[0.3333em] flex items-center gap-1 bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem] shrink-0"
+                    className="h-6 pl-1.5 pr-2 rounded-[0.3333em] flex items-center gap-1 bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem] shrink-0"
                   >
                     <IconExport />
-                    <span>JSON</span>
+                    <span className="[text-box:trim-both_cap_alphabetic]">JSON</span>
                   </button>
                 </div>
 
@@ -1168,9 +1170,9 @@ export const AiDesignerModal: React.FC<{
                     {result.data.items.slice(0, 6).map((it) => (
                       <span
                         key={it.id}
-                        className="px-1.5 py-0.5 rounded-[0.3333em] bg-[var(--bg-panel)] border border-[var(--border-hairline)] text-[0.8333rem] text-[var(--text-secondary)]"
+                        className="inline-flex items-center min-h-[24px] px-1.5 py-0.5 rounded-[0.3333em] bg-[var(--bg-panel)] border border-[var(--border-hairline)] text-[0.8333rem] text-[var(--text-secondary)]"
                       >
-                        {it.name}
+                        <span className="[text-box:trim-both_cap_alphabetic]">{it.name}</span>
                       </span>
                     ))}
                   </div>
@@ -1190,7 +1192,7 @@ export const AiDesignerModal: React.FC<{
                   className="w-full h-8 rounded-[0.5em] flex items-center justify-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[1rem] font-medium transition-colors"
                 >
                   <IconCheck />
-                  <span>{resultSummary.actionLabel}</span>
+                  <span className="[text-box:trim-both_cap_alphabetic]">{resultSummary.actionLabel}</span>
                 </button>
               </div>
             )}
@@ -1220,7 +1222,7 @@ export const AiDesignerModal: React.FC<{
                 }`}
               >
                 <IconSparkles className={loading ? 'animate-pulse' : ''} />
-                <span>
+                <span className="[text-box:trim-both_cap_alphabetic]">
                   {loading
                     ? mode === 'modify'
                       ? `Modifying element... (${elapsedSec}s)`
@@ -1236,9 +1238,9 @@ export const AiDesignerModal: React.FC<{
                 <button
                   type="button"
                   onClick={handleCancel}
-                  className="h-8 px-3 rounded-[0.5em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[#DC2626] hover:text-[#DC2626] text-[0.9583rem] font-medium shrink-0"
+                  className="h-8 px-3 rounded-[0.5em] inline-flex items-center justify-center bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[#DC2626] hover:text-[#DC2626] text-[0.9583rem] font-medium shrink-0"
                 >
-                  Cancel
+                  <span className="[text-box:trim-both_cap_alphabetic]">Cancel</span>
                 </button>
               )}
             </div>
