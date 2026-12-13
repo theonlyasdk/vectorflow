@@ -78,7 +78,7 @@ export const ContextMenu: React.FC<{
         ref={menuRef}
         onPointerDown={(e) => e.stopPropagation()}
         style={{ left: pos.left, top: pos.top }}
-        className={`fixed w-max min-w-[208px] max-w-[calc(100vw-16px)] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[8px] py-1 overflow-hidden ${
+        className={`fixed w-max min-w-[17.3333rem] max-w-[calc(100vw-16px)] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.6667em] py-1 overflow-hidden ${
           closing ? 'menu-closing' : 'menu-open'
         }`}
       >
@@ -94,7 +94,7 @@ export const ContextMenu: React.FC<{
                 item.action?.();
                 onRequestClose();
               }}
-              className={`w-full h-7 px-3 flex items-center justify-between gap-5 text-[12px] whitespace-nowrap disabled:opacity-35 disabled:pointer-events-none ${
+              className={`w-full h-7 px-3 flex items-center justify-between gap-5 text-[1rem] whitespace-nowrap disabled:opacity-35 disabled:pointer-events-none ${
                 item.danger
                   ? 'text-[#DC2626] hover:bg-[#DC2626]/10 active:bg-[#DC2626] active:text-white active:[&_*]:!text-white'
                   : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white'
@@ -109,7 +109,7 @@ export const ContextMenu: React.FC<{
                 <span>{item.label}</span>
               </span>
               {item.shortcut && (
-                <span className="font-mono-num text-[10px] text-[var(--text-muted)] shrink-0">
+                <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)] shrink-0">
                   {item.shortcut}
                 </span>
               )}
@@ -189,7 +189,7 @@ export const CommandPalette: React.FC<{
     >
       <div
         onPointerDown={(e) => e.stopPropagation()}
-        className="w-[460px] max-w-[92vw] rounded-[10px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] overflow-hidden"
+        className="w-[38.3333rem] max-w-[92vw] rounded-[1.25rem] bg-[var(--bg-panel)] bg-clip-padding border border-[var(--border-hairline)] shadow-[var(--shadow-float)] overflow-hidden"
       >
         <div className="flex items-center h-10 px-3">
           <IconSearch className="text-[var(--text-muted)] mr-2" />
@@ -213,7 +213,7 @@ export const CommandPalette: React.FC<{
               }
             }}
             placeholder="Run command or insert kit item..."
-            className="w-full bg-transparent outline-none text-[12px]"
+            className="w-full bg-transparent outline-none text-[1rem]"
           />
         </div>
 
@@ -222,14 +222,14 @@ export const CommandPalette: React.FC<{
         <LerpHeightBox maxHeight={320}>
           {allItems.length === 0 ? (
             <div className="py-10 px-4 flex flex-col items-center justify-center text-center">
-              <div className="w-9 h-9 rounded-[6px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-muted)] mb-2">
+              <div className="w-9 h-9 rounded-[0.5em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-muted)] mb-2">
                 <IconSearch />
               </div>
-              <div className="text-[12px] font-medium text-[var(--text-primary)]">No commands found</div>
+              <div className="text-[1rem] font-medium text-[var(--text-primary)]">No commands found</div>
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                className="mt-2 h-6 px-2.5 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[11px]"
+                className="mt-2 h-6 px-2.5 rounded-[0.3333em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]"
               >
                 Clear search
               </button>
@@ -245,7 +245,7 @@ export const CommandPalette: React.FC<{
                     item.run();
                     onClose();
                   }}
-                  className={`w-full h-8 px-3 flex items-center justify-between gap-2 text-[12px] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white ${
+                  className={`w-full h-8 px-3 flex items-center justify-between gap-2 text-[1rem] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white ${
                     idx === selectedIndex
                       ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                       : 'text-[var(--text-primary)]'
@@ -262,7 +262,7 @@ export const CommandPalette: React.FC<{
                     <span className="truncate">{item.label}</span>
                   </span>
                   {item.shortcut && (
-                    <span className="font-mono-num text-[10px] text-[var(--text-muted)] shrink-0">
+                    <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)] shrink-0">
                       {item.shortcut}
                     </span>
                   )}
@@ -332,22 +332,22 @@ export const ShortcutsModal: React.FC<{
     >
       <div
         onPointerDown={(e) => e.stopPropagation()}
-        className="w-[520px] max-w-full rounded-[10px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] overflow-hidden flex flex-col"
+        className="w-[43.3333rem] max-w-full rounded-[1.25rem] bg-[var(--bg-panel)] bg-clip-padding border border-[var(--border-hairline)] shadow-[var(--shadow-float)] overflow-hidden flex flex-col"
       >
         <div className="flex items-center justify-between h-10 px-3 shrink-0">
-          <span className="text-[12px] font-medium">Keyboard Shortcuts</span>
+          <span className="text-[1rem] font-medium">Keyboard Shortcuts</span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => onChangeShortcuts(DEFAULT_SHORTCUTS.map((s) => ({ ...s })))}
-              className="h-6 px-2 rounded-[4px] text-[11px] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)]"
+              className="h-6 px-2 rounded-[0.3333em] text-[0.9167rem] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)]"
             >
               Reset All
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="w-6 h-6 rounded-[4px] flex items-center justify-center hover:bg-[var(--bg-hover)]"
+              className="w-6 h-6 rounded-[0.3333em] flex items-center justify-center hover:bg-[var(--bg-hover)]"
             >
               <IconClose />
             </button>
@@ -357,13 +357,13 @@ export const ShortcutsModal: React.FC<{
         <hr className="border-0 border-t border-[var(--border-hairline)] m-0 shrink-0" />
 
         <div className="p-2 shrink-0">
-          <div className="flex items-center h-7 px-2 rounded-[4px] bg-[var(--bg-input)] border border-[var(--border-hairline)] focus-within:border-[var(--accent)]">
+          <div className="flex items-center h-7 px-2 rounded-[0.3333em] bg-[var(--bg-input)] border border-[var(--border-hairline)] focus-within:border-[var(--accent)]">
             <IconSearch className="text-[var(--text-muted)] mr-1.5" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter shortcuts"
-              className="w-full bg-transparent outline-none text-[11px]"
+              className="w-full bg-transparent outline-none text-[0.9167rem]"
             />
           </div>
         </div>
@@ -373,14 +373,14 @@ export const ShortcutsModal: React.FC<{
         <LerpHeightBox maxHeight={420}>
           {filtered.length === 0 ? (
             <div className="py-12 px-4 flex flex-col items-center justify-center text-center">
-              <div className="w-9 h-9 rounded-[6px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-muted)] mb-2">
+              <div className="w-9 h-9 rounded-[0.5em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-muted)] mb-2">
                 <IconSearch />
               </div>
-              <div className="text-[12px] font-medium">No matching shortcuts</div>
+              <div className="text-[1rem] font-medium">No matching shortcuts</div>
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                className="mt-2 h-6 px-2.5 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[11px]"
+                className="mt-2 h-6 px-2.5 rounded-[0.3333em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[0.9167rem]"
               >
                 Clear filter
               </button>
@@ -396,8 +396,8 @@ export const ShortcutsModal: React.FC<{
                     className="flex items-center justify-between h-9 px-3 hover:bg-[var(--bg-surface)]"
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-[12px] text-[var(--text-primary)]">{s.label}</span>
-                      <span className="text-[10px] text-[var(--text-muted)]">{s.category}</span>
+                      <span className="text-[1rem] text-[var(--text-primary)]">{s.label}</span>
+                      <span className="text-[0.8333rem] text-[var(--text-muted)]">{s.category}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       {isModified && (
@@ -410,7 +410,7 @@ export const ShortcutsModal: React.FC<{
                               )
                             )
                           }
-                          className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] px-1"
+                          className="text-[0.8333rem] text-[var(--text-muted)] hover:text-[var(--text-primary)] px-1"
                         >
                           Reset
                         </button>
@@ -418,7 +418,7 @@ export const ShortcutsModal: React.FC<{
                       <button
                         type="button"
                         onClick={() => setRecordingId(isRec ? null : s.id)}
-                        className={`min-w-20 h-6 px-2 rounded-[4px] font-mono-num text-[11px] border transition-colors ${
+                        className={`min-w-20 h-6 px-2 rounded-[0.3333em] font-mono-num text-[0.9167rem] border transition-colors ${
                           isRec
                             ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
                             : 'bg-[var(--bg-input)] border-[var(--border-hairline)] hover:border-[var(--accent)]'
@@ -545,14 +545,14 @@ export const ExportModal: React.FC<{
     >
       <div
         onPointerDown={(e) => e.stopPropagation()}
-        className="w-[356px] max-w-full rounded-[10px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] overflow-hidden"
+        className="w-[29.6667rem] max-w-full rounded-[1.25rem] bg-[var(--bg-panel)] bg-clip-padding border border-[var(--border-hairline)] shadow-[var(--shadow-float)] overflow-hidden"
       >
         <div className="flex items-center justify-between h-10 px-3">
-          <span className="text-[12px] font-medium">Export</span>
+          <span className="text-[1rem] font-medium">Export</span>
           <button
             type="button"
             onClick={onClose}
-            className="w-6 h-6 rounded-[4px] flex items-center justify-center hover:bg-[var(--bg-hover)]"
+            className="w-6 h-6 rounded-[0.3333em] flex items-center justify-center hover:bg-[var(--bg-hover)]"
           >
             <IconClose />
           </button>
@@ -563,9 +563,9 @@ export const ExportModal: React.FC<{
         <LerpHeightBox maxHeight={560}>
           <div className="p-3 space-y-3">
             {/* Live Export Preview (Canvas for PNG/JPG/SVG, formatted JSON preview for JSON) */}
-            <div className="rounded-[6px] border border-[var(--border-hairline)] overflow-hidden bg-[var(--bg-surface)] h-[160px] flex items-center justify-center">
+            <div className="rounded-[0.5em] border border-[var(--border-hairline)] overflow-hidden bg-[var(--bg-surface)] h-[13.3333rem] flex items-center justify-center">
               {format === 'json' && jsonMeta ? (
-                <pre className="w-full h-full p-2.5 m-0 overflow-auto panel-scroll bg-[var(--bg-input)] font-mono-num text-[10px] leading-[1.45] text-[var(--text-secondary)] select-text whitespace-pre">
+                <pre className="w-full h-full p-2.5 m-0 overflow-auto panel-scroll bg-[var(--bg-input)] font-mono-num text-[0.8333rem] leading-[1.45] text-[var(--text-secondary)] select-text whitespace-pre">
                   {jsonMeta.snippet}
                 </pre>
               ) : target ? (
@@ -576,13 +576,13 @@ export const ExportModal: React.FC<{
                 />
               ) : (
                 <div className="flex flex-col items-center justify-center text-center px-4">
-                  <div className="w-10 h-10 rounded-[10px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-secondary)] mb-2">
+                  <div className="w-10 h-10 rounded-[0.8333em] bg-[var(--bg-panel)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-secondary)] mb-2">
                     <IconEmptyBox />
                   </div>
-                  <span className="text-[12px] font-medium text-[var(--text-primary)]">
+                  <span className="text-[1rem] font-medium text-[var(--text-primary)]">
                     Nothing to export
                   </span>
-                  <span className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                  <span className="text-[0.9167rem] text-[var(--text-secondary)] mt-0.5">
                     Add layers to this page to preview and export
                   </span>
                 </div>
@@ -621,7 +621,7 @@ export const ExportModal: React.FC<{
             {/* Resolution scale sliding pill */}
             {(format === 'png' || format === 'jpg') && (
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] text-[var(--text-secondary)]">Resolution</span>
+                <span className="text-[0.9167rem] text-[var(--text-secondary)]">Resolution</span>
                 <SlidingSegmentedControl
                   size="sm"
                   value={scale}
@@ -648,14 +648,14 @@ export const ExportModal: React.FC<{
 
             {/* Clean unboxed output summary line (no card box) */}
             {format === 'json' && jsonMeta ? (
-              <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] pt-0.5">
+              <div className="flex items-center justify-between text-[0.9167rem] text-[var(--text-secondary)] pt-0.5">
                 <span>Project JSON</span>
                 <span className="font-mono-num text-[var(--text-primary)]">
                   {jsonMeta.pages} {jsonMeta.pages === 1 ? 'page' : 'pages'} · {jsonMeta.totalNodes} nodes · {jsonMeta.kb} KB
                 </span>
               </div>
             ) : target ? (
-              <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] pt-0.5">
+              <div className="flex items-center justify-between text-[0.9167rem] text-[var(--text-secondary)] pt-0.5">
                 <span>Output</span>
                 <span className="font-mono-num text-[var(--text-primary)]">
                   {Math.ceil(target.bounds.width * (format === 'svg' ? 1 : scale))} ×{' '}
@@ -668,7 +668,7 @@ export const ExportModal: React.FC<{
               type="button"
               disabled={format !== 'json' && !target}
               onClick={handleExport}
-              className="w-full h-8 rounded-[6px] flex items-center justify-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[12px] font-medium disabled:opacity-40 transition-colors"
+              className="w-full h-8 rounded-[0.5em] flex items-center justify-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[1rem] font-medium disabled:opacity-40 transition-colors"
             >
               <IconExport />
               <span>Download {format.toUpperCase()}</span>

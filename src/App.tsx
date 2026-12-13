@@ -40,7 +40,8 @@ import {
   INITIAL_SERVER_HEALTH,
   ServerHealthStatus,
 } from './engine/serverHealth';
-import { CanvasStage } from './components/CanvasStage';
+import { AgentCursorOverlay, CanvasStage } from './components/CanvasStage';
+import { McpModal, McpStartupPref } from './components/McpModal';
 import { ContextMenuItemDef, LeftPanel } from './components/LeftPanel';
 import { RightPanel } from './components/RightPanel';
 import { BottomToolbar } from './components/BottomToolbar';
@@ -54,16 +55,16 @@ import {
 } from './components/Overlays';
 import {
   AiDesignerModal,
-  AiTargetMode,
-  ModifyElementsPayload,
-  SchemaGuideModal,
-} from './components/AiModals';
-import {
-  AiImageModal,
-  AiSearchModal,
+  type AiTargetMode,
+  type ModifyElementsPayload,
+} from './components/ai/AiDesignerModal';
+import { SchemaGuideModal } from './components/ai/SchemaGuideModal';
+import { AiImageModal } from './components/ai/AiImageModal';
+import { AiSearchModal } from './components/ai/AiSearchModal';
+import type {
   GroundingSource,
   SelectedCanvasImageSource,
-} from './components/AiStudioModals';
+} from './components/ai/aiTypes';
 import { PreferencesCategory, PreferencesModal } from './components/PreferencesModal';
 import { SlidingSegmentedControl } from './components/Controls';
 import {
@@ -227,6 +228,257 @@ export default function App() {
   }, [isDark, prefs.accentColor, prefs.uiContrast, prefs.uiScale]);
 
   const [serverHealth, setServerHealth] = useState<ServerHealthStatus>(INITIAL_SERVER_HEALTH);
+
+  const MCP_PREF_KEY = 'vectorflow_mcp_startup_pref';
+  const [mcpModalOpen, setMcpModalOpen] = useState(false);
+  const [mcpStartupPrompt, setMcpStartupPrompt] = useState(false);
+  const [mcpEnabled, setMcpEnabled] = useState(false);
+  const [mcpServerAvailable, setMcpServerAvailable] = useState(false);
+  const [opencodeInstalled, setOpencodeInstalled] = useState(false);
+  const [mcpHttpUrl, setMcpHttpUrl] = useState('');
+  const [mcpCliPath, setMcpCliPath] = useState('');
+  const [mcpStartupPref, setMcpStartupPref] = useState<McpStartupPref>(() => {
+    try {
+      const v = localStorage.getItem(MCP_PREF_KEY);
+      return v === 'always' || v === 'never' ? v : null;
+    } catch {
+      return null;
+    }
+  });
+  const [agentCursor, setAgentCursor] = useState<AgentCursorOverlay | null>(null);
+  const isApplyingRemoteRef = useRef(false);
+  const lastSyncedRevRef = useRef(0);
+
+  const setMcpServerState = useCallback(async (enabled: boolean, remember: boolean) => {
+    if (remember) {
+      const nextPref: McpStartupPref = enabled ? 'always' : 'never';
+      setMcpStartupPref(nextPref);
+      try {
+        localStorage.setItem(MCP_PREF_KEY, nextPref);
+      } catch {
+        // ignore
+      }
+    }
+    try {
+      const res = await fetch('/api/mcp/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { enabled?: boolean; httpUrl?: string; cliPath?: string };
+        setMcpEnabled(Boolean(data.enabled));
+        if (data.httpUrl) setMcpHttpUrl(data.httpUrl);
+        if (data.cliPath) setMcpCliPath(data.cliPath);
+      } else {
+        setMcpEnabled(enabled);
+      }
+    } catch {
+      setMcpEnabled(enabled);
+    }
+  }, []);
+
+  const handleInstallOpencode = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const res = await fetch('/api/mcp/install-opencode', { method: 'POST' });
+      const data = (await res.json()) as { ok?: boolean; error?: string; opencodeInstalled?: boolean };
+      if (!res.ok || !data.ok) {
+        return { ok: false, error: data.error || 'Failed to update opencode.json' };
+      }
+      setOpencodeInstalled(true);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+    }
+  }, []);
+
+  const handleResetMcpPref = useCallback(() => {
+    setMcpStartupPref(null);
+    try {
+      localStorage.removeItem(MCP_PREF_KEY);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const isGithubPages = typeof window !== 'undefined' && window.location.hostname.endsWith('.github.io');
+    if (isGithubPages) return;
+    fetch('/api/mcp/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          data: {
+            enabled?: boolean;
+            httpUrl?: string;
+            cliPath?: string;
+            opencodeInstalled?: boolean;
+          } | null
+        ) => {
+          if (!active || !data) return;
+          setMcpServerAvailable(true);
+          setMcpEnabled(Boolean(data.enabled));
+          if (data.httpUrl) setMcpHttpUrl(data.httpUrl);
+          if (data.cliPath) setMcpCliPath(data.cliPath);
+          setOpencodeInstalled(Boolean(data.opencodeInstalled));
+          const saved = localStorage.getItem(MCP_PREF_KEY);
+          if (saved === 'always') {
+            void setMcpServerState(true, false);
+          } else if (saved === 'never') {
+            void setMcpServerState(false, false);
+          } else if (!data.enabled) {
+            setMcpStartupPrompt(true);
+            setMcpModalOpen(true);
+          }
+        }
+      )
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [setMcpServerState]);
+
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') return;
+    let mounted = true;
+    const es = new EventSource('/api/live/events');
+
+    const applyRemote = (payload: {
+      doc?: typeof store.state.doc;
+      rev?: number;
+      selectedIds?: string[];
+      source?: string;
+    }) => {
+      if (!mounted || !payload?.doc || !Array.isArray(payload.doc.pages) || payload.doc.pages.length === 0) {
+        return;
+      }
+      if (typeof payload.rev === 'number' && payload.rev <= lastSyncedRevRef.current) return;
+      if (typeof payload.rev === 'number') lastSyncedRevRef.current = payload.rev;
+      isApplyingRemoteRef.current = true;
+      try {
+        store.loadProject(payload.doc);
+        if (Array.isArray(payload.selectedIds)) {
+          store.setSelection(payload.selectedIds);
+        }
+      } finally {
+        isApplyingRemoteRef.current = false;
+      }
+    };
+
+    es.addEventListener('init', (ev) => {
+      try {
+        const payload = JSON.parse((ev as MessageEvent).data) as {
+          doc?: typeof store.state.doc;
+          rev?: number;
+          selectedIds?: string[];
+        };
+        if (payload?.doc && payload.rev && payload.rev > 1) {
+          applyRemote(payload);
+        } else {
+          fetch('/api/live/doc', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ doc: store.state.doc, selectedIds: store.state.selectedIds }),
+          }).catch(() => {});
+        }
+      } catch {
+        // Ignore malformed init payload
+      }
+    });
+
+    es.addEventListener('doc-updated', (ev) => {
+      try {
+        const payload = JSON.parse((ev as MessageEvent).data) as {
+          doc?: typeof store.state.doc;
+          rev?: number;
+          selectedIds?: string[];
+          source?: string;
+        };
+        if (payload?.source === 'mcp') {
+          applyRemote(payload);
+        }
+      } catch {
+        // Ignore malformed doc-updated payload
+      }
+    });
+
+    let cursorHideTimer: number | null = null;
+    es.addEventListener('agent-cursor', (ev) => {
+      if (!mounted) return;
+      try {
+        const payload = JSON.parse((ev as MessageEvent).data) as { cursor?: AgentCursorOverlay };
+        if (payload?.cursor) {
+          setAgentCursor(payload.cursor);
+          if (cursorHideTimer) window.clearTimeout(cursorHideTimer);
+          if (payload.cursor.visible) {
+            cursorHideTimer = window.setTimeout(() => {
+              if (mounted) setAgentCursor((prev) => (prev ? { ...prev, visible: false } : null));
+            }, 6000);
+          }
+        }
+      } catch {
+        // Ignore malformed cursor event
+      }
+    });
+
+    es.addEventListener('kits-updated', (ev) => {
+      if (!mounted) return;
+      try {
+        const payload = JSON.parse((ev as MessageEvent).data) as { kits?: KitDefinition[] };
+        if (Array.isArray(payload?.kits)) {
+          const byId = new Map<string, KitDefinition>();
+          for (const b of loadAllKits().filter((k) => BUILTIN_KITS.some((bi) => bi.id === k.id))) {
+            byId.set(b.id, b);
+          }
+          for (const ck of payload.kits) {
+            saveCustomKit(ck);
+            byId.set(ck.id, ck);
+          }
+          setKits(Array.from(byId.values()));
+        }
+      } catch {
+        // Ignore malformed kits-updated payload
+      }
+    });
+
+    fetch('/api/live/kits')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { kits?: KitDefinition[] } | null) => {
+        if (!mounted || !Array.isArray(data?.kits) || data.kits.length === 0) return;
+        const byId = new Map<string, KitDefinition>();
+        for (const k of loadAllKits()) byId.set(k.id, k);
+        for (const ck of data.kits) {
+          saveCustomKit(ck);
+          byId.set(ck.id, ck);
+        }
+        setKits(Array.from(byId.values()));
+      })
+      .catch(() => {});
+
+    return () => {
+      mounted = false;
+      if (cursorHideTimer) window.clearTimeout(cursorHideTimer);
+      es.close();
+    };
+  }, [store]);
+
+  useEffect(() => {
+    if (isApplyingRemoteRef.current) return;
+    const t = window.setTimeout(() => {
+      fetch('/api/live/doc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ doc: store.state.doc, selectedIds: store.state.selectedIds }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { rev?: number } | null) => {
+          if (typeof d?.rev === 'number') lastSyncedRevRef.current = d.rev;
+        })
+        .catch(() => {});
+    }, 150);
+    return () => window.clearTimeout(t);
+  }, [store, version]);
 
   useEffect(() => {
     let active = true;
@@ -1187,13 +1439,13 @@ export default function App() {
       {/* Error Toast Banner with crisp IconAlert */}
       {errorBanner && (
         <div className="fixed top-11 inset-x-0 z-50 flex justify-center pointer-events-none px-2">
-          <div className="pointer-events-auto flex items-center gap-2 h-9 px-3 rounded-[8px] bg-[#DC2626] text-white shadow-[var(--shadow-float)] text-[12px]">
+          <div className="pointer-events-auto flex items-center gap-2 h-9 px-3 rounded-[0.6667em] bg-[#DC2626] text-white shadow-[var(--shadow-float)] text-[1rem]">
             <IconAlert />
             <span>{errorBanner}</span>
             <button
               type="button"
               onClick={() => setErrorBanner(null)}
-              className="w-6 h-6 rounded-[4px] flex items-center justify-center hover:bg-white/15 ml-1"
+              className="w-6 h-6 rounded-[0.3333em] flex items-center justify-center hover:bg-white/15 ml-1"
             >
               <IconClose />
             </button>
@@ -1201,8 +1453,8 @@ export default function App() {
         </div>
       )}
 
-      {/* SLIM TOP BAR (36px) */}
-      <header className="h-9 bg-[var(--bg-panel)] border-b border-[var(--border-hairline)] flex items-center justify-between px-2 gap-3 shrink-0 z-30">
+      {/* TOP BAR (44px) */}
+      <header className="h-11 bg-[var(--bg-panel)] border-b border-[var(--border-hairline)] flex items-center justify-between px-2.5 gap-3 shrink-0 z-30">
         {/* Left: Elaborate File Menu, Project Title, Undo/Redo */}
         <div className="flex items-center gap-1 min-w-0">
           <div className="relative">
@@ -1219,7 +1471,7 @@ export default function App() {
                   setFileMenuPhase('open');
                 }
               }}
-              className={`h-7 px-2 rounded-[5px] flex items-center gap-1 text-[11px] font-medium ${
+              className={`h-8 px-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium ${
                 fileMenuPhase === 'open'
                   ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                   : 'hover:bg-[var(--bg-hover)] text-[var(--text-primary)]'
@@ -1234,7 +1486,7 @@ export default function App() {
               <>
                 <div className="fixed inset-0 z-40" onPointerDown={closeFileMenu} />
                 <div
-                  className={`absolute left-0 top-[calc(100%+6px)] w-64 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[8px] py-1 z-50 overflow-hidden ${
+                  className={`absolute left-0 top-[calc(100%+6px)] w-[19rem] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.6667em] py-1.5 z-50 overflow-hidden ${
                     fileMenuPhase === 'closing' ? 'menu-closing' : 'menu-open'
                   }`}
                 >
@@ -1308,7 +1560,7 @@ export default function App() {
               type="button"
               title="Toggle Layers"
               onClick={() => setMobilePanel((p) => (p === 'left' ? 'none' : 'left'))}
-              className={`w-7 h-7 rounded-[5px] flex items-center justify-center hover:bg-[var(--bg-hover)] ${
+              className={`w-8 h-8 rounded-[0.4167em] flex items-center justify-center hover:bg-[var(--bg-hover)] ${
                 mobilePanel === 'left' ? 'text-[var(--accent)] bg-[var(--accent-soft)]' : ''
               }`}
             >
@@ -1324,7 +1576,7 @@ export default function App() {
               store.state.doc.name = e.target.value;
               setVersion((v) => v + 1);
             }}
-            className="w-36 sm:w-44 h-6 px-2 rounded-[4px] bg-transparent hover:bg-[var(--bg-hover)] focus:bg-[var(--bg-input)] border border-transparent focus:border-[var(--accent)] text-[12px] font-medium outline-none truncate"
+            className="w-36 sm:w-48 h-7 px-2 rounded-[0.3333em] bg-transparent hover:bg-[var(--bg-hover)] focus:bg-[var(--bg-input)] border border-transparent focus:border-[var(--accent)] text-[1.0667rem] font-medium outline-none truncate"
           />
 
           <div className="hidden sm:flex items-center gap-0.5 ml-1">
@@ -1333,7 +1585,7 @@ export default function App() {
               title={`Undo (${keyFor('edit.undo')})`}
               disabled={!store.state.canUndo}
               onClick={() => store.undo()}
-              className="w-7 h-7 rounded-[5px] flex items-center justify-center hover:bg-[var(--bg-hover)] disabled:opacity-30"
+              className="w-8 h-8 rounded-[0.4167em] flex items-center justify-center hover:bg-[var(--bg-hover)] disabled:opacity-30"
             >
               <IconUndo />
             </button>
@@ -1342,7 +1594,7 @@ export default function App() {
               title={`Redo (${keyFor('edit.redo')})`}
               disabled={!store.state.canRedo}
               onClick={() => store.redo()}
-              className="w-7 h-7 rounded-[5px] flex items-center justify-center hover:bg-[var(--bg-hover)] disabled:opacity-30"
+              className="w-8 h-8 rounded-[0.4167em] flex items-center justify-center hover:bg-[var(--bg-hover)] disabled:opacity-30"
             >
               <IconRedo />
             </button>
@@ -1350,7 +1602,7 @@ export default function App() {
         </div>
 
         {/* Center: Active Page / Selection */}
-        <div className="hidden md:flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] truncate max-w-xs">
+        <div className="hidden md:flex items-center gap-1.5 text-[1rem] text-[var(--text-secondary)] truncate max-w-xs">
           <span className="truncate">{page.name}</span>
           {store.state.selectedIds.length === 1 && page.nodes[store.state.selectedIds[0]] && (
             <>
@@ -1377,7 +1629,7 @@ export default function App() {
               setAiDesignerInitialPrompt('');
               setAiModalMode('page');
             }}
-            className={`h-7 px-2 rounded-[5px] flex items-center gap-1 text-[11px] font-medium transition-colors ${
+            className={`h-8 px-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium transition-colors ${
               aiGenerating
                 ? 'ai-shimmer-btn bg-[var(--accent)] text-white'
                 : 'bg-[var(--accent-soft)] hover:bg-[var(--accent)] text-[var(--accent)] hover:text-white'
@@ -1391,7 +1643,7 @@ export default function App() {
             type="button"
             title="Create & Edit Images (gemini-nano-banana-2.1)"
             onClick={() => setAiImageModalMode(selectedImageSource ? 'edit' : 'create')}
-            className={`h-7 px-2 rounded-[5px] flex items-center gap-1 text-[11px] font-medium transition-colors ${
+            className={`h-8 px-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium transition-colors ${
               aiImageModalMode !== null
                 ? 'bg-[var(--accent)] text-white'
                 : 'hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1405,7 +1657,7 @@ export default function App() {
             type="button"
             title="Web Research & Live Data (Google Search)"
             onClick={() => setAiSearchOpen(true)}
-            className={`h-7 px-2 rounded-[5px] flex items-center gap-1 text-[11px] font-medium transition-colors ${
+            className={`h-8 px-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium transition-colors ${
               aiSearchOpen
                 ? 'bg-[var(--accent)] text-white'
                 : 'hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1419,7 +1671,7 @@ export default function App() {
             type="button"
             title="AI Schema & JSON Guide"
             onClick={() => setSchemaModalTab('prompt')}
-            className="hidden sm:flex w-7 h-7 rounded-[5px] items-center justify-center hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="hidden sm:flex w-8 h-8 rounded-[0.4167em] items-center justify-center hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             <IconCode />
           </button>
@@ -1428,7 +1680,7 @@ export default function App() {
             type="button"
             title="Preferences (Ctrl+,)"
             onClick={() => setPrefsCategory('appearance')}
-            className={`hidden sm:flex w-7 h-7 rounded-[5px] items-center justify-center hover:bg-[var(--bg-hover)] ${
+            className={`hidden sm:flex w-8 h-8 rounded-[0.4167em] items-center justify-center hover:bg-[var(--bg-hover)] ${
               prefsCategory !== null
                 ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1441,7 +1693,7 @@ export default function App() {
             type="button"
             title="Keyboard Shortcuts"
             onClick={() => setShortcutsOpen(true)}
-            className="hidden sm:flex w-7 h-7 rounded-[5px] items-center justify-center hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="hidden sm:flex w-8 h-8 rounded-[0.4167em] items-center justify-center hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             <IconKeyboard />
           </button>
@@ -1450,7 +1702,7 @@ export default function App() {
             type="button"
             title={isDark ? 'Light Theme' : 'Dark Theme'}
             onClick={() => setPrefs((p) => ({ ...p, theme: isDark ? 'light' : 'dark' }))}
-            className="hidden sm:flex w-7 h-7 rounded-[5px] items-center justify-center hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="hidden sm:flex w-8 h-8 rounded-[0.4167em] items-center justify-center hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             {isDark ? <IconSun /> : <IconMoon />}
           </button>
@@ -1469,10 +1721,10 @@ export default function App() {
                   setZoomMenuPhase('open');
                 }
               }}
-              className={`h-7 px-2 rounded-[5px] flex items-center gap-1 font-mono-num text-[11px] ${
+              className={`h-8 px-2.5 rounded-[0.4167em] flex items-center gap-1 font-mono-num text-[1rem] ${
                 zoomMenuPhase === 'open'
                   ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                  : 'bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-hairline)] text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
               }`}
             >
               <span>{zoomPercent}%</span>
@@ -1483,7 +1735,7 @@ export default function App() {
               <>
                 <div className="fixed inset-0 z-40" onPointerDown={closeZoomMenu} />
                 <div
-                  className={`absolute right-0 top-[calc(100%+6px)] w-56 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[8px] overflow-hidden z-50 ${
+                  className={`absolute right-0 top-[calc(100%+6px)] w-64 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.6667em] overflow-hidden z-50 ${
                     zoomMenuPhase === 'closing' ? 'menu-closing' : 'menu-open'
                   }`}
                 >
@@ -1550,8 +1802,25 @@ export default function App() {
 
           <button
             type="button"
+            onClick={() => {
+              setMcpStartupPrompt(false);
+              setMcpModalOpen(true);
+            }}
+            title="VectorFlow MCP Connection"
+            className={`h-8 px-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium whitespace-nowrap shrink-0 transition-colors duration-100 ${
+              mcpEnabled
+                ? 'text-emerald-500 hover:bg-emerald-500/10'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+            }`}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${mcpEnabled ? 'bg-emerald-500' : 'bg-[var(--text-muted)]'}`} />
+            <span>MCP</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setExportOpen(true)}
-            className="h-7 px-2.5 rounded-[5px] flex items-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors duration-100"
+            className="h-8 px-3 rounded-[0.4167em] flex items-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[1rem] font-medium whitespace-nowrap shrink-0 transition-colors duration-100"
           >
             <IconExport />
             <span>Export</span>
@@ -1562,7 +1831,7 @@ export default function App() {
               type="button"
               title="Toggle Inspector"
               onClick={() => setMobilePanel((p) => (p === 'right' ? 'none' : 'right'))}
-              className={`w-7 h-7 rounded-[5px] flex items-center justify-center hover:bg-[var(--bg-hover)] ${
+              className={`w-8 h-8 rounded-[0.4167em] flex items-center justify-center hover:bg-[var(--bg-hover)] ${
                 mobilePanel === 'right' ? 'text-[var(--accent)] bg-[var(--accent-soft)]' : ''
               }`}
             >
@@ -1600,6 +1869,7 @@ export default function App() {
           isDark={isDark}
           accentColor={resolvedAccent}
           snapToGuides={prefs.snapToGuides}
+          agentCursor={agentCursor}
           snapThresholdPx={prefs.snapThresholdPx}
           smoothScroll={prefs.smoothScroll}
           smoothZoom={prefs.smoothZoom}
@@ -1842,6 +2112,23 @@ export default function App() {
           onClose={() => setAiSearchOpen(false)}
         />
       )}
+
+      {mcpModalOpen && (
+        <McpModal
+          isStartupPrompt={mcpStartupPrompt}
+          mcpEnabled={mcpEnabled}
+          serverAvailable={mcpServerAvailable}
+          opencodeInstalled={opencodeInstalled}
+          httpUrl={mcpHttpUrl}
+          cliPath={mcpCliPath}
+          startupPref={mcpStartupPref}
+          onStartMcp={(remember) => setMcpServerState(true, remember)}
+          onStopMcp={(remember) => setMcpServerState(false, remember)}
+          onInstallOpencode={handleInstallOpencode}
+          onResetPref={handleResetMcpPref}
+          onClose={() => setMcpModalOpen(false)}
+        />
+      )}
     </div>
   );
 }
@@ -1857,14 +2144,14 @@ const MenuRow: React.FC<{
     type="button"
     disabled={disabled}
     onClick={onClick}
-    className="w-full h-7 px-2.5 flex items-center justify-between gap-2 text-[12px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white disabled:opacity-35 disabled:pointer-events-none"
+    className="w-full h-9 px-3 flex items-center justify-between gap-3 text-[1.0667rem] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white disabled:opacity-35 disabled:pointer-events-none"
   >
-    <span className="flex items-center gap-2 min-w-0">
+    <span className="flex items-center gap-2.5 min-w-0">
       {icon && <span className="text-[var(--text-secondary)] shrink-0">{icon}</span>}
       <span className="truncate">{label}</span>
     </span>
     {shortcut && (
-      <span className="font-mono-num text-[10px] text-[var(--text-muted)] shrink-0">{shortcut}</span>
+      <span className="font-mono-num text-[0.9167rem] text-[var(--text-muted)] shrink-0">{shortcut}</span>
     )}
   </button>
 );

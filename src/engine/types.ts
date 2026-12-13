@@ -52,20 +52,65 @@ export type TextAlign = 'left' | 'center' | 'right';
 export type TextVerticalAlign = 'top' | 'middle' | 'bottom';
 export type AutoLayoutMode = 'none' | 'horizontal' | 'vertical';
 export type AutoLayoutAlign = 'start' | 'center' | 'end' | 'space-between';
+export type LayoutSizing = 'fixed' | 'hug' | 'fill';
+export type HorizontalConstraint = 'left' | 'right' | 'left-right' | 'center' | 'scale';
+export type VerticalConstraint = 'top' | 'bottom' | 'top-bottom' | 'center' | 'scale';
 export type BooleanOp = 'union' | 'subtract' | 'intersect' | 'exclude';
+
+export type VariableMode = 'light' | 'dark';
+export type FrameThemeMode = 'auto' | 'light' | 'dark';
+
+export interface ColorStyle {
+  id: string;
+  name: string;
+  lightHex: string;
+  darkHex: string;
+}
+
+export interface TextStyle {
+  id: string;
+  name: string;
+  fontFamily: string;
+  fontSize: number;
+  fontWeight: number;
+  lineHeight: number;
+  letterSpacing?: number;
+}
+
+export interface LayoutConstraints {
+  horizontal: HorizontalConstraint;
+  vertical: VerticalConstraint;
+}
+
+export type PrototypeTrigger = 'click' | 'hover';
+export type PrototypeActionType = 'navigate' | 'back' | 'overlay' | 'close-overlay' | 'url';
+export type PrototypeTransition = 'instant' | 'dissolve' | 'slide-left' | 'slide-right' | 'slide-up';
+
+export interface PrototypeInteraction {
+  id: string;
+  trigger: PrototypeTrigger;
+  action: PrototypeActionType;
+  targetFrameId?: string | null;
+  transition: PrototypeTransition;
+  durationMs?: number;
+  url?: string;
+}
 
 export interface GradientStop {
   offset: number; // 0..1
   color: string;
+  opacity?: number; // 0..1
 }
 
 export interface FillStyle {
-  type: 'solid' | 'linear';
+  type: 'solid' | 'linear' | 'radial' | 'conic' | 'image';
   color: string;
   opacity: number;
   visible: boolean;
   gradientAngle?: number; // degrees
   gradientStops?: GradientStop[];
+  imageSrc?: string;
+  colorStyleId?: string | null;
 }
 
 export interface StrokeStyle {
@@ -77,6 +122,7 @@ export interface StrokeStyle {
   dash: number[];
   cap: CanvasLineCap;
   join: CanvasLineJoin;
+  colorStyleId?: string | null;
 }
 
 export interface DropShadowEffect {
@@ -87,6 +133,18 @@ export interface DropShadowEffect {
   spread: number;
   color: string;
   opacity: number;
+}
+
+export interface NodeEffect {
+  type: 'layer-blur' | 'background-blur' | 'drop-shadow';
+  visible?: boolean;
+  radius?: number;
+  blur?: number;
+  x?: number;
+  y?: number;
+  spread?: number;
+  color?: string;
+  opacity?: number;
 }
 
 export interface ImageAdjustments {
@@ -110,12 +168,14 @@ export interface PathPoint {
 export interface AutoLayoutConfig {
   mode: AutoLayoutMode;
   gap: number;
+  counterGap?: number;
   paddingTop: number;
   paddingRight: number;
   paddingBottom: number;
   paddingLeft: number;
   primaryAlign: AutoLayoutAlign;
   counterAlign: 'start' | 'center' | 'end';
+  wrap?: boolean;
 }
 
 export interface SceneNode {
@@ -137,8 +197,12 @@ export interface SceneNode {
   strokes: StrokeStyle[];
   shadow?: DropShadowEffect;
   shadows?: DropShadowEffect[];
+  effects?: NodeEffect[];
   blur?: number;
+  backdropBlur?: number;
   cornerRadius: number;
+  cornerRadii?: [number, number, number, number];
+  cornerSmoothing?: number;
   clipContent?: boolean;
   isMask?: boolean;
   maskId?: string | null;
@@ -157,13 +221,21 @@ export interface SceneNode {
   letterSpacing?: number;
   textAlign?: TextAlign;
   textVerticalAlign?: TextVerticalAlign;
+  textStyleId?: string | null;
   // Image / Raster specific
   imageSrc?: string;
   naturalWidth?: number;
   naturalHeight?: number;
   adjustments?: ImageAdjustments;
-  // Frame / Auto Layout
+  // Frame / Auto Layout / Sizing & Constraints
   autoLayout?: AutoLayoutConfig;
+  layoutSizingHorizontal?: LayoutSizing;
+  layoutSizingVertical?: LayoutSizing;
+  constraints?: LayoutConstraints;
+  // Design Variable Theme Mode (for frames/components)
+  themeMode?: FrameThemeMode;
+  // Prototyping
+  interactions?: PrototypeInteraction[];
   // Component / Instance
   componentId?: string | null;
   overrides?: Record<string, unknown>;
@@ -176,6 +248,7 @@ export interface Page {
   rootIds: string[];
   nodes: Record<string, SceneNode>;
   camera: Camera;
+  prototypeStartFrameId?: string | null;
 }
 
 export interface Camera {
@@ -189,6 +262,9 @@ export interface ProjectDocument {
   name: string;
   activePageId: string;
   pages: Page[];
+  colorStyles?: ColorStyle[];
+  fonts?: Array<{ family: string; dataUri: string; format?: string }>;
+  textStyles?: TextStyle[];
   updatedAt: number;
 }
 
@@ -199,7 +275,7 @@ export interface GuideLine {
   end: number;
   distance?: number;
   label?: string;
-  kind?: 'align' | 'spacing' | 'measure';
+  kind?: 'align' | 'spacing' | 'measure' | 'measure-ext';
 }
 
 export interface BrushConfig {
@@ -279,10 +355,17 @@ export const DEFAULT_IMAGE_ADJUSTMENTS: ImageAdjustments = {
 export const DEFAULT_AUTO_LAYOUT: AutoLayoutConfig = {
   mode: 'none',
   gap: 12,
+  counterGap: 12,
   paddingTop: 16,
   paddingRight: 16,
   paddingBottom: 16,
   paddingLeft: 16,
   primaryAlign: 'start',
   counterAlign: 'start',
+  wrap: false,
+};
+
+export const DEFAULT_CONSTRAINTS: LayoutConstraints = {
+  horizontal: 'left',
+  vertical: 'top',
 };

@@ -657,6 +657,30 @@ export const IconExternalLink = ({ className }: IconProps) => (
   </svg>
 );
 
+export const IconPlay = ({ className }: IconProps) => (
+  <svg {...base} className={cls(className)}>
+    <path d="M4.5 3L13 8L4.5 13V3Z" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+export const IconVariable = ({ className }: IconProps) => (
+  <svg {...base} className={cls(className)}>
+    <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" />
+    <rect x="9" y="2.5" width="4.5" height="4.5" rx="1" />
+    <rect x="2.5" y="9" width="4.5" height="4.5" rx="1" />
+    <circle cx="11.25" cy="11.25" r="2.25" />
+  </svg>
+);
+
+export const IconWrap = ({ className }: IconProps) => (
+  <svg {...base} className={cls(className)}>
+    <path d="M2.5 4.5H13.5" />
+    <path d="M2.5 8H11C12.4 8 13.5 9.1 13.5 10.5C13.5 11.9 12.4 13 11 13H8.5" />
+    <path d="M10 11.2L8.2 13L10 14.8" />
+    <path d="M2.5 12H5.5" />
+  </svg>
+);
+
 /* -------------------------------------------------------------------------- */
 /* FILLED TOOLBAR ICONS (24x24 optically centered, solid fill)                */
 /* -------------------------------------------------------------------------- */

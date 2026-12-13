@@ -2,6 +2,7 @@ import { FillStyle, Page, ProjectDocument, Rect2D, SceneNode } from './types';
 import { getPolygonVertices, getSelectionBounds, getStarVertices, getWorldBounds } from './math';
 import { renderNodeTree, serializeRasterCanvas } from './renderer';
 import { createUid, DesignStore } from './store';
+import { buildSvgDocument } from './svgExporter';
 
 export interface ExportOptions {
   format: 'png' | 'jpg' | 'svg' | 'json';
@@ -48,7 +49,7 @@ export function exportProject(
   const { ids, bounds } = target;
 
   if (options.format === 'svg') {
-    const svgText = buildSvgDocument(page, ids, bounds, options.transparentBg);
+    const svgText = buildSvgDocument(page, ids, bounds, options.transparentBg, serializeRasterCanvas);
     const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
     triggerDownload(blob, `${safeName}.svg`);
     return true;
@@ -134,204 +135,6 @@ export function renderNodesToPngDataUrl(
     width: outW,
     height: outH,
   };
-}
-
-function escapeXml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function buildSvgDocument(
-  page: Page,
-  ids: string[],
-  bounds: Rect2D,
-  transparentBg: boolean
-): string {
-  const defs: string[] = [];
-  let defIdx = 0;
-
-  const resolveSvgFill = (fill: FillStyle | undefined): { attr: string; opacity: number } => {
-    if (!fill || !fill.visible) return { attr: 'none', opacity: 1 };
-    if (fill.type === 'linear' && fill.gradientStops && fill.gradientStops.length >= 2) {
-      defIdx += 1;
-      const gid = `grad_${defIdx}`;
-      const angle = ((fill.gradientAngle ?? 135) - 90) * (Math.PI / 180);
-      const x1 = (50 - Math.cos(angle) * 50).toFixed(1);
-      const y1 = (50 - Math.sin(angle) * 50).toFixed(1);
-      const x2 = (50 + Math.cos(angle) * 50).toFixed(1);
-      const y2 = (50 + Math.sin(angle) * 50).toFixed(1);
-      const stops = fill.gradientStops
-        .map((s) => `<stop offset="${Math.round(s.offset * 100)}%" stop-color="${s.color}" />`)
-        .join('');
-      defs.push(`<linearGradient id="${gid}" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%">${stops}</linearGradient>`);
-      return { attr: `url(#${gid})`, opacity: fill.opacity };
-    }
-    return { attr: fill.color, opacity: fill.opacity };
-  };
-
-  const renderNodeSvg = (id: string, isRoot: boolean): string => {
-    const node = page.nodes[id];
-    if (!node || !node.visible) return '';
-
-    const tx = isRoot ? node.x - bounds.x : node.x;
-    const ty = isRoot ? node.y - bounds.y : node.y;
-    const cx = node.width / 2;
-    const cy = node.height / 2;
-    const rotStr = node.rotation ? ` rotate(${node.rotation} ${cx} ${cy})` : '';
-    const transform = `translate(${tx.toFixed(2)} ${ty.toFixed(2)})${rotStr}`;
-
-    const fill = node.fills.find((f) => f.visible);
-    const { attr: fillAttr, opacity: fillOp } = resolveSvgFill(fill);
-    const visibleStrokes = node.strokes.filter((s) => s.visible && s.width > 0);
-    const primaryStroke = visibleStrokes[0];
-    const strokeAttrsFor = (st?: typeof primaryStroke) =>
-      st
-        ? `stroke="${st.color}" stroke-width="${st.width}" stroke-opacity="${st.opacity}" stroke-linecap="${st.cap || 'round'}" stroke-linejoin="${st.join || 'round'}"${st.dash?.length ? ` stroke-dasharray="${st.dash.join(' ')}"` : ''}`
-        : 'stroke="none"';
-
-    const rawShadows =
-      node.shadows !== undefined ? node.shadows : node.shadow ? [node.shadow] : [];
-    const visibleShadows = rawShadows.filter((sh) => sh.visible);
-    let filterAttr = '';
-    if (visibleShadows.length > 0) {
-      defIdx += 1;
-      const fid = `sh_${defIdx}`;
-      const shadowChains = visibleShadows
-        .map((sh, i) => {
-          const blurStd = (sh.blur / 2).toFixed(2);
-          const nodeTag = `s${i}`;
-          return `<feGaussianBlur in="SourceAlpha" stdDeviation="${blurStd}" result="b${i}"/><feOffset in="b${i}" dx="${sh.x}" dy="${sh.y}" result="o${i}"/><feFlood flood-color="${sh.color}" flood-opacity="${sh.opacity}" result="c${i}"/><feComposite in="c${i}" in2="o${i}" operator="in" result="${nodeTag}"/>`;
-        })
-        .join('');
-      const mergeNodes = visibleShadows
-        .slice()
-        .reverse()
-        .map((_, idx) => `<feMergeNode in="s${visibleShadows.length - 1 - idx}"/>`)
-        .join('');
-      defs.push(
-        `<filter id="${fid}" x="-50%" y="-50%" width="200%" height="200%">${shadowChains}<feMerge>${mergeNodes}<feMergeNode in="SourceGraphic"/></feMerge></filter>`
-      );
-      filterAttr = ` filter="url(#${fid})"`;
-    }
-
-    const strokeAttrs = strokeAttrsFor(primaryStroke);
-    const opacityAttr = node.opacity < 1 ? ` opacity="${node.opacity}"` : '';
-
-    const extraStrokesSvg = (buildShape: (stAttr: string) => string): string =>
-      visibleStrokes.length > 1
-        ? visibleStrokes.slice(1).map((st) => buildShape(strokeAttrsFor(st))).join('')
-        : '';
-
-    if (node.type === 'frame' || node.type === 'group' || node.type === 'component' || node.type === 'instance') {
-      let clipAttr = '';
-      if (node.clipContent && node.type !== 'group') {
-        defIdx += 1;
-        const cid = `clip_${defIdx}`;
-        defs.push(`<clipPath id="${cid}"><rect width="${node.width}" height="${node.height}" rx="${node.cornerRadius || 0}" /></clipPath>`);
-        clipAttr = ` clip-path="url(#${cid})"`;
-      }
-      const bgRect =
-        node.type !== 'group' && (fill || primaryStroke)
-          ? `<rect width="${node.width}" height="${node.height}" rx="${node.cornerRadius || 0}" fill="${fillAttr}" fill-opacity="${fillOp}" ${strokeAttrs}${filterAttr} />`
-          : '';
-      const extraBgStrokes =
-        node.type !== 'group'
-          ? extraStrokesSvg(
-              (st) =>
-                `<rect width="${node.width}" height="${node.height}" rx="${node.cornerRadius || 0}" fill="none" ${st} />`
-            )
-          : '';
-      const childrenSvg = node.children.map((cid) => renderNodeSvg(cid, false)).join('');
-      return `<g transform="${transform}"${opacityAttr}>${bgRect}<g${clipAttr}>${childrenSvg}</g>${extraBgStrokes}</g>`;
-    }
-
-    if (node.type === 'rect') {
-      const base = `<rect transform="${transform}" width="${node.width}" height="${node.height}" rx="${node.cornerRadius || 0}" fill="${fillAttr}" fill-opacity="${fillOp}" ${strokeAttrs}${filterAttr}${opacityAttr} />`;
-      return base + extraStrokesSvg((st) => `<rect transform="${transform}" width="${node.width}" height="${node.height}" rx="${node.cornerRadius || 0}" fill="none" ${st}${opacityAttr} />`);
-    }
-
-    if (node.type === 'ellipse') {
-      const base = `<ellipse transform="${transform}" cx="${node.width / 2}" cy="${node.height / 2}" rx="${node.width / 2}" ry="${node.height / 2}" fill="${fillAttr}" fill-opacity="${fillOp}" ${strokeAttrs}${filterAttr}${opacityAttr} />`;
-      return base + extraStrokesSvg((st) => `<ellipse transform="${transform}" cx="${node.width / 2}" cy="${node.height / 2}" rx="${node.width / 2}" ry="${node.height / 2}" fill="none" ${st}${opacityAttr} />`);
-    }
-
-    if (node.type === 'line') {
-      const base = `<line transform="${transform}" x1="0" y1="0" x2="${node.width}" y2="${node.height}" ${strokeAttrs}${filterAttr}${opacityAttr} />`;
-      return base + extraStrokesSvg((st) => `<line transform="${transform}" x1="0" y1="0" x2="${node.width}" y2="${node.height}" ${st}${opacityAttr} />`);
-    }
-
-    if (node.type === 'polygon' || node.type === 'star') {
-      const pts =
-        node.type === 'polygon'
-          ? getPolygonVertices(node.width, node.height, node.sides || 3)
-          : getStarVertices(node.width, node.height, node.sides || 5, node.innerRadius || 0.42);
-      const ptsStr = pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
-      const base = `<polygon transform="${transform}" points="${ptsStr}" fill="${fillAttr}" fill-opacity="${fillOp}" ${strokeAttrs}${filterAttr}${opacityAttr} />`;
-      return base + extraStrokesSvg((st) => `<polygon transform="${transform}" points="${ptsStr}" fill="none" ${st}${opacityAttr} />`);
-    }
-
-    if (node.type === 'path' && node.points && node.points.length > 0) {
-      const pts = node.points;
-      let d = `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
-      const segs = node.closed ? pts.length : pts.length - 1;
-      for (let i = 0; i < segs; i++) {
-        const p0 = pts[i];
-        const p1 = pts[(i + 1) % pts.length];
-        if (p0.outX || p0.outY || p1.inX || p1.inY) {
-          d += ` C ${(p0.x + (p0.outX || 0)).toFixed(2)} ${(p0.y + (p0.outY || 0)).toFixed(2)}, ${(p1.x + (p1.inX || 0)).toFixed(2)} ${(p1.y + (p1.inY || 0)).toFixed(2)}, ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`;
-        } else {
-          d += ` L ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`;
-        }
-      }
-      if (node.closed) d += ' Z';
-      const base = `<path transform="${transform}" d="${d}" fill="${fillAttr}" fill-opacity="${fillOp}" ${strokeAttrs}${filterAttr}${opacityAttr} />`;
-      return base + extraStrokesSvg((st) => `<path transform="${transform}" d="${d}" fill="none" ${st}${opacityAttr} />`);
-    }
-
-    if (node.type === 'text') {
-      const fs = node.fontSize || 16;
-      const fw = node.fontWeight || 400;
-      const ff = node.fontFamily || 'IBM Plex Sans';
-      const lh = fs * (node.lineHeight || 1.35);
-      const anchor = node.textAlign === 'center' ? 'middle' : node.textAlign === 'right' ? 'end' : 'start';
-      const ax = node.textAlign === 'center' ? node.width / 2 : node.textAlign === 'right' ? node.width : 0;
-      const lines = (node.text || '').split('\n');
-      const multiLineSpan = Math.max(0, lines.length - 1) * lh;
-      const vAlign = node.textVerticalAlign || 'top';
-      const fontAscent = fs * 0.82;
-      const fontDescent = fs * 0.22;
-      const capHeight = fs * 0.72;
-      const firstBaselineY =
-        vAlign === 'middle'
-          ? (node.height - multiLineSpan + capHeight) / 2
-          : vAlign === 'bottom'
-            ? node.height - fontDescent - multiLineSpan
-            : fontAscent;
-      const tspans = lines
-        .map((line, i) => `<tspan x="${ax}" y="${(firstBaselineY + i * lh).toFixed(2)}">${escapeXml(line)}</tspan>`)
-        .join('');
-      return `<text transform="${transform}" font-family="${escapeXml(ff)}, sans-serif" font-size="${fs}" font-weight="${fw}" text-anchor="${anchor}" fill="${fillAttr}" fill-opacity="${fillOp}"${filterAttr}${opacityAttr}>${tspans}</text>`;
-    }
-
-    if (node.type === 'image' || node.type === 'raster') {
-      const href = node.type === 'raster' ? serializeRasterCanvas(node.id) || node.imageSrc : node.imageSrc;
-      if (!href) return '';
-      return `<image transform="${transform}" width="${node.width}" height="${node.height}" href="${href}" preserveAspectRatio="none"${filterAttr}${opacityAttr} />`;
-    }
-
-    return '';
-  };
-
-  const body = ids.map((id) => renderNodeSvg(id, true)).join('');
-  const bg = !transparentBg
-    ? `<rect width="${bounds.width}" height="${bounds.height}" fill="${page.background || '#FFFFFF'}" />`
-    : '';
-  const defsTag = defs.length > 0 ? `<defs>${defs.join('')}</defs>` : '';
-
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(bounds.width)}" height="${Math.ceil(bounds.height)}" viewBox="0 0 ${bounds.width.toFixed(2)} ${bounds.height.toFixed(2)}">${defsTag}${bg}${body}</svg>`;
 }
 
 function triggerDownload(blob: Blob, filename: string): void {

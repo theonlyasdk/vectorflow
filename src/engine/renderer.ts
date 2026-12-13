@@ -236,6 +236,10 @@ export function traceNodeShape(ctx: CanvasRenderingContext2D, node: SceneNode): 
       }
     }
     if (node.closed) ctx.closePath();
+  } else if (node.cornerRadii && node.cornerRadii.some((r) => r > 0)) {
+    const maxR = Math.min(w, h) / 2;
+    const radii = node.cornerRadii.map((r) => Math.max(0, Math.min(r, maxR)));
+    ctx.roundRect(0, 0, w, h, radii);
   } else {
     const r = Math.max(0, Math.min(node.cornerRadius || 0, Math.min(w, h) / 2));
     if (r > 0) {
@@ -251,7 +255,7 @@ export function resolveFillStyle(
   fill: FillStyle,
   w: number,
   h: number
-): string | CanvasGradient {
+): string | CanvasGradient | CanvasPattern {
   if (fill.type === 'linear' && fill.gradientStops && fill.gradientStops.length >= 2) {
     const angle = ((fill.gradientAngle ?? 135) - 90) * DEG_TO_RAD;
     const cx = w / 2;
@@ -261,9 +265,42 @@ export function resolveFillStyle(
     const dy = Math.sin(angle) * diag;
     const grad = ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
     for (const stop of fill.gradientStops) {
-      grad.addColorStop(Math.max(0, Math.min(1, stop.offset)), stop.color);
+      const col = stop.opacity !== undefined && stop.opacity < 1 ? hexToRgba(stop.color, stop.opacity) : stop.color;
+      grad.addColorStop(Math.max(0, Math.min(1, stop.offset)), col);
     }
     return grad;
+  }
+  if (fill.type === 'radial' && fill.gradientStops && fill.gradientStops.length >= 2) {
+    const r = Math.max(1, Math.max(w, h) / 2);
+    const grad = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, r);
+    for (const stop of fill.gradientStops) {
+      const col = stop.opacity !== undefined && stop.opacity < 1 ? hexToRgba(stop.color, stop.opacity) : stop.color;
+      grad.addColorStop(Math.max(0, Math.min(1, stop.offset)), col);
+    }
+    return grad;
+  }
+  if (fill.type === 'conic' && fill.gradientStops && fill.gradientStops.length >= 2 && typeof ctx.createConicGradient === 'function') {
+    const startAngle = ((fill.gradientAngle ?? 0) - 90) * DEG_TO_RAD;
+    const grad = ctx.createConicGradient(startAngle, w / 2, h / 2);
+    for (const stop of fill.gradientStops) {
+      const col = stop.opacity !== undefined && stop.opacity < 1 ? hexToRgba(stop.color, stop.opacity) : stop.color;
+      grad.addColorStop(Math.max(0, Math.min(1, stop.offset)), col);
+    }
+    return grad;
+  }
+  if (fill.type === 'image' && fill.imageSrc) {
+    const cached = getCachedImage(fill.imageSrc, () => {});
+    if (cached.loaded && cached.full.naturalWidth > 0 && cached.full.naturalHeight > 0) {
+      const pat = ctx.createPattern(cached.full, 'no-repeat');
+      if (pat) {
+        if (typeof DOMMatrix !== 'undefined' && typeof pat.setTransform === 'function') {
+          pat.setTransform(
+            new DOMMatrix().scale(w / cached.full.naturalWidth, h / cached.full.naturalHeight)
+          );
+        }
+        return pat;
+      }
+    }
   }
   return fill.color;
 }
@@ -346,6 +383,46 @@ export function renderNodeTree(
 
   if (node.blur && node.blur > 0) {
     ctx.filter = `blur(${node.blur}px)`;
+  }
+
+  // Backdrop blur (glassmorphism) behind non-group nodes when running in browser Canvas2D
+  if (
+    node.backdropBlur &&
+    node.backdropBlur > 0 &&
+    node.type !== 'group' &&
+    typeof document !== 'undefined' &&
+    ctx.canvas &&
+    ctx.canvas.width > 0 &&
+    ctx.canvas.height > 0
+  ) {
+    try {
+      const dpr = window.devicePixelRatio || 1;
+      const mat = ctx.getTransform();
+      const tl = mat.transformPoint(new DOMPoint(0, 0));
+      const br = mat.transformPoint(new DOMPoint(node.width, node.height));
+      const sx = Math.max(0, Math.floor(Math.min(tl.x, br.x)));
+      const sy = Math.max(0, Math.floor(Math.min(tl.y, br.y)));
+      const sw = Math.min(ctx.canvas.width - sx, Math.ceil(Math.abs(br.x - tl.x)));
+      const sh = Math.min(ctx.canvas.height - sy, Math.ceil(Math.abs(br.y - tl.y)));
+      if (sw > 1 && sh > 1) {
+        const off = document.createElement('canvas');
+        off.width = sw;
+        off.height = sh;
+        const octx = off.getContext('2d');
+        if (octx) {
+          octx.filter = `blur(${node.backdropBlur * dpr}px)`;
+          octx.drawImage(ctx.canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+          ctx.save();
+          traceNodeShape(ctx, node);
+          ctx.clip();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.drawImage(off, sx, sy);
+          ctx.restore();
+        }
+      }
+    } catch {
+      // Ignore tainted-canvas or headless errors
+    }
   }
 
   const isContainer =
@@ -690,6 +767,8 @@ export interface OverlayRenderState {
   pointerScreen: Point2D | null;
   brushSize: number;
   accentColor: string;
+  inspectorTab?: 'design' | 'prototype' | 'inspect';
+  prototypeDraft?: { sourceId: string; currentWorld: Point2D } | null;
 }
 
 export function renderOverlayCanvas(
@@ -709,7 +788,7 @@ export function renderOverlayCanvas(
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
 
-  // Draw top-level frame / component labels
+  // Draw top-level frame / component labels (and Flow start badge in Prototype mode)
   ctx.font = '500 11px "IBM Plex Sans", system-ui, sans-serif';
   for (const rid of page.rootIds) {
     const n = page.nodes[rid];
@@ -718,8 +797,14 @@ export function renderOverlayCanvas(
     const isSel = ov.selectedIds.includes(rid);
     const pt = worldToScreen(n.x, n.y, camera);
     if (pt.x > cssW + 200 || pt.y > cssH + 200 || pt.x + n.width * camera.zoom < -200) continue;
-    ctx.fillStyle = isSel ? accent : n.type === 'component' ? '#7B4CE2' : '#6E7382';
-    ctx.fillText(n.name, Math.round(pt.x), Math.round(pt.y) - 6);
+    if (ov.inspectorTab === 'prototype' && page.prototypeStartFrameId === rid) {
+      drawDimensionTag(ctx, Math.round(pt.x) + 26, Math.round(pt.y) - 12, '▶ Flow', accent);
+      ctx.fillStyle = isSel ? accent : '#6E7382';
+      ctx.fillText(n.name, Math.round(pt.x) + 58, Math.round(pt.y) - 8);
+    } else {
+      ctx.fillStyle = isSel ? accent : n.type === 'component' ? '#7B4CE2' : '#6E7382';
+      ctx.fillText(n.name, Math.round(pt.x), Math.round(pt.y) - 6);
+    }
   }
 
   // Hover highlight
@@ -877,6 +962,82 @@ export function renderOverlayCanvas(
           ctx.lineTo(padT.x + 6, padT.y);
           ctx.stroke();
         }
+
+        // Frame Constraint pin guides (when inside a non-Auto-Layout frame/component)
+        if (ov.inspectorTab !== 'prototype' && node.parentId) {
+          const parent = page.nodes[node.parentId];
+          if (
+            parent &&
+            (parent.type === 'frame' || parent.type === 'component') &&
+            (!parent.autoLayout || parent.autoLayout.mode === 'none')
+          ) {
+            const c = node.constraints || { horizontal: 'left', vertical: 'top' };
+            const pm = getWorldMatrix(page, parent.id);
+            const pToScreen = (lx: number, ly: number) => {
+              const w = applyMatrix(pm, { x: lx, y: ly });
+              return worldToScreen(w.x, w.y, camera);
+            };
+            ctx.save();
+            ctx.strokeStyle = selColor;
+            ctx.lineWidth = 1;
+            ctx.setLineDash([3, 3]);
+            const midY = node.y + node.height / 2;
+            const midX = node.x + node.width / 2;
+            if (c.horizontal === 'left' || c.horizontal === 'left-right') {
+              const a = pToScreen(0, midY);
+              const b = pToScreen(node.x, midY);
+              ctx.beginPath();
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+              ctx.stroke();
+            }
+            if (c.horizontal === 'right' || c.horizontal === 'left-right') {
+              const a = pToScreen(node.x + node.width, midY);
+              const b = pToScreen(parent.width, midY);
+              ctx.beginPath();
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+              ctx.stroke();
+            }
+            if (c.vertical === 'top' || c.vertical === 'top-bottom') {
+              const a = pToScreen(midX, 0);
+              const b = pToScreen(midX, node.y);
+              ctx.beginPath();
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+              ctx.stroke();
+            }
+            if (c.vertical === 'bottom' || c.vertical === 'top-bottom') {
+              const a = pToScreen(midX, node.y + node.height);
+              const b = pToScreen(midX, parent.height);
+              ctx.beginPath();
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        }
+
+        // Prototype Noodle Handle (+) on right edge when Prototype tab is active
+        if (ov.inspectorTab === 'prototype') {
+          const handlePt = toScreen(node.width, node.height / 2);
+          ctx.save();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 1.75;
+          ctx.beginPath();
+          ctx.arc(handlePt.x + 10, handlePt.y, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(handlePt.x + 6.5, handlePt.y);
+          ctx.lineTo(handlePt.x + 13.5, handlePt.y);
+          ctx.moveTo(handlePt.x + 10, handlePt.y - 3.5);
+          ctx.lineTo(handlePt.x + 10, handlePt.y + 3.5);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
     }
   } else if (ov.selectedIds.length > 1) {
@@ -1003,11 +1164,81 @@ export function renderOverlayCanvas(
     }
   }
 
-  // Smart Guides & Distance Measurements
+  // Prototype Flow Noodles (when Prototype tab is active)
+  if (ov.inspectorTab === 'prototype') {
+    const drawNoodle = (
+      sx: number,
+      sy: number,
+      tx: number,
+      ty: number,
+      highlighted: boolean,
+      dashed = false
+    ) => {
+      ctx.save();
+      ctx.strokeStyle = highlighted ? accent : 'rgba(11, 99, 246, 0.55)';
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.lineWidth = highlighted ? 2 : 1.5;
+      if (dashed) ctx.setLineDash([4, 4]);
+      const dx = Math.max(40, Math.abs(tx - sx) * 0.45);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.bezierCurveTo(sx + dx, sy, tx - dx, ty, tx, ty);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Start circle
+      ctx.beginPath();
+      ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Arrowhead at target
+      const angle = Math.atan2(ty - sy, tx - (tx - dx));
+      const headLen = 8;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx - Math.cos(angle - 0.45) * headLen, ty - Math.sin(angle - 0.45) * headLen);
+      ctx.lineTo(tx - Math.cos(angle + 0.45) * headLen, ty - Math.sin(angle + 0.45) * headLen);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+
+    for (const srcNode of Object.values(page.nodes)) {
+      if (!srcNode.visible || !srcNode.interactions || srcNode.interactions.length === 0) continue;
+      const sb = getWorldBounds(page, srcNode.id);
+      const startPt = worldToScreen(sb.x + sb.width, sb.y + sb.height / 2, camera);
+      const isHighlighted = ov.selectedIds.includes(srcNode.id);
+      for (const inter of srcNode.interactions) {
+        if (!inter.targetFrameId) continue;
+        const tgt = page.nodes[inter.targetFrameId];
+        if (!tgt || !tgt.visible) continue;
+        const tb = getWorldBounds(page, tgt.id);
+        const endPt = worldToScreen(tb.x, tb.y + tb.height / 2, camera);
+        drawNoodle(startPt.x, startPt.y, endPt.x, endPt.y, isHighlighted);
+      }
+    }
+
+    if (ov.prototypeDraft && page.nodes[ov.prototypeDraft.sourceId]) {
+      const sb = getWorldBounds(page, ov.prototypeDraft.sourceId);
+      const startPt = worldToScreen(sb.x + sb.width, sb.y + sb.height / 2, camera);
+      const endPt = worldToScreen(
+        ov.prototypeDraft.currentWorld.x,
+        ov.prototypeDraft.currentWorld.y,
+        camera
+      );
+      drawNoodle(startPt.x, startPt.y, endPt.x, endPt.y, true, true);
+    }
+  }
+
+  // Smart Guides & Distance Measurements (Redlines)
   if (ov.guides.length > 0) {
     for (const g of ov.guides) {
-      ctx.strokeStyle = g.kind === 'measure' ? '#E53973' : '#F24822';
+      const isExt = g.kind === 'measure-ext';
+      const isMeasure = g.kind === 'measure' || isExt;
+      ctx.save();
+      ctx.strokeStyle = isExt ? 'rgba(229, 57, 115, 0.5)' : isMeasure ? '#E53973' : '#F24822';
       ctx.lineWidth = 1;
+      if (isExt) ctx.setLineDash([3, 3]);
       ctx.beginPath();
       if (g.orientation === 'v') {
         const p1 = worldToScreen(g.position, g.start, camera);
@@ -1015,9 +1246,15 @@ export function renderOverlayCanvas(
         const x = Math.round(p1.x) + 0.5;
         ctx.moveTo(x, p1.y);
         ctx.lineTo(x, p2.y);
+        if (isMeasure && !isExt) {
+          ctx.moveTo(x - 3.5, Math.round(p1.y) + 0.5);
+          ctx.lineTo(x + 3.5, Math.round(p1.y) + 0.5);
+          ctx.moveTo(x - 3.5, Math.round(p2.y) + 0.5);
+          ctx.lineTo(x + 3.5, Math.round(p2.y) + 0.5);
+        }
         ctx.stroke();
         if (g.distance !== undefined) {
-          drawDimensionTag(ctx, x + 16, (p1.y + p2.y) / 2, `${g.distance}`, '#E53973');
+          drawDimensionTag(ctx, x + 20, (p1.y + p2.y) / 2, `${g.distance}px`, '#E53973');
         }
       } else {
         const p1 = worldToScreen(g.start, g.position, camera);
@@ -1025,11 +1262,18 @@ export function renderOverlayCanvas(
         const y = Math.round(p1.y) + 0.5;
         ctx.moveTo(p1.x, y);
         ctx.lineTo(p2.x, y);
+        if (isMeasure && !isExt) {
+          ctx.moveTo(Math.round(p1.x) + 0.5, y - 3.5);
+          ctx.lineTo(Math.round(p1.x) + 0.5, y + 3.5);
+          ctx.moveTo(Math.round(p2.x) + 0.5, y - 3.5);
+          ctx.lineTo(Math.round(p2.x) + 0.5, y + 3.5);
+        }
         ctx.stroke();
         if (g.distance !== undefined) {
-          drawDimensionTag(ctx, (p1.x + p2.x) / 2, y - 10, `${g.distance}`, '#E53973');
+          drawDimensionTag(ctx, (p1.x + p2.x) / 2, y - 12, `${g.distance}px`, '#E53973');
         }
       }
+      ctx.restore();
     }
   }
 

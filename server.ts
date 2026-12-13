@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
+import os from 'node:os';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import {
   buildGeminiModifyInstruction,
@@ -11,8 +12,17 @@ import {
   normalizeGeneratedProject,
   normalizeModifiedNodes,
 } from './src/engine/schemaDoc.ts';
-import type { KitColorToken } from './src/engine/kits.ts';
-import type { SceneNode } from './src/engine/types.ts';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import type { KitColorToken } from './src/engine/kits/index.ts';
+import type { ProjectDocument, SceneNode } from './src/engine/types.ts';
+import {
+  LiveDocHub,
+  loadMcpEnabledState,
+  RevConflictError,
+  saveMcpEnabledState,
+} from './src/mcp/liveDocHub.ts';
+import { HubBridge } from './src/mcp/bridge.ts';
+import { createVectorFlowMcpServer } from './src/mcp/server.ts';
 
 type AiMode = 'page' | 'project' | 'kit' | 'modify';
 type AiProvider = 'builtin' | 'nvidia-nim' | 'openrouter' | 'openai-compatible' | 'gemini-custom';
@@ -44,11 +54,6 @@ function getGeminiClient(customApiKey?: string): GoogleGenAI {
   }
   return new GoogleGenAI({
     apiKey: apiKey.trim(),
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
   });
 }
 
@@ -416,13 +421,193 @@ async function startServer() {
   const port = Number(process.env.PORT) || 3000;
   const isProd = process.env.NODE_ENV === 'production';
 
+  const liveHub = new LiveDocHub();
+  const hubBridge = new HubBridge(liveHub);
+  let mcpEnabled = process.env.VECTORFLOW_MCP === '1' || loadMcpEnabledState();
+  const mcpCliPath = path.resolve(process.cwd(), 'dist-mcp', 'cli.js').replace(/\\/g, '/');
+  const opencodeConfigPath = path.join(os.homedir(), '.config', 'opencode', 'opencode.json');
+
+  const isOpencodeInstalled = (): boolean => {
+    try {
+      if (!fs.existsSync(opencodeConfigPath)) return false;
+      const cfg = JSON.parse(fs.readFileSync(opencodeConfigPath, 'utf8')) as {
+        mcp?: { vectorflow?: unknown; servers?: { vectorflow?: unknown } };
+      };
+      return Boolean(cfg?.mcp?.servers?.vectorflow || cfg?.mcp?.vectorflow);
+    } catch {
+      return false;
+    }
+  };
+
   app.use(express.json({ limit: '25mb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true,
       configured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim()),
+      mcp: mcpEnabled,
     });
+  });
+
+  app.get('/api/mcp/status', (_req, res) => {
+    res.json({
+      enabled: mcpEnabled,
+      httpUrl: `http://localhost:${port}/mcp`,
+      cliPath: mcpCliPath,
+      opencodeInstalled: isOpencodeInstalled(),
+    });
+  });
+
+  app.post('/api/mcp/install-opencode', (_req, res) => {
+    try {
+      const dir = path.dirname(opencodeConfigPath);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      let cfg: Record<string, unknown> = { $schema: 'https://opencode.ai/config.json' };
+      if (fs.existsSync(opencodeConfigPath)) {
+        cfg = JSON.parse(fs.readFileSync(opencodeConfigPath, 'utf8')) as Record<string, unknown>;
+      }
+      if (!cfg.mcp || typeof cfg.mcp !== 'object') {
+        cfg.mcp = {};
+      }
+      const mcpObj = cfg.mcp as Record<string, unknown>;
+      const targetContainer =
+        mcpObj.servers && typeof mcpObj.servers === 'object'
+          ? (mcpObj.servers as Record<string, unknown>)
+          : mcpObj;
+
+      targetContainer.vectorflow = {
+        type: 'local',
+        command: ['node', path.resolve(process.cwd(), 'dist-mcp', 'cli.js')],
+        environment: {
+          VECTORFLOW_URL: `http://localhost:${port}`,
+        },
+      };
+
+      fs.writeFileSync(opencodeConfigPath, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+      return res.json({ ok: true, configPath: opencodeConfigPath, opencodeInstalled: true });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to update opencode.json';
+      return res.status(500).json({ ok: false, error: msg });
+    }
+  });
+
+  app.post('/api/mcp/toggle', (req, res) => {
+    const body = req.body as { enabled?: unknown };
+    mcpEnabled = Boolean(body?.enabled);
+    saveMcpEnabledState(mcpEnabled);
+    res.json({
+      enabled: mcpEnabled,
+      httpUrl: `http://localhost:${port}/mcp`,
+      cliPath: mcpCliPath,
+    });
+  });
+
+  // Live Document Sync Hub (for OpenCode / MCP <-> Browser sync)
+  app.get('/api/live/doc', (_req, res) => {
+    res.json(liveHub.getSnapshot());
+  });
+
+  app.post('/api/live/doc', (req, res) => {
+    const body = req.body as { doc?: ProjectDocument; selectedIds?: string[] };
+    if (!body?.doc || !Array.isArray(body.doc.pages) || body.doc.pages.length === 0) {
+      return res.status(400).json({ error: 'Invalid ProjectDocument payload' });
+    }
+    return res.json(liveHub.applyFromBrowser(body.doc, body.selectedIds));
+  });
+
+  app.post('/api/live/mcp-doc', (req, res) => {
+    if (!mcpEnabled) {
+      return res.status(503).json({ error: 'VectorFlow MCP is disabled in the VectorFlow app.' });
+    }
+    const body = req.body as { doc?: ProjectDocument; selectedIds?: string[]; baseRev?: number };
+    if (!body?.doc || !Array.isArray(body.doc.pages) || body.doc.pages.length === 0) {
+      return res.status(400).json({ error: 'Invalid ProjectDocument payload' });
+    }
+    try {
+      return res.json(liveHub.replaceFromMcp(body.doc, body.selectedIds, body.baseRev));
+    } catch (err) {
+      if (err instanceof RevConflictError) {
+        return res.status(409).json({
+          error: err.message,
+          code: 'REV_CONFLICT',
+          currentRev: err.currentRev,
+          recentChanges: err.recentChanges,
+        });
+      }
+      throw err;
+    }
+  });
+
+  app.get('/api/live/changes', (req, res) => {
+    const sinceRev = Number(req.query.sinceRev) || 0;
+    return res.json(liveHub.getChanges(sinceRev));
+  });
+
+  app.post('/api/live/cursor', (req, res) => {
+    if (!mcpEnabled) {
+      return res.status(503).json({ error: 'VectorFlow MCP is disabled in the VectorFlow app.' });
+    }
+    const body = req.body as Record<string, unknown>;
+    return res.json({ cursor: liveHub.setCursor(body) });
+  });
+
+  app.post('/api/live/undo', (_req, res) => {
+    if (!mcpEnabled) {
+      return res.status(503).json({ error: 'VectorFlow MCP is disabled in the VectorFlow app.' });
+    }
+    return res.json(liveHub.undoFromMcp());
+  });
+
+  app.post('/api/live/redo', (_req, res) => {
+    if (!mcpEnabled) {
+      return res.status(503).json({ error: 'VectorFlow MCP is disabled in the VectorFlow app.' });
+    }
+    return res.json(liveHub.redoFromMcp());
+  });
+
+  app.get('/api/live/events', (_req, res) => {
+    liveHub.subscribeSse(res);
+  });
+
+  // Live Custom Kits Sync
+  app.get('/api/live/kits', (_req, res) => {
+    res.json({ kits: liveHub.getCustomKits() });
+  });
+
+  app.post('/api/live/kits', (req, res) => {
+    const body = req.body as { kit?: import('./src/engine/kits/types.ts').KitDefinition };
+    if (!body?.kit || !body.kit.id || !body.kit.name) {
+      return res.status(400).json({ error: 'Invalid KitDefinition payload' });
+    }
+    return res.json({ kits: liveHub.saveCustomKit(body.kit) });
+  });
+
+  app.delete('/api/live/kits/:kitId', (req, res) => {
+    return res.json({ kits: liveHub.deleteCustomKit(req.params.kitId) });
+  });
+
+  // Streamable HTTP MCP Endpoint (installable on remote/HTTP MCP clients)
+  app.all('/mcp', async (req, res) => {
+    if (!mcpEnabled) {
+      return res.status(503).json({ error: 'VectorFlow MCP is not started. Enable MCP in VectorFlow first.' });
+    }
+    try {
+      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+      const mcpServer = createVectorFlowMcpServer(hubBridge);
+      res.on('close', () => {
+        transport.close().catch(() => {});
+        mcpServer.close().catch(() => {});
+      });
+      await mcpServer.connect(transport);
+      await transport.handleRequest(req, res, req.body);
+    } catch (err) {
+      console.error('[VectorFlow MCP] HTTP transport error:', err);
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'MCP transport error' });
+      }
+    }
   });
 
   app.post('/api/ai/generate', async (req, res) => {
@@ -1009,7 +1194,24 @@ async function startServer() {
   }
 
   app.listen(port, '0.0.0.0', () => {
-    console.log(`VectorFlow server running on http://0.0.0.0:${port}`);
+    const nets = os.networkInterfaces();
+    const networkUrls: string[] = [];
+    for (const ifaces of Object.values(nets)) {
+      for (const iface of ifaces || []) {
+        if (iface.family === 'IPv4' && !iface.internal) {
+          networkUrls.push(`http://${iface.address}:${port}/`);
+        }
+      }
+    }
+    console.log('');
+    console.log(`  VECTORFLOW  ready`);
+    console.log('');
+    console.log(`  ➜  Local:   http://localhost:${port}/`);
+    for (const netUrl of networkUrls) {
+      console.log(`  ➜  Network: ${netUrl}`);
+    }
+    console.log(`  ➜  MCP:     http://localhost:${port}/mcp`);
+    console.log('');
   });
 }
 

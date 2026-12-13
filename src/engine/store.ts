@@ -3,17 +3,25 @@ import {
   BooleanOp,
   BrushConfig,
   Camera,
+  ColorStyle,
   DEFAULT_AUTO_LAYOUT,
+  DEFAULT_CONSTRAINTS,
   DEFAULT_IMAGE_ADJUSTMENTS,
   ENGINE_CONSTANTS,
+  FrameThemeMode,
   GuideLine,
+  LayoutConstraints,
   NodeType,
   Page,
   PathPoint,
+  Point2D,
   ProjectDocument,
+  PrototypeInteraction,
   Rect2D,
   SceneNode,
+  TextStyle,
   ToolType,
+  VariableMode,
 } from './types';
 import {
   applyMatrix,
@@ -44,10 +52,32 @@ export function cloneDoc(doc: ProjectDocument): ProjectDocument {
   return JSON.parse(JSON.stringify(doc)) as ProjectDocument;
 }
 
+export function createDefaultColorStyles(): ColorStyle[] {
+  return [
+    { id: 'cs_primary', name: 'Primary', lightHex: '#4A6345', darkHex: '#A8C7A0' },
+    { id: 'cs_surface', name: 'Surface', lightHex: '#F7F9F4', darkHex: '#181B17' },
+    { id: 'cs_card', name: 'Card', lightHex: '#FFFFFF', darkHex: '#232721' },
+    { id: 'cs_on_surface', name: 'On Surface', lightHex: '#141518', darkHex: '#EEF2EA' },
+    { id: 'cs_muted', name: 'Muted', lightHex: '#5C606C', darkHex: '#A0A79B' },
+    { id: 'cs_outline', name: 'Outline', lightHex: '#C3C8BC', darkHex: '#40463C' },
+  ];
+}
+
+export function createDefaultTextStyles(): TextStyle[] {
+  return [
+    { id: 'ts_h1', name: 'H1', fontFamily: 'IBM Plex Sans', fontSize: 24, fontWeight: 600, lineHeight: 1.25, letterSpacing: -0.3 },
+    { id: 'ts_body', name: 'Body', fontFamily: 'IBM Plex Sans', fontSize: 13, fontWeight: 400, lineHeight: 1.45 },
+    { id: 'ts_caption', name: 'Caption', fontFamily: 'IBM Plex Sans', fontSize: 11, fontWeight: 500, lineHeight: 1.3 },
+  ];
+}
+
 export function createStarterDocument(): ProjectDocument {
   const pageId = createUid('page');
   const nodes: Record<string, SceneNode> = {};
   const rootIds: string[] = [];
+
+  const colorStyles = createDefaultColorStyles();
+  const textStyles = createDefaultTextStyles();
 
   // Create a crisp Material 3 starter artboard so the canvas immediately showcases vector & M3 precision
   const frameId = createUid('frame');
@@ -87,10 +117,11 @@ export function createStarterDocument(): ProjectDocument {
     visible: true,
     locked: false,
     blendMode: 'source-over',
-    fills: [{ type: 'solid', color: '#F7F9F4', opacity: 1, visible: true }],
-    strokes: [{ color: '#C3C8BC', width: 1, opacity: 1, visible: true, align: 'inside', dash: [], cap: 'round', join: 'round' }],
+    fills: [{ type: 'solid', color: '#F7F9F4', opacity: 1, visible: true, colorStyleId: 'cs_surface' }],
+    strokes: [{ color: '#C3C8BC', width: 1, opacity: 1, visible: true, align: 'inside', dash: [], cap: 'round', join: 'round', colorStyleId: 'cs_outline' }],
     cornerRadius: 16,
     clipContent: true,
+    themeMode: 'light',
     autoLayout: { ...DEFAULT_AUTO_LAYOUT },
   };
 
@@ -115,6 +146,7 @@ export function createStarterDocument(): ProjectDocument {
         color: '#4A6345',
         opacity: 1,
         visible: true,
+        colorStyleId: 'cs_primary',
         gradientAngle: 135,
         gradientStops: [
           { offset: 0, color: '#4A6345' },
@@ -124,6 +156,7 @@ export function createStarterDocument(): ProjectDocument {
     ],
     strokes: [],
     cornerRadius: 14,
+    constraints: { horizontal: 'left-right', vertical: 'top' },
   };
 
   nodes[accentCircleId] = {
@@ -144,6 +177,7 @@ export function createStarterDocument(): ProjectDocument {
     fills: [{ type: 'solid', color: '#FFFFFF', opacity: 1, visible: true }],
     strokes: [],
     cornerRadius: 0,
+    constraints: { horizontal: 'right', vertical: 'top' },
   };
 
   nodes[starId] = {
@@ -166,6 +200,7 @@ export function createStarterDocument(): ProjectDocument {
     cornerRadius: 0,
     sides: 5,
     innerRadius: 0.45,
+    constraints: { horizontal: 'left', vertical: 'top' },
   };
 
   nodes[titleId] = {
@@ -183,16 +218,18 @@ export function createStarterDocument(): ProjectDocument {
     visible: true,
     locked: false,
     blendMode: 'source-over',
-    fills: [{ type: 'solid', color: '#141518', opacity: 1, visible: true }],
+    fills: [{ type: 'solid', color: '#141518', opacity: 1, visible: true, colorStyleId: 'cs_on_surface' }],
     strokes: [],
     cornerRadius: 0,
     text: 'Precision Vector Studio',
     fontFamily: 'IBM Plex Sans',
     fontSize: 24,
-    fontWeight: 500,
+    fontWeight: 600,
     lineHeight: 1.25,
     letterSpacing: -0.3,
     textAlign: 'left',
+    textStyleId: 'ts_h1',
+    constraints: { horizontal: 'left-right', vertical: 'top' },
   };
 
   nodes[subId] = {
@@ -210,7 +247,7 @@ export function createStarterDocument(): ProjectDocument {
     visible: true,
     locked: false,
     blendMode: 'source-over',
-    fills: [{ type: 'solid', color: '#5C606C', opacity: 1, visible: true }],
+    fills: [{ type: 'solid', color: '#5C606C', opacity: 1, visible: true, colorStyleId: 'cs_muted' }],
     strokes: [],
     cornerRadius: 0,
     text: 'Double-click any text, drag Material 3 components from the left kit, or press P to draw vector paths.',
@@ -219,11 +256,14 @@ export function createStarterDocument(): ProjectDocument {
     fontWeight: 400,
     lineHeight: 1.45,
     textAlign: 'left',
+    textStyleId: 'ts_body',
+    constraints: { horizontal: 'left-right', vertical: 'top' },
   };
 
   for (const n of [...btnBuilt.nodes, ...chipBuilt.nodes]) {
     if (n.id === btnBuilt.rootId || n.id === chipBuilt.rootId) {
       n.parentId = frameId;
+      n.constraints = { horizontal: 'left', vertical: 'bottom' };
     }
     nodes[n.id] = n;
   }
@@ -245,6 +285,7 @@ export function createStarterDocument(): ProjectDocument {
     rootIds,
     nodes,
     camera: { x: 80, y: 60, zoom: 1 },
+    prototypeStartFrameId: frameId,
   };
 
   return {
@@ -252,6 +293,8 @@ export function createStarterDocument(): ProjectDocument {
     name: 'Untitled Design',
     activePageId: pageId,
     pages: [page],
+    colorStyles,
+    textStyles,
     updatedAt: Date.now(),
   };
 }
@@ -261,6 +304,8 @@ export interface EditorState {
   selectedIds: string[];
   hoveredId: string | null;
   activeTool: ToolType;
+  inspectorTab: 'design' | 'prototype' | 'inspect';
+  prototypeDraft: { sourceId: string; currentWorld: Point2D } | null;
   editingTextId: string | null;
   editingPathId: string | null;
   selectedPathPointIdx: number | null;
@@ -298,11 +343,15 @@ export class DesignStore {
 
   constructor(initialDoc?: ProjectDocument) {
     const doc = initialDoc || createStarterDocument();
+    if (!doc.colorStyles) doc.colorStyles = createDefaultColorStyles();
+    if (!doc.textStyles) doc.textStyles = createDefaultTextStyles();
     this.state = {
       doc,
       selectedIds: [],
       hoveredId: null,
       activeTool: 'select',
+      inspectorTab: 'design',
+      prototypeDraft: null,
       editingTextId: null,
       editingPathId: null,
       selectedPathPointIdx: null,
@@ -598,61 +647,375 @@ export class DesignStore {
     }, recordHistory);
   }
 
-  public reflowAutoLayout(page: Page, frameId: string): void {
+  public setInspectorTab(tab: 'design' | 'prototype' | 'inspect'): void {
+    this.state.inspectorTab = tab;
+    this.state.prototypeDraft = null;
+    this.emit(true);
+  }
+
+  public reflowAutoLayout(
+    page: Page,
+    frameId: string,
+    visited: Set<string> = new Set<string>()
+  ): void {
+    if (visited.has(frameId)) return;
+    visited.add(frameId);
+
     const frame = page.nodes[frameId];
     if (!frame || !frame.autoLayout || frame.autoLayout.mode === 'none') return;
     const al: AutoLayoutConfig = frame.autoLayout;
     const visibleChildren = frame.children
       .map((cid) => page.nodes[cid])
       .filter((n): n is SceneNode => Boolean(n && n.visible));
-    if (visibleChildren.length === 0) return;
 
     const isRow = al.mode === 'horizontal';
-    const contentW = Math.max(0, frame.width - al.paddingLeft - al.paddingRight);
-    const contentH = Math.max(0, frame.height - al.paddingTop - al.paddingBottom);
+    const gap = Math.max(0, al.gap ?? 0);
+    const counterGap = Math.max(0, al.counterGap ?? gap);
+    const frameHugH = frame.layoutSizingHorizontal === 'hug';
+    const frameHugV = frame.layoutSizingVertical === 'hug';
 
-    let totalMain = 0;
+    if (visibleChildren.length === 0) {
+      if (frameHugH) frame.width = Math.max(1, Math.round(al.paddingLeft + al.paddingRight));
+      if (frameHugV) frame.height = Math.max(1, Math.round(al.paddingTop + al.paddingBottom));
+      return;
+    }
+
+    // First, let hug-sized children compute their intrinsic dimensions
     for (const c of visibleChildren) {
-      totalMain += isRow ? c.width : c.height;
-    }
-
-    let gap = al.gap;
-    if (al.primaryAlign === 'space-between' && visibleChildren.length > 1) {
-      const avail = isRow ? contentW : contentH;
-      gap = Math.max(0, (avail - totalMain) / (visibleChildren.length - 1));
-    }
-
-    const totalWithGaps = totalMain + gap * Math.max(0, visibleChildren.length - 1);
-    let cursor = isRow ? al.paddingLeft : al.paddingTop;
-    if (al.primaryAlign === 'center') {
-      cursor += ((isRow ? contentW : contentH) - totalWithGaps) / 2;
-    } else if (al.primaryAlign === 'end') {
-      cursor += (isRow ? contentW : contentH) - totalWithGaps;
-    }
-
-    for (const c of visibleChildren) {
-      if (isRow) {
-        c.x = Math.round(cursor);
-        if (al.counterAlign === 'center') {
-          c.y = Math.round(al.paddingTop + (contentH - c.height) / 2);
-        } else if (al.counterAlign === 'end') {
-          c.y = Math.round(frame.height - al.paddingBottom - c.height);
-        } else {
-          c.y = Math.round(al.paddingTop);
-        }
-        cursor += c.width + gap;
-      } else {
-        c.y = Math.round(cursor);
-        if (al.counterAlign === 'center') {
-          c.x = Math.round(al.paddingLeft + (contentW - c.width) / 2);
-        } else if (al.counterAlign === 'end') {
-          c.x = Math.round(frame.width - al.paddingRight - c.width);
-        } else {
-          c.x = Math.round(al.paddingLeft);
-        }
-        cursor += c.height + gap;
+      if (c.type === 'text' && (c.layoutSizingHorizontal === 'hug' || c.layoutSizingVertical === 'hug')) {
+        const measured = measureTextHugSize(c);
+        if (c.layoutSizingHorizontal === 'hug') c.width = measured.width;
+        if (c.layoutSizingVertical === 'hug') c.height = measured.height;
+      } else if (
+        c.autoLayout &&
+        c.autoLayout.mode !== 'none' &&
+        (c.layoutSizingHorizontal === 'hug' || c.layoutSizingVertical === 'hug')
+      ) {
+        this.reflowAutoLayout(page, c.id, visited);
       }
     }
+
+    const mainSizingOf = (n: SceneNode) => (isRow ? n.layoutSizingHorizontal : n.layoutSizingVertical) || 'fixed';
+    const crossSizingOf = (n: SceneNode) => (isRow ? n.layoutSizingVertical : n.layoutSizingHorizontal) || 'fixed';
+
+    // Update hug size along main axis when not wrapping (or before layout)
+    if (!al.wrap) {
+      const frameHugMain = isRow ? frameHugH : frameHugV;
+      const frameHugCross = isRow ? frameHugV : frameHugH;
+
+      if (frameHugMain) {
+        let mainSum = 0;
+        for (const c of visibleChildren) {
+          mainSum += isRow ? c.width : c.height;
+        }
+        mainSum += gap * Math.max(0, visibleChildren.length - 1);
+        const padMain = isRow ? al.paddingLeft + al.paddingRight : al.paddingTop + al.paddingBottom;
+        if (isRow) frame.width = Math.max(1, Math.round(mainSum + padMain));
+        else frame.height = Math.max(1, Math.round(mainSum + padMain));
+      }
+
+      if (frameHugCross) {
+        let maxCross = 0;
+        for (const c of visibleChildren) {
+          maxCross = Math.max(maxCross, isRow ? c.height : c.width);
+        }
+        const padCross = isRow ? al.paddingTop + al.paddingBottom : al.paddingLeft + al.paddingRight;
+        if (isRow) frame.height = Math.max(1, Math.round(maxCross + padCross));
+        else frame.width = Math.max(1, Math.round(maxCross + padCross));
+      }
+
+      const contentW = Math.max(0, frame.width - al.paddingLeft - al.paddingRight);
+      const contentH = Math.max(0, frame.height - al.paddingTop - al.paddingBottom);
+      const availMain = isRow ? contentW : contentH;
+      const availCross = isRow ? contentH : contentW;
+
+      // Distribute Fill children along main & cross axes
+      const fillMainChildren = frameHugMain
+        ? []
+        : visibleChildren.filter((c) => mainSizingOf(c) === 'fill');
+      if (fillMainChildren.length > 0) {
+        let nonFillMain = 0;
+        for (const c of visibleChildren) {
+          if (mainSizingOf(c) !== 'fill') {
+            nonFillMain += isRow ? c.width : c.height;
+          }
+        }
+        const totalGaps = gap * Math.max(0, visibleChildren.length - 1);
+        const eachFill = Math.max(1, (availMain - nonFillMain - totalGaps) / fillMainChildren.length);
+        for (const c of fillMainChildren) {
+          const prevW = c.width;
+          const prevH = c.height;
+          if (isRow) c.width = Math.round(eachFill);
+          else c.height = Math.round(eachFill);
+          this.onChildResizedByLayout(page, c, prevW, prevH, visited);
+        }
+      }
+
+      if (!frameHugCross) {
+        for (const c of visibleChildren) {
+          if (crossSizingOf(c) === 'fill') {
+            const prevW = c.width;
+            const prevH = c.height;
+            if (isRow) c.height = Math.max(1, Math.round(availCross));
+            else c.width = Math.max(1, Math.round(availCross));
+            this.onChildResizedByLayout(page, c, prevW, prevH, visited);
+          }
+        }
+      }
+
+      // Position children
+      let totalMain = 0;
+      for (const c of visibleChildren) {
+        totalMain += isRow ? c.width : c.height;
+      }
+
+      let effectiveGap = gap;
+      if (al.primaryAlign === 'space-between' && visibleChildren.length > 1) {
+        effectiveGap = Math.max(0, (availMain - totalMain) / (visibleChildren.length - 1));
+      }
+
+      const totalWithGaps = totalMain + effectiveGap * Math.max(0, visibleChildren.length - 1);
+      let cursor = isRow ? al.paddingLeft : al.paddingTop;
+      if (al.primaryAlign === 'center') {
+        cursor += (availMain - totalWithGaps) / 2;
+      } else if (al.primaryAlign === 'end') {
+        cursor += availMain - totalWithGaps;
+      }
+
+      for (const c of visibleChildren) {
+        if (isRow) {
+          c.x = Math.round(cursor);
+          if (al.counterAlign === 'center') {
+            c.y = Math.round(al.paddingTop + (contentH - c.height) / 2);
+          } else if (al.counterAlign === 'end') {
+            c.y = Math.round(frame.height - al.paddingBottom - c.height);
+          } else {
+            c.y = Math.round(al.paddingTop);
+          }
+          cursor += c.width + effectiveGap;
+        } else {
+          c.y = Math.round(cursor);
+          if (al.counterAlign === 'center') {
+            c.x = Math.round(al.paddingLeft + (contentW - c.width) / 2);
+          } else if (al.counterAlign === 'end') {
+            c.x = Math.round(frame.width - al.paddingRight - c.width);
+          } else {
+            c.x = Math.round(al.paddingLeft);
+          }
+          cursor += c.height + effectiveGap;
+        }
+      }
+    } else {
+      // Wrap mode (flex-wrap: wrap)
+      const contentW = Math.max(1, frame.width - al.paddingLeft - al.paddingRight);
+      const contentH = Math.max(1, frame.height - al.paddingTop - al.paddingBottom);
+      const availMain = isRow ? contentW : contentH;
+
+      const lines: SceneNode[][] = [];
+      let curLine: SceneNode[] = [];
+      let curLineMain = 0;
+
+      for (const c of visibleChildren) {
+        const mSize = isRow ? c.width : c.height;
+        if (curLine.length > 0 && curLineMain + gap + mSize > availMain + 0.5) {
+          lines.push(curLine);
+          curLine = [c];
+          curLineMain = mSize;
+        } else {
+          curLineMain += (curLine.length > 0 ? gap : 0) + mSize;
+          curLine.push(c);
+        }
+      }
+      if (curLine.length > 0) lines.push(curLine);
+
+      const lineCrossSizes: number[] = [];
+      for (const line of lines) {
+        const fillMain = line.filter((c) => mainSizingOf(c) === 'fill');
+        if (fillMain.length > 0) {
+          let nonFill = 0;
+          for (const c of line) {
+            if (mainSizingOf(c) !== 'fill') nonFill += isRow ? c.width : c.height;
+          }
+          const lineGaps = gap * Math.max(0, line.length - 1);
+          const eachFill = Math.max(1, (availMain - nonFill - lineGaps) / fillMain.length);
+          for (const c of fillMain) {
+            const prevW = c.width;
+            const prevH = c.height;
+            if (isRow) c.width = Math.round(eachFill);
+            else c.height = Math.round(eachFill);
+            this.onChildResizedByLayout(page, c, prevW, prevH, visited);
+          }
+        }
+        let maxCross = 0;
+        for (const c of line) {
+          maxCross = Math.max(maxCross, isRow ? c.height : c.width);
+        }
+        for (const c of line) {
+          if (crossSizingOf(c) === 'fill') {
+            const prevW = c.width;
+            const prevH = c.height;
+            if (isRow) c.height = Math.max(1, Math.round(maxCross));
+            else c.width = Math.max(1, Math.round(maxCross));
+            this.onChildResizedByLayout(page, c, prevW, prevH, visited);
+          }
+        }
+        lineCrossSizes.push(maxCross);
+      }
+
+      const totalCross =
+        lineCrossSizes.reduce((s, v) => s + v, 0) + counterGap * Math.max(0, lines.length - 1);
+
+      if ((isRow && frameHugV) || (!isRow && frameHugH)) {
+        const padCross = isRow ? al.paddingTop + al.paddingBottom : al.paddingLeft + al.paddingRight;
+        if (isRow) frame.height = Math.max(1, Math.round(totalCross + padCross));
+        else frame.width = Math.max(1, Math.round(totalCross + padCross));
+      }
+
+      let crossCursor = isRow ? al.paddingTop : al.paddingLeft;
+      for (let li = 0; li < lines.length; li++) {
+        const line = lines[li];
+        const lineCross = lineCrossSizes[li];
+        let lineMain = 0;
+        for (const c of line) lineMain += isRow ? c.width : c.height;
+
+        let lineGap = gap;
+        if (al.primaryAlign === 'space-between' && line.length > 1) {
+          lineGap = Math.max(0, (availMain - lineMain) / (line.length - 1));
+        }
+
+        const totalWithGaps = lineMain + lineGap * Math.max(0, line.length - 1);
+        let mainCursor = isRow ? al.paddingLeft : al.paddingTop;
+        if (al.primaryAlign === 'center') {
+          mainCursor += (availMain - totalWithGaps) / 2;
+        } else if (al.primaryAlign === 'end') {
+          mainCursor += availMain - totalWithGaps;
+        }
+
+        for (const c of line) {
+          if (isRow) {
+            c.x = Math.round(mainCursor);
+            if (al.counterAlign === 'center') {
+              c.y = Math.round(crossCursor + (lineCross - c.height) / 2);
+            } else if (al.counterAlign === 'end') {
+              c.y = Math.round(crossCursor + lineCross - c.height);
+            } else {
+              c.y = Math.round(crossCursor);
+            }
+            mainCursor += c.width + lineGap;
+          } else {
+            c.y = Math.round(mainCursor);
+            if (al.counterAlign === 'center') {
+              c.x = Math.round(crossCursor + (lineCross - c.width) / 2);
+            } else if (al.counterAlign === 'end') {
+              c.x = Math.round(crossCursor + lineCross - c.width);
+            } else {
+              c.x = Math.round(crossCursor);
+            }
+            mainCursor += c.height + lineGap;
+          }
+        }
+        crossCursor += lineCross + counterGap;
+      }
+    }
+
+    // Propagate hug size changes up to parent auto-layout
+    if (frame.parentId && page.nodes[frame.parentId]?.autoLayout?.mode !== 'none' && !visited.has(frame.parentId)) {
+      this.reflowAutoLayout(page, frame.parentId, visited);
+    }
+  }
+
+  private onChildResizedByLayout(
+    page: Page,
+    child: SceneNode,
+    prevW: number,
+    prevH: number,
+    visited: Set<string>
+  ): void {
+    if (child.width === prevW && child.height === prevH) return;
+    if (child.type === 'text' && child.layoutSizingVertical === 'hug') {
+      const measured = measureTextHugSize(child, child.width);
+      child.height = measured.height;
+    }
+    if (child.autoLayout && child.autoLayout.mode !== 'none') {
+      this.reflowAutoLayout(page, child.id, visited);
+    } else if ((child.type === 'frame' || child.type === 'component') && child.children.length > 0) {
+      this.applyConstraintsToChildren(page, child.id, prevW, prevH, child.width, child.height);
+    }
+  }
+
+  public applyConstraintsToChildren(
+    page: Page,
+    parentId: string,
+    oldW: number,
+    oldH: number,
+    newW: number,
+    newH: number
+  ): void {
+    const parent = page.nodes[parentId];
+    if (!parent || (parent.autoLayout && parent.autoLayout.mode !== 'none')) return;
+    if (oldW <= 0 || oldH <= 0) return;
+
+    for (const cid of parent.children) {
+      const child = page.nodes[cid];
+      if (!child) continue;
+      const c: LayoutConstraints = child.constraints || DEFAULT_CONSTRAINTS;
+      const prevCW = child.width;
+      const prevCH = child.height;
+
+      const hRes = applyAxisConstraint(c.horizontal, child.x, child.width, oldW, newW);
+      const vRes = applyAxisConstraint(c.vertical, child.y, child.height, oldH, newH);
+      child.x = Math.round(hRes.pos);
+      child.width = Math.max(1, Math.round(hRes.size));
+      child.y = Math.round(vRes.pos);
+      child.height = Math.max(1, Math.round(vRes.size));
+
+      if ((child.width !== prevCW || child.height !== prevCH) && child.children.length > 0) {
+        if (child.autoLayout && child.autoLayout.mode !== 'none') {
+          this.reflowAutoLayout(page, child.id);
+        } else if (child.type === 'frame' || child.type === 'component') {
+          this.applyConstraintsToChildren(page, child.id, prevCW, prevCH, child.width, child.height);
+        }
+      }
+    }
+  }
+
+  public resizeNodesWithConstraints(
+    ids: string[],
+    nextW: number | null,
+    nextH: number | null,
+    recordHistory = true
+  ): void {
+    if (ids.length === 0) return;
+    this.mutateDoc((_doc, page) => {
+      const parentsToReflow = new Set<string>();
+      for (const id of ids) {
+        const node = page.nodes[id];
+        if (!node) continue;
+        const oldW = node.width;
+        const oldH = node.height;
+        if (nextW !== null) node.width = Math.max(1, nextW);
+        if (nextH !== null) node.height = Math.max(1, nextH);
+
+        if (node.autoLayout && node.autoLayout.mode !== 'none') {
+          parentsToReflow.add(node.id);
+        } else if ((node.type === 'frame' || node.type === 'component') && node.children.length > 0) {
+          this.applyConstraintsToChildren(page, node.id, oldW, oldH, node.width, node.height);
+        } else if (node.type === 'group' && node.children.length > 0 && oldW > 0 && oldH > 0) {
+          const sx = node.width / oldW;
+          const sy = node.height / oldH;
+          for (const cid of node.children) {
+            const ch = page.nodes[cid];
+            if (!ch) continue;
+            ch.x = Math.round(ch.x * sx);
+            ch.y = Math.round(ch.y * sy);
+            ch.width = Math.max(1, Math.round(ch.width * sx));
+            ch.height = Math.max(1, Math.round(ch.height * sy));
+          }
+        }
+        if (node.parentId) parentsToReflow.add(node.parentId);
+      }
+      parentsToReflow.forEach((pid) => this.reflowAutoLayout(page, pid));
+    }, recordHistory);
   }
 
   public syncComponentInstances(page: Page, componentId: string): void {
@@ -865,7 +1228,9 @@ export class DesignStore {
         n.y = Math.round(wb.y - bounds.y);
       }
 
-      targetList.splice(insertIdx, 0, groupId);
+      const nextTargetList =
+        commonParent && p.nodes[commonParent] ? p.nodes[commonParent].children : p.rootIds;
+      nextTargetList.splice(Math.min(insertIdx, nextTargetList.length), 0, groupId);
     });
     this.setSelection([groupId]);
   }
@@ -1463,13 +1828,261 @@ export class DesignStore {
     this.setSelection([]);
   }
 
+  // ------------------------------------------------------------------------
+  // Design Variables & Reusable Styles (Color / Text Styles & Frame Modes)
+  // ------------------------------------------------------------------------
+  public getEffectiveThemeMode(page: Page, nodeId: string): VariableMode {
+    let cur: SceneNode | undefined = page.nodes[nodeId];
+    let safety = 0;
+    while (cur && safety < 128) {
+      if (cur.themeMode === 'dark' || cur.themeMode === 'light') {
+        return cur.themeMode;
+      }
+      cur = cur.parentId ? page.nodes[cur.parentId] : undefined;
+      safety++;
+    }
+    return 'light';
+  }
+
+  private syncStylesInDoc(doc: ProjectDocument): void {
+    const colorMap = new Map<string, ColorStyle>();
+    for (const cs of doc.colorStyles || []) {
+      colorMap.set(cs.id, cs);
+    }
+    const textMap = new Map<string, TextStyle>();
+    for (const ts of doc.textStyles || []) {
+      textMap.set(ts.id, ts);
+    }
+
+    for (const page of doc.pages) {
+      const reflowParents = new Set<string>();
+      for (const node of Object.values(page.nodes)) {
+        const mode = this.getEffectiveThemeMode(page, node.id);
+
+        // Sync linked fills
+        for (const fill of node.fills) {
+          if (fill.colorStyleId) {
+            const cs = colorMap.get(fill.colorStyleId);
+            if (cs) {
+              const targetHex = mode === 'dark' ? cs.darkHex : cs.lightHex;
+              fill.color = targetHex;
+              if (fill.type === 'linear' && fill.gradientStops?.[0]) {
+                fill.gradientStops[0].color = targetHex;
+              }
+            } else {
+              fill.colorStyleId = null;
+            }
+          }
+        }
+
+        // Sync linked strokes
+        for (const stroke of node.strokes) {
+          if (stroke.colorStyleId) {
+            const cs = colorMap.get(stroke.colorStyleId);
+            if (cs) {
+              stroke.color = mode === 'dark' ? cs.darkHex : cs.lightHex;
+            } else {
+              stroke.colorStyleId = null;
+            }
+          }
+        }
+
+        // Sync linked text styles
+        if (node.type === 'text' && node.textStyleId) {
+          const ts = textMap.get(node.textStyleId);
+          if (ts) {
+            node.fontFamily = ts.fontFamily;
+            node.fontSize = ts.fontSize;
+            node.fontWeight = ts.fontWeight;
+            node.lineHeight = ts.lineHeight;
+            if (ts.letterSpacing !== undefined) node.letterSpacing = ts.letterSpacing;
+            if (node.parentId) reflowParents.add(node.parentId);
+          } else {
+            node.textStyleId = null;
+          }
+        }
+      }
+      reflowParents.forEach((pid) => this.reflowAutoLayout(page, pid));
+    }
+  }
+
+  public addColorStyle(name: string, lightHex: string, darkHex?: string): string {
+    const id = createUid('cs');
+    const derivedDark = darkHex || deriveDarkModeHex(lightHex);
+    this.mutateDoc((doc) => {
+      if (!doc.colorStyles) doc.colorStyles = [];
+      doc.colorStyles.push({
+        id,
+        name: name.trim() || 'Color Style',
+        lightHex: lightHex.toUpperCase(),
+        darkHex: derivedDark.toUpperCase(),
+      });
+    });
+    return id;
+  }
+
+  public updateColorStyle(
+    styleId: string,
+    patch: Partial<Omit<ColorStyle, 'id'>>,
+    recordHistory = true
+  ): void {
+    this.mutateDoc((doc) => {
+      const list = doc.colorStyles || [];
+      const cs = list.find((s) => s.id === styleId);
+      if (!cs) return;
+      if (patch.name !== undefined) cs.name = patch.name;
+      if (patch.lightHex !== undefined) cs.lightHex = patch.lightHex.toUpperCase();
+      if (patch.darkHex !== undefined) cs.darkHex = patch.darkHex.toUpperCase();
+      this.syncStylesInDoc(doc);
+    }, recordHistory);
+  }
+
+  public deleteColorStyle(styleId: string): void {
+    this.mutateDoc((doc) => {
+      doc.colorStyles = (doc.colorStyles || []).filter((s) => s.id !== styleId);
+      this.syncStylesInDoc(doc);
+    });
+  }
+
+  public linkFillColorStyle(nodeIds: string[], styleId: string | null, fillIdx = 0): void {
+    if (nodeIds.length === 0) return;
+    this.mutateDoc((doc, page) => {
+      for (const id of nodeIds) {
+        const node = page.nodes[id];
+        if (!node) continue;
+        if (node.fills.length === 0 && styleId) {
+          node.fills.push({ type: 'solid', color: '#000000', opacity: 1, visible: true });
+        }
+        const f = node.fills[fillIdx];
+        if (!f) continue;
+        f.colorStyleId = styleId;
+      }
+      this.syncStylesInDoc(doc);
+    });
+  }
+
+  public linkStrokeColorStyle(nodeIds: string[], styleId: string | null, strokeIdx = 0): void {
+    if (nodeIds.length === 0) return;
+    this.mutateDoc((doc, page) => {
+      for (const id of nodeIds) {
+        const node = page.nodes[id];
+        if (!node || !node.strokes[strokeIdx]) continue;
+        node.strokes[strokeIdx].colorStyleId = styleId;
+      }
+      this.syncStylesInDoc(doc);
+    });
+  }
+
+  public addTextStyle(style: Omit<TextStyle, 'id'>): string {
+    const id = createUid('ts');
+    this.mutateDoc((doc) => {
+      if (!doc.textStyles) doc.textStyles = [];
+      doc.textStyles.push({
+        id,
+        ...style,
+        name: style.name.trim() || 'Text Style',
+      });
+    });
+    return id;
+  }
+
+  public updateTextStyle(
+    styleId: string,
+    patch: Partial<Omit<TextStyle, 'id'>>,
+    recordHistory = true
+  ): void {
+    this.mutateDoc((doc) => {
+      const ts = (doc.textStyles || []).find((s) => s.id === styleId);
+      if (!ts) return;
+      Object.assign(ts, patch);
+      this.syncStylesInDoc(doc);
+    }, recordHistory);
+  }
+
+  public deleteTextStyle(styleId: string): void {
+    this.mutateDoc((doc) => {
+      doc.textStyles = (doc.textStyles || []).filter((s) => s.id !== styleId);
+      this.syncStylesInDoc(doc);
+    });
+  }
+
+  public applyTextStyleToNodes(nodeIds: string[], styleId: string | null): void {
+    if (nodeIds.length === 0) return;
+    this.mutateDoc((doc, page) => {
+      for (const id of nodeIds) {
+        const node = page.nodes[id];
+        if (node && node.type === 'text') {
+          node.textStyleId = styleId;
+        }
+      }
+      this.syncStylesInDoc(doc);
+    });
+  }
+
+  public setFrameThemeMode(nodeIds: string[], mode: FrameThemeMode): void {
+    if (nodeIds.length === 0) return;
+    this.mutateDoc((doc, page) => {
+      for (const id of nodeIds) {
+        const node = page.nodes[id];
+        if (node && (node.type === 'frame' || node.type === 'component' || node.type === 'instance')) {
+          node.themeMode = mode;
+        }
+      }
+      this.syncStylesInDoc(doc);
+    });
+  }
+
+  // ------------------------------------------------------------------------
+  // Interactive Prototyping
+  // ------------------------------------------------------------------------
+  public setPrototypeStartFrame(frameId: string | null): void {
+    this.mutateDoc((_doc, page) => {
+      page.prototypeStartFrameId = frameId;
+    });
+  }
+
+  public addInteraction(nodeId: string, interaction: Omit<PrototypeInteraction, 'id'>): string {
+    const id = createUid('int');
+    this.mutateDoc((_doc, page) => {
+      const node = page.nodes[nodeId];
+      if (!node) return;
+      if (!node.interactions) node.interactions = [];
+      node.interactions.push({ id, ...interaction });
+    });
+    return id;
+  }
+
+  public updateInteraction(
+    nodeId: string,
+    interactionId: string,
+    patch: Partial<Omit<PrototypeInteraction, 'id'>>
+  ): void {
+    this.mutateDoc((_doc, page) => {
+      const node = page.nodes[nodeId];
+      if (!node || !node.interactions) return;
+      const item = node.interactions.find((i) => i.id === interactionId);
+      if (item) Object.assign(item, patch);
+    });
+  }
+
+  public removeInteraction(nodeId: string, interactionId: string): void {
+    this.mutateDoc((_doc, page) => {
+      const node = page.nodes[nodeId];
+      if (!node || !node.interactions) return;
+      node.interactions = node.interactions.filter((i) => i.id !== interactionId);
+    });
+  }
+
   public loadProject(doc: ProjectDocument): void {
     this.undoStack = [];
     this.redoStack = [];
+    if (!doc.colorStyles) doc.colorStyles = createDefaultColorStyles();
+    if (!doc.textStyles) doc.textStyles = createDefaultTextStyles();
     this.state.doc = doc;
     this.state.selectedIds = [];
     this.state.editingTextId = null;
     this.state.editingPathId = null;
+    this.state.prototypeDraft = null;
     this.state.canUndo = false;
     this.state.canRedo = false;
     this.scheduleAutosave();
@@ -1506,6 +2119,7 @@ export class DesignStore {
 
   // IndexedDB Autosave
   private scheduleAutosave(): void {
+    if (typeof window === 'undefined') return;
     if (this.saveTimer !== null) {
       window.clearTimeout(this.saveTimer);
     }
@@ -1566,4 +2180,125 @@ export async function loadProjectFromIDB(): Promise<ProjectDocument | null> {
   } catch {
     return null;
   }
+}
+
+export function applyAxisConstraint(
+  mode: 'left' | 'right' | 'left-right' | 'top' | 'bottom' | 'top-bottom' | 'center' | 'scale',
+  origPos: number,
+  origSize: number,
+  oldParentSize: number,
+  newParentSize: number
+): { pos: number; size: number } {
+  const safeOld = Math.max(1, oldParentSize);
+  switch (mode) {
+    case 'right':
+    case 'bottom': {
+      const trailing = safeOld - (origPos + origSize);
+      return { pos: newParentSize - trailing - origSize, size: origSize };
+    }
+    case 'left-right':
+    case 'top-bottom': {
+      const trailing = safeOld - (origPos + origSize);
+      return { pos: origPos, size: Math.max(1, newParentSize - origPos - trailing) };
+    }
+    case 'center': {
+      const centerOffset = origPos + origSize / 2 - safeOld / 2;
+      return { pos: newParentSize / 2 + centerOffset - origSize / 2, size: origSize };
+    }
+    case 'scale': {
+      const ratio = newParentSize / safeOld;
+      return { pos: origPos * ratio, size: Math.max(1, origSize * ratio) };
+    }
+    case 'left':
+    case 'top':
+    default:
+      return { pos: origPos, size: origSize };
+  }
+}
+
+let measureCanvasCtx: CanvasRenderingContext2D | null = null;
+export function measureTextHugSize(
+  node: SceneNode,
+  wrapWidth?: number
+): { width: number; height: number } {
+  const fontSize = node.fontSize || 16;
+  const fontWeight = node.fontWeight || 400;
+  const fontFamily = node.fontFamily || 'IBM Plex Sans';
+  const lineHeight = node.lineHeight || 1.35;
+  const lineHeightPx = fontSize * lineHeight;
+  const text = node.text || '';
+
+  if (typeof document !== 'undefined' && !measureCanvasCtx) {
+    const c = document.createElement('canvas');
+    measureCanvasCtx = c.getContext('2d');
+  }
+  const ctx = measureCanvasCtx;
+  if (!ctx) {
+    const approxLines = Math.max(1, text.split('\n').length);
+    return {
+      width: Math.max(20, Math.round(text.length * fontSize * 0.58)),
+      height: Math.max(fontSize, Math.round(approxLines * lineHeightPx)),
+    };
+  }
+  ctx.font = `${fontWeight} ${fontSize}px "${fontFamily}", system-ui, sans-serif`;
+
+  if (node.layoutSizingHorizontal === 'hug' && wrapWidth === undefined) {
+    const paragraphs = text.split('\n');
+    let maxW = 0;
+    for (const p of paragraphs) {
+      maxW = Math.max(maxW, ctx.measureText(p || ' ').width);
+    }
+    return {
+      width: Math.max(8, Math.ceil(maxW) + 2),
+      height: Math.max(Math.ceil(lineHeightPx), Math.ceil(paragraphs.length * lineHeightPx)),
+    };
+  }
+
+  const maxW = Math.max(10, wrapWidth ?? node.width);
+  const paragraphs = text.split('\n');
+  let lineCount = 0;
+  let widest = 0;
+  for (const para of paragraphs) {
+    if (para === '') {
+      lineCount += 1;
+      continue;
+    }
+    const words = para.split(' ');
+    let cur = '';
+    for (const w of words) {
+      const test = cur ? `${cur} ${w}` : w;
+      const tw = ctx.measureText(test).width;
+      if (tw <= maxW || !cur) {
+        cur = test;
+        widest = Math.max(widest, tw);
+      } else {
+        lineCount += 1;
+        cur = w;
+        widest = Math.max(widest, ctx.measureText(w).width);
+      }
+    }
+    if (cur) lineCount += 1;
+  }
+  lineCount = Math.max(1, lineCount);
+  return {
+    width: Math.max(8, Math.ceil(widest) + 2),
+    height: Math.max(Math.ceil(lineHeightPx), Math.ceil(lineCount * lineHeightPx)),
+  };
+}
+
+export function deriveDarkModeHex(lightHex: string): string {
+  const clean = lightHex.replace('#', '');
+  if (clean.length !== 6) return '#E5E7EB';
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  // Invert perceptual luminance cleanly while preserving hue tint
+  const targetLum = lum > 0.5 ? 0.14 : 0.84;
+  const factor = lum > 0.01 ? targetLum / lum : 1;
+  const nr = Math.max(18, Math.min(242, Math.round(r * factor * 255)));
+  const ng = Math.max(18, Math.min(242, Math.round(g * factor * 255)));
+  const nb = Math.max(18, Math.min(242, Math.round(b * factor * 255)));
+  const toHex = (n: number) => n.toString(16).padStart(2, '0').toUpperCase();
+  return `#${toHex(nr)}${toHex(ng)}${toHex(nb)}`;
 }

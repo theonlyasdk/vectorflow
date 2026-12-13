@@ -40,6 +40,11 @@
 }
 
 @layer base {
+  html {
+    font-size: 15px;
+    line-height: 1.3333;
+  }
+
   html,
   body,
   #root {
@@ -48,9 +53,9 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
-    font-size: 12px;
-    line-height: 16px;
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    font-size: 1rem;
+    line-height: 1.3333;
     font-weight: 400;
     background-color: var(--bg-app);
     color: var(--text-primary);
@@ -62,16 +67,25 @@
   }
 
   *:focus-visible {
-    outline: 1.5px solid var(--accent);
-    outline-offset: -1.5px;
+    outline: 0.1rem solid var(--accent);
+    outline-offset: -0.1rem;
   }
 
   input,
   select,
   textarea {
     font-family: inherit;
-    font-size: 12px;
+    font-size: 1rem;
     color: var(--text-primary);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: "Instrument Sans", "Inter", system-ui, -apple-system, sans-serif;
   }
 }
 
@@ -87,8 +101,8 @@
 }
 
 .panel-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 0.4rem;
+  height: 0.4rem;
 }
 
 .panel-scroll::-webkit-scrollbar-track {
@@ -97,7 +111,7 @@
 
 .panel-scroll::-webkit-scrollbar-thumb {
   background-color: var(--border-strong);
-  border-radius: 3px;
+  border-radius: 0.2rem;
 }
 
 /* Instant open (no fade), smooth fade close for context menus & dropdowns */
@@ -195,4 +209,13 @@
     rgba(255, 255, 255, 0.09) 50%,
     transparent 100%
   );
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
 }

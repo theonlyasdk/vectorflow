@@ -121,6 +121,7 @@ export interface AppPreferences {
   nudgeSmall: number;
   nudgeLarge: number;
   defaultPageBg: string;
+  aiEnabled: boolean;
   aiMatchPalette: boolean;
   aiAutoFitCamera: boolean;
   aiProvider: AiProviderId;
@@ -130,8 +131,8 @@ export interface AppPreferences {
 }
 
 export const DEFAULT_PREFERENCES: AppPreferences = {
-  leftWidth: 256,
-  rightWidth: 258,
+  leftWidth: 296,
+  rightWidth: 300,
   theme: 'system',
   accentColor: '#0B63F6',
   uiContrast: 0,
@@ -144,6 +145,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   nudgeSmall: 1,
   nudgeLarge: 10,
   defaultPageBg: '#E8E9EC',
+  aiEnabled: true,
   aiMatchPalette: true,
   aiAutoFitCamera: true,
   aiProvider: 'builtin',
@@ -182,8 +184,8 @@ export function loadPreferences(): AppPreferences {
           : DEFAULT_PREFERENCES.aiProvider;
       const preset = getAiProviderPreset(provider);
       return {
-        leftWidth: clampNum(p.leftWidth, 210, 380, DEFAULT_PREFERENCES.leftWidth),
-        rightWidth: clampNum(p.rightWidth, 228, 340, DEFAULT_PREFERENCES.rightWidth),
+        leftWidth: clampNum(p.leftWidth, 240, 420, DEFAULT_PREFERENCES.leftWidth),
+        rightWidth: clampNum(p.rightWidth, 260, 400, DEFAULT_PREFERENCES.rightWidth),
         theme: p.theme === 'light' || p.theme === 'dark' ? p.theme : 'system',
         accentColor:
           typeof p.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.accentColor)
@@ -202,6 +204,7 @@ export function loadPreferences(): AppPreferences {
           typeof p.defaultPageBg === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.defaultPageBg)
             ? p.defaultPageBg.toUpperCase()
             : DEFAULT_PREFERENCES.defaultPageBg,
+        aiEnabled: typeof p.aiEnabled === 'boolean' ? p.aiEnabled : DEFAULT_PREFERENCES.aiEnabled,
         aiMatchPalette: typeof p.aiMatchPalette === 'boolean' ? p.aiMatchPalette : DEFAULT_PREFERENCES.aiMatchPalette,
         aiAutoFitCamera: typeof p.aiAutoFitCamera === 'boolean' ? p.aiAutoFitCamera : DEFAULT_PREFERENCES.aiAutoFitCamera,
         aiProvider: provider,

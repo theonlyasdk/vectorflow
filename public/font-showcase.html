@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UI Font Options</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Figtree:wght@400;500;600&family=Geist:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&family=Inter:wght@400;500;600&family=Manrope:wght@400;500;600&family=Nunito+Sans:wght@400;500;600&family=Outfit:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&family=Public+Sans:wght@400;500;600&family=Rubik:wght@400;500;600&family=Sora:wght@400;500;600&family=Work+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #121316;
+        --panel: #1f2024;
+        --surface: #26282e;
+        --border: #2f323b;
+        --text: #f1f2f5;
+        --muted: #a2a7b5;
+        --accent: #2979ff;
+      }
+
+      body.light {
+        --bg: #f3f4f6;
+        --panel: #ffffff;
+        --surface: #f6f7f9;
+        --border: #dcdde3;
+        --text: #141518;
+        --muted: #5c606c;
+        --accent: #0b63f6;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 32px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Inter", system-ui, -apple-system, sans-serif;
+        font-size: 14px;
+        line-height: 20px;
+      }
+
+      .container {
+        max-width: 1360px;
+        margin: 0 auto;
+      }
+
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 24px;
+      }
+
+      .header-title {
+        margin: 0;
+        font-size: 20px;
+        line-height: 28px;
+        font-weight: 600;
+      }
+
+      .theme-btn {
+        height: 34px;
+        padding: 0 14px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--panel);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+        gap: 16px;
+      }
+
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .card-name {
+        font-size: 13px;
+        line-height: 18px;
+        font-weight: 500;
+        color: var(--muted);
+      }
+
+      .card-heading {
+        font-size: 20px;
+        line-height: 26px;
+        font-weight: 600;
+        color: var(--text);
+      }
+
+      .card-body {
+        font-size: 14px;
+        line-height: 20px;
+        font-weight: 400;
+        color: var(--muted);
+      }
+
+      .card-ui {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding-top: 4px;
+      }
+
+      .ui-btn-primary {
+        height: 32px;
+        padding: 0 14px;
+        border-radius: 8px;
+        border: none;
+        background: var(--accent);
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 13px;
+        line-height: 18px;
+        font-weight: 500;
+      }
+
+      .ui-btn-secondary {
+        height: 32px;
+        padding: 0 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        font-family: inherit;
+        font-size: 13px;
+        line-height: 18px;
+        font-weight: 500;
+      }
+
+      .ui-num {
+        margin-left: auto;
+        font-size: 13px;
+        line-height: 18px;
+        font-weight: 500;
+        color: var(--text);
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1 class="header-title">UI Font Options</h1>
+        <button id="themeToggle" class="theme-btn" type="button">Light Mode</button>
+      </div>
+      <div id="grid" class="grid"></div>
+    </div>
+
+    <script>
+      const FONTS = [
+        { name: 'IBM Plex Sans', family: '"IBM Plex Sans", system-ui, sans-serif' },
+        { name: 'Inter', family: '"Inter", system-ui, sans-serif' },
+        { name: 'Geist', family: '"Geist", system-ui, sans-serif' },
+        { name: 'DM Sans', family: '"DM Sans", system-ui, sans-serif' },
+        { name: 'Plus Jakarta Sans', family: '"Plus Jakarta Sans", system-ui, sans-serif' },
+        { name: 'Instrument Sans', family: '"Instrument Sans", system-ui, sans-serif' },
+        { name: 'Figtree', family: '"Figtree", system-ui, sans-serif' },
+        { name: 'Public Sans', family: '"Public Sans", system-ui, sans-serif' },
+        { name: 'Manrope', family: '"Manrope", system-ui, sans-serif' },
+        { name: 'Outfit', family: '"Outfit", system-ui, sans-serif' },
+        { name: 'Rubik', family: '"Rubik", system-ui, sans-serif' },
+        { name: 'Work Sans', family: '"Work Sans", system-ui, sans-serif' },
+        { name: 'Nunito Sans', family: '"Nunito Sans", system-ui, sans-serif' },
+        { name: 'Sora', family: '"Sora", system-ui, sans-serif' },
+        { name: 'System UI', family: 'system-ui, -apple-system, "Segoe UI", sans-serif' },
+      ];
+
+      const grid = document.getElementById('grid');
+      for (const font of FONTS) {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.style.fontFamily = font.family;
+        card.innerHTML = `
+          <div class="card-name">${font.name}</div>
+          <div class="card-heading">VectorFlow Studio</div>
+          <div class="card-body">Layers, frames, and crisp vector paths.</div>
+          <div class="card-ui">
+            <button class="ui-btn-primary" type="button">Export</button>
+            <button class="ui-btn-secondary" type="button">Settings</button>
+            <span class="ui-num">1920 × 1080</span>
+          </div>
+        `;
+        grid.appendChild(card);
+      }
+
+      const btn = document.getElementById('themeToggle');
+      btn.addEventListener('click', () => {
+        const isLight = document.body.classList.toggle('light');
+        btn.textContent = isLight ? 'Dark Mode' : 'Light Mode';
+      });
+    </script>
+  </body>
+</html>

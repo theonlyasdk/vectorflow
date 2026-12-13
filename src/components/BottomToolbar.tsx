@@ -248,7 +248,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
         ref={assignRootRefs}
         onPointerDown={(e) => e.stopPropagation()}
         /* Concentric radius formula: inner items are 44px circles (r_inner = 22px) + padding 8px (p-2) => outer radius = 30px */
-        className={`relative pointer-events-auto flex items-center border border-[var(--border-hairline)] shadow-[var(--shadow-float)] p-2 rounded-[30px] gap-1 max-w-full transition-[background-color,backdrop-filter] duration-150 ${
+        className={`relative pointer-events-auto flex items-center border border-[var(--border-hairline)] shadow-[var(--shadow-float)] p-2 rounded-[1.875rem] gap-1 max-w-full transition-[background-color,backdrop-filter] duration-150 ${
           isLayerUnderToolbar
             ? 'bg-[var(--bg-panel)]/72 backdrop-blur-md'
             : 'bg-[var(--bg-panel)]'
@@ -289,12 +289,12 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
             }}
             className="w-5 h-11 -ml-0.5 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors duration-120"
           >
-            <ChevronDown size={13} strokeWidth={2} />
+            <ChevronDown className="w-[0.9rem] h-[0.9rem]" strokeWidth={2} />
           </button>
 
           {visibleMenu === 'select' && (
             <div
-              className={`absolute bottom-[calc(100%+12px)] left-0 w-48 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[10px] py-1.5 z-40 ${
+              className={`absolute bottom-[calc(100%+12px)] left-0 w-48 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.8333em] py-1.5 z-40 ${
                 isClosing ? 'menu-closing' : 'menu-open'
               }`}
             >
@@ -307,7 +307,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
                     store.setTool(s.tool);
                     closeMenu();
                   }}
-                  className={`w-full h-8 px-3 flex items-center justify-between text-[12px] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white ${
+                  className={`w-full h-8 px-3 flex items-center justify-between text-[1rem] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white ${
                     activeTool === s.tool ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'
                   }`}
                 >
@@ -315,7 +315,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
                     {s.renderIcon(MENU_ICON_PROPS)}
                     <span>{s.label}</span>
                   </span>
-                  <span className="font-mono-num text-[10.5px] text-[var(--text-muted)]">
+                  <span className="font-mono-num text-[0.875rem] text-[var(--text-muted)]">
                     {formatShortcutDisplay(shortcuts.find((b) => b.id === s.shortcutId)?.keys || '')}
                   </span>
                 </button>
@@ -347,12 +347,12 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
             }}
             className="w-5 h-11 -ml-0.5 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors duration-120"
           >
-            <ChevronDown size={13} strokeWidth={2} />
+            <ChevronDown className="w-[0.9rem] h-[0.9rem]" strokeWidth={2} />
           </button>
 
           {visibleMenu === 'frame' && (
             <div
-              className={`absolute bottom-[calc(100%+12px)] left-0 w-56 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[10px] py-1.5 z-40 ${
+              className={`absolute bottom-[calc(100%+12px)] left-0 w-56 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.8333em] py-1.5 z-40 ${
                 isClosing ? 'menu-closing' : 'menu-open'
               }`}
             >
@@ -361,13 +361,13 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
                   key={p.name}
                   type="button"
                   onClick={() => insertPresetFrame(p.name, p.width, p.height)}
-                  className="w-full h-8 px-3 flex items-center justify-between gap-2 text-[12px] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white text-[var(--text-primary)]"
+                  className="w-full h-8 px-3 flex items-center justify-between gap-2 text-[1rem] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white text-[var(--text-primary)]"
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <Frame {...MENU_ICON_PROPS} className="text-[var(--text-secondary)] shrink-0" />
                     <span className="truncate">{p.name}</span>
                   </span>
-                  <span className="font-mono-num text-[10.5px] text-[var(--text-muted)] shrink-0">
+                  <span className="font-mono-num text-[0.875rem] text-[var(--text-muted)] shrink-0">
                     {p.width}×{p.height}
                   </span>
                 </button>
@@ -399,12 +399,12 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
             }}
             className="w-5 h-11 -ml-0.5 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors duration-120"
           >
-            <ChevronDown size={13} strokeWidth={2} />
+            <ChevronDown className="w-[0.9rem] h-[0.9rem]" strokeWidth={2} />
           </button>
 
           {visibleMenu === 'shape' && (
             <div
-              className={`absolute bottom-[calc(100%+12px)] left-0 w-48 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[10px] py-1.5 z-40 ${
+              className={`absolute bottom-[calc(100%+12px)] left-0 w-48 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.8333em] py-1.5 z-40 ${
                 isClosing ? 'menu-closing' : 'menu-open'
               }`}
             >
@@ -417,7 +417,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
                     store.setTool(s.tool);
                     closeMenu();
                   }}
-                  className={`w-full h-8 px-3 flex items-center justify-between text-[12px] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white ${
+                  className={`w-full h-8 px-3 flex items-center justify-between text-[1rem] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white ${
                     activeTool === s.tool ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'
                   }`}
                 >
@@ -426,7 +426,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
                     <span>{s.label}</span>
                   </span>
                   {s.shortcutId && (
-                    <span className="font-mono-num text-[10.5px] text-[var(--text-muted)]">
+                    <span className="font-mono-num text-[0.875rem] text-[var(--text-muted)]">
                       {formatShortcutDisplay(shortcuts.find((b) => b.id === s.shortcutId)?.keys || '')}
                     </span>
                   )}

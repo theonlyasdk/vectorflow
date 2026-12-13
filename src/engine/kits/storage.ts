@@ -1,0 +1,225 @@
+import type { FillStyle, SceneNode, StrokeStyle } from '../types.ts';
+import { CUSTOM_KITS_STORAGE_KEY, CUSTOM_KIT_TOKENS_STORAGE_KEY, KitColorToken, KitDefinition, KitItemDefinition, KitNodeBlueprint, M3 } from './types';
+import { MATERIAL_3_KIT } from './material3';
+import { MATERIAL_2_KIT } from './material2';
+import { WIREFRAME_KIT } from './wireframe';
+export const BUILTIN_KITS: KitDefinition[] = [MATERIAL_3_KIT, MATERIAL_2_KIT, WIREFRAME_KIT];
+
+function loadTokenOverrides(): Record<string, KitColorToken[]> {
+  try {
+    const raw = localStorage.getItem(CUSTOM_KIT_TOKENS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, KitColorToken[]>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function applyTokenOverrides(kits: KitDefinition[]): KitDefinition[] {
+  const overrides = loadTokenOverrides();
+  return kits.map((k) =>
+    Array.isArray(overrides[k.id]) ? { ...k, tokens: overrides[k.id] } : { ...k }
+  );
+}
+
+export function loadAllKits(): KitDefinition[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_KITS_STORAGE_KEY);
+    if (!raw) return applyTokenOverrides(BUILTIN_KITS);
+    const custom = JSON.parse(raw) as KitDefinition[];
+    if (!Array.isArray(custom)) return applyTokenOverrides(BUILTIN_KITS);
+    return applyTokenOverrides([...BUILTIN_KITS, ...custom]);
+  } catch {
+    return applyTokenOverrides(BUILTIN_KITS);
+  }
+}
+
+export function saveCustomKit(kit: KitDefinition): KitDefinition[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_KITS_STORAGE_KEY);
+    const existing: KitDefinition[] = raw ? (JSON.parse(raw) as KitDefinition[]) : [];
+    const filtered = existing.filter((k) => k.id !== kit.id);
+    const updated = [...filtered, kit];
+    localStorage.setItem(CUSTOM_KITS_STORAGE_KEY, JSON.stringify(updated));
+    return applyTokenOverrides([...BUILTIN_KITS, ...updated]);
+  } catch {
+    return applyTokenOverrides(BUILTIN_KITS);
+  }
+}
+
+export function saveKitTokens(kitId: string, tokens: KitColorToken[]): KitDefinition[] {
+  try {
+    const overrides = loadTokenOverrides();
+    overrides[kitId] = tokens.map((t) => ({ ...t }));
+    localStorage.setItem(CUSTOM_KIT_TOKENS_STORAGE_KEY, JSON.stringify(overrides));
+  } catch {
+    // ignore storage quota errors
+  }
+  return loadAllKits();
+}
+
+function mixHex(hexA: string, hexB: string, t: number): string {
+  const parse = (h: string) => {
+    const clean = h.replace('#', '');
+    return [
+      parseInt(clean.slice(0, 2) || '00', 16),
+      parseInt(clean.slice(2, 4) || '00', 16),
+      parseInt(clean.slice(4, 6) || '00', 16),
+    ];
+  };
+  const [r1, g1, b1] = parse(hexA);
+  const [r2, g2, b2] = parse(hexB);
+  const toHex = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0').toUpperCase();
+  return `#${toHex(r1 + (r2 - r1) * t)}${toHex(g1 + (g2 - g1) * t)}${toHex(b1 + (b2 - b1) * t)}`;
+}
+
+/**
+ * Build a hex-to-hex remap dictionary from a Kit's baseline tokens to its live customized tokens
+ * so theme palette updates immediately reflect inside kit previews and dropped components.
+ */
+export function buildKitColorRemap(
+  tokens?: KitColorToken[],
+  baseTokens?: KitColorToken[]
+): Record<string, string> | undefined {
+  if (!tokens || tokens.length === 0) return undefined;
+  const base = baseTokens && baseTokens.length > 0 ? baseTokens : MATERIAL_3_KIT.tokens;
+  const map: Record<string, string> = {};
+  const byRole = new Map<string, string>();
+  for (let i = 0; i < Math.min(base.length, tokens.length); i++) {
+    const bHex = base[i].hex.toUpperCase();
+    const cHex = tokens[i].hex.toUpperCase();
+    byRole.set(base[i].role, cHex);
+    if (bHex !== cHex) {
+      map[bHex] = cHex;
+    }
+  }
+  if (Object.keys(map).length === 0) return undefined;
+
+  // Derived Botanical Sage shades -> dynamically track live palette roles
+  const primary = byRole.get('primary');
+  const primarySoft = byRole.get('primary-soft');
+  const surface = byRole.get('surface');
+  const outline = byRole.get('outline');
+  const error = byRole.get('error');
+
+  if (primary && primary !== M3.primary.toUpperCase()) {
+    map[M3.mediaMoss.toUpperCase()] = mixHex(primary, '#FFFFFF', 0.14);
+    map[M3.tooltipBg.toUpperCase()] = mixHex(primary, '#191C18', 0.55);
+  }
+  if (primarySoft && primarySoft !== M3.primarySoft.toUpperCase()) {
+    map[M3.snackbarAction.toUpperCase()] = mixHex(primarySoft, '#FFFFFF', 0.25);
+  }
+  if (error && error !== M3.error.toUpperCase()) {
+    map[M3.errorDark.toUpperCase()] = mixHex(error, '#000000', 0.28);
+  }
+  if ((surface && surface !== M3.surface.toUpperCase()) || (outline && outline !== M3.outline.toUpperCase())) {
+    map[M3.outlineVariant.toUpperCase()] = mixHex(
+      surface || M3.surface,
+      outline || M3.outline,
+      0.38
+    );
+  }
+  const surfaceToken = tokens.find((t) => t.role === 'surface');
+  if (surfaceToken && surface && surface !== M3.surface.toUpperCase()) {
+    map[M3.onSurface.toUpperCase()] = surfaceToken.onHex;
+    map[M3.onSurfaceVariant.toUpperCase()] = mixHex(surfaceToken.onHex, surfaceToken.hex, 0.28);
+  }
+  return map;
+}
+
+function remapHex(hex: string, colorMap?: Record<string, string>): string {
+  if (!colorMap) return hex;
+  return colorMap[hex.toUpperCase()] || hex;
+}
+
+/**
+ * Instantiate a pure JSON KitItemDefinition into real SceneNodes ready to insert into any Page.
+ */
+export function instantiateKitItem(
+  item: KitItemDefinition,
+  worldX: number,
+  worldY: number,
+  makeId: () => string,
+  colorMap?: Record<string, string>
+): { rootId: string; nodes: SceneNode[] } {
+  const collected: SceneNode[] = [];
+
+  const buildNode = (bp: KitNodeBlueprint, parentId: string | null, isRoot: boolean): string => {
+    const id = makeId();
+    const childIds: string[] = [];
+    const fills: FillStyle[] = bp.fills
+      ? (JSON.parse(JSON.stringify(bp.fills)) as FillStyle[]).map((f) => ({
+          ...f,
+          color: remapHex(f.color, colorMap),
+          gradientStops: f.gradientStops?.map((gs) => ({
+            ...gs,
+            color: remapHex(gs.color, colorMap),
+          })),
+        }))
+      : [];
+    const strokes: StrokeStyle[] = bp.strokes
+      ? (JSON.parse(JSON.stringify(bp.strokes)) as StrokeStyle[]).map((s) => ({
+          ...s,
+          color: remapHex(s.color, colorMap),
+        }))
+      : [];
+
+    const node: SceneNode = {
+      id,
+      type: bp.type,
+      name: bp.name,
+      parentId,
+      children: childIds,
+      x: isRoot ? Math.round(worldX - item.width / 2) : bp.x,
+      y: isRoot ? Math.round(worldY - item.height / 2) : bp.y,
+      width: bp.width,
+      height: bp.height,
+      rotation: bp.rotation ?? 0,
+      opacity: bp.opacity ?? 1,
+      visible: true,
+      locked: false,
+      blendMode: 'source-over',
+      fills,
+      strokes,
+      shadows: bp.shadow ? [{ ...bp.shadow }] : undefined,
+      cornerRadius: bp.cornerRadius ?? 0,
+      clipContent: bp.clipContent,
+      sides: bp.sides,
+      innerRadius: bp.innerRadius,
+      points: bp.points ? JSON.parse(JSON.stringify(bp.points)) : undefined,
+      closed: bp.closed,
+      text: bp.text,
+      fontFamily: bp.fontFamily,
+      fontSize: bp.fontSize,
+      fontWeight: bp.fontWeight,
+      lineHeight: bp.lineHeight,
+      letterSpacing: bp.letterSpacing,
+      textAlign: bp.textAlign,
+      textVerticalAlign: bp.textVerticalAlign,
+      autoLayout: bp.autoLayout ? { ...bp.autoLayout } : undefined,
+    };
+    collected.push(node);
+    if (bp.children && bp.children.length > 0) {
+      for (const childBp of bp.children) {
+        childIds.push(buildNode(childBp, id, false));
+      }
+    }
+    return id;
+  };
+
+  const rootId = buildNode(item.root, null, true);
+  return { rootId, nodes: collected };
+}
+
+export function exportKitAsJson(kit: KitDefinition): void {
+  const blob = new Blob([JSON.stringify(kit, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${kit.id}.kit.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

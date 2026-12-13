@@ -5,10 +5,13 @@ import {
   DEFAULT_AUTO_LAYOUT,
   DEFAULT_IMAGE_ADJUSTMENTS,
   DropShadowEffect,
+  FrameThemeMode,
+  LayoutSizing,
   SceneNode,
   StrokeAlign,
 } from '../engine/types';
 import { KitColorToken } from '../engine/kits';
+import { splitImageByGrid, splitImageByTransparency } from '../engine/imageSplitter';
 import { NumberField } from './NumberField';
 import {
   ColorPickerPopover,
@@ -17,6 +20,12 @@ import {
   InlineShadowEditor,
   SlidingSegmentedControl,
 } from './Controls';
+import {
+  ConstraintsEditor,
+  DevInspectPanel,
+  LocalStylesSection,
+  PrototypeInspector,
+} from './InspectorTabs';
 import {
   IconAlignBottom,
   IconAlignCenterH,
@@ -29,6 +38,7 @@ import {
   IconBoolIntersect,
   IconBoolSubtract,
   IconBoolUnion,
+  IconCode,
   IconComponent,
   IconCorner,
   IconDistributeH,
@@ -41,6 +51,7 @@ import {
   IconImageSparkle,
   IconInstance,
   IconMinus,
+  IconPlay,
   IconPlus,
   IconRotate,
   IconShadow,
@@ -51,6 +62,8 @@ import {
   IconTextVAlignBottom,
   IconTextVAlignMiddle,
   IconTextVAlignTop,
+  IconVariable,
+  IconWrap,
 } from './Icons';
 
 interface RightPanelProps {
@@ -59,6 +72,7 @@ interface RightPanelProps {
   width: number;
   onResizeWidth: (w: number) => void;
   onOpenExport: () => void;
+  onPlayPrototype?: () => void;
   onModifyWithAi?: () => void;
   onEditImageWithAi?: () => void;
   kitTokens?: KitColorToken[];
@@ -124,16 +138,18 @@ function mutateNodeShadows(
 
 export const RightPanel: React.FC<RightPanelProps> = ({
   store,
+  version,
   width,
   onResizeWidth,
   onOpenExport,
+  onPlayPrototype,
   onModifyWithAi,
   onEditImageWithAi,
   kitTokens,
   isOverlay,
 }) => {
   const [popover, setPopover] = useState<ActivePopover>(null);
-  const [expandedShadowIdx, setExpandedShadowIdx] = useState<number | null>(0);
+  const [expandedShadowIdx, setExpandedShadowIdx] = useState<number | null>(null);
   const panelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -154,6 +170,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
     };
   }, [popover]);
 
+  const doc = store.state.doc;
   const page = store.getActivePage();
   const selIds = store.state.selectedIds;
   const selectedNodes = selIds
@@ -161,6 +178,17 @@ export const RightPanel: React.FC<RightPanelProps> = ({
     .filter((n): n is SceneNode => Boolean(n));
 
   const primary = selectedNodes[0] || null;
+  const primaryParent = primary?.parentId ? page.nodes[primary.parentId] || null : null;
+  const inAutoLayoutParent = Boolean(primaryParent?.autoLayout && primaryParent.autoLayout.mode !== 'none');
+  const inNonAutoLayoutFrame = Boolean(
+    primaryParent &&
+      (primaryParent.type === 'frame' || primaryParent.type === 'component') &&
+      (!primaryParent.autoLayout || primaryParent.autoLayout.mode === 'none')
+  );
+  const isSelfAutoLayout = Boolean(primary?.autoLayout && primary.autoLayout.mode !== 'none');
+  const inspectorTab = store.state.inspectorTab;
+  const colorStyles = doc.colorStyles || [];
+  const textStyles = doc.textStyles || [];
 
   const openPop = (kind: NonNullable<ActivePopover>['kind'], el: HTMLElement, index = 0) => {
     if (popover?.kind === kind && (popover.index ?? 0) === index) {
@@ -192,11 +220,13 @@ export const RightPanel: React.FC<RightPanelProps> = ({
 
   const popRightOffset = (isOverlay ? 276 : width) + 8;
 
+  const tabIndex = inspectorTab === 'design' ? 0 : inspectorTab === 'prototype' ? 1 : 2;
+
   return (
     <aside
       ref={panelRef}
-      style={{ width: isOverlay ? 276 : width }}
-      className={`relative h-full bg-[var(--bg-panel)] border-l border-[var(--border-hairline)] flex flex-col shrink-0 overflow-y-auto panel-scroll ${
+      style={{ width: isOverlay ? '19rem' : width }}
+      className={`relative h-full bg-[var(--bg-panel)] border-l border-[var(--border-hairline)] flex flex-col shrink-0 overflow-hidden ${
         isOverlay ? 'shadow-[var(--shadow-float)]' : ''
       }`}
     >
@@ -207,59 +237,109 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         />
       )}
 
-      {/* No selection: Canvas Background & Grid only */}
+      {/* Top Inspector Mode Tabs: Design | Prototype | Inspect */}
+      <div className="relative flex items-center h-9 border-b border-[var(--border-hairline)] shrink-0">
+        <span
+          aria-hidden="true"
+          style={{ transform: `translateX(${tabIndex * 100}%)` }}
+          className="absolute bottom-0 left-0 w-1/3 h-[2px] bg-[var(--accent)] pointer-events-none transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        />
+        {(
+          [
+            { id: 'design', label: 'Design' },
+            { id: 'prototype', label: 'Prototype' },
+            { id: 'inspect', label: 'Inspect' },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => store.setInspectorTab(t.id)}
+            className={`flex-1 h-full flex items-center justify-center text-[0.9167rem] font-medium transition-colors duration-100 ${
+              inspectorTab === t.id
+                ? 'text-[var(--text-primary)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="flex-1 overflow-y-auto panel-scroll flex flex-col min-h-0">
+      {inspectorTab === 'prototype' && (
+        <PrototypeInspector
+          store={store}
+          primary={primary}
+          onPlayPrototype={() => onPlayPrototype?.()}
+        />
+      )}
+
+      {inspectorTab === 'inspect' && (
+        <DevInspectPanel store={store} version={version} primary={primary} />
+      )}
+
+      {inspectorTab === 'design' && (
+      <>
+      {/* No selection: Canvas Background, Grid & Local Styles */}
       {selectedNodes.length === 0 && (
         <>
-          <div className="p-2.5 flex items-center gap-1.5">
-            <button
-              type="button"
-              title="Canvas Background"
-              onPointerDown={(e) => {
-                if (e.button !== 0) return;
-                e.preventDefault();
-                e.stopPropagation();
-                openPop('canvasBg', e.currentTarget);
-              }}
-              style={{ backgroundColor: page.background || '#E8E9EC' }}
-              className="w-7 h-7 rounded-[4px] border border-[var(--border-hairline)] hover:border-[var(--accent)] cursor-pointer shrink-0"
-            />
-            <input
-              type="text"
-              value={(page.background || '#E8E9EC').toUpperCase()}
-              onChange={(e) => {
-                const v = e.target.value;
-                if (/^#[0-9a-fA-F]{6}$/.test(v)) {
-                  store.mutateDoc((_d, p) => {
-                    p.background = v;
-                  });
-                }
-              }}
-              className="flex-1 min-w-0 h-7 px-2 rounded-[4px] bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-hairline)] font-mono-num text-[11px] outline-none"
-            />
-            <button
-              type="button"
-              title="Toggle Pixel Grid"
-              onClick={() => {
-                store.state.showGrid = !store.state.showGrid;
-                store.emit(true);
-              }}
-              className={`w-7 h-7 rounded-[4px] flex items-center justify-center border transition-colors ${
-                store.state.showGrid
-                  ? 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]'
-                  : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
-              }`}
-            >
-              <IconGrid />
-            </button>
+          <div className="p-2.5 space-y-1.5">
+            <div className="text-[0.875rem] font-medium text-[var(--text-secondary)]">Canvas</div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                title="Canvas Background"
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  openPop('canvasBg', e.currentTarget);
+                }}
+                style={{ backgroundColor: page.background || '#E8E9EC' }}
+                className="w-7 h-7 rounded-[0.3333em] border border-[var(--border-hairline)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+              />
+              <input
+                type="text"
+                aria-label="Canvas Background Hex"
+                value={(page.background || '#E8E9EC').toUpperCase()}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+                    store.mutateDoc((_d, p) => {
+                      p.background = v;
+                    });
+                  }
+                }}
+                className="flex-1 min-w-0 h-7 px-2 rounded-[0.3333em] bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-hairline)] font-mono-num text-[0.9167rem] outline-none"
+              />
+              <button
+                type="button"
+                title="Toggle Pixel Grid"
+                onClick={() => {
+                  store.state.showGrid = !store.state.showGrid;
+                  store.emit(true);
+                }}
+                className={`w-7 h-7 rounded-[0.3333em] flex items-center justify-center transition-colors ${
+                  store.state.showGrid
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
+                }`}
+              >
+                <IconGrid />
+              </button>
+            </div>
           </div>
 
           <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
+
+          <LocalStylesSection store={store} />
 
           <div className="p-2.5">
             <button
               type="button"
               onClick={onOpenExport}
-              className="w-full h-7 rounded-[5px] flex items-center justify-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[11px] font-medium"
+              className="w-full h-7 rounded-[0.4167em] flex items-center justify-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[0.9167rem] font-medium"
             >
               <IconExport />
               <span>Export Page</span>
@@ -299,13 +379,13 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           {onModifyWithAi && (
             <>
               <div className="px-2.5 py-2 flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-[var(--text-secondary)] truncate">
+                <span className="text-[0.9167rem] font-medium text-[var(--text-secondary)] truncate">
                   {selectedNodes.length > 1 ? `${selectedNodes.length} layers` : primary.name}
                 </span>
                 <button
                   type="button"
                   onClick={onModifyWithAi}
-                  className="h-6 px-2 rounded-[5px] flex items-center gap-1 bg-[var(--accent-soft)] hover:bg-[var(--accent)] text-[var(--accent)] hover:text-white text-[11px] font-medium shrink-0 transition-colors duration-100"
+                  className="h-6 px-2 rounded-[0.4167em] flex items-center gap-1 bg-[var(--accent-soft)] hover:bg-[var(--accent)] text-[var(--accent)] hover:text-white text-[0.9167rem] font-medium shrink-0 transition-colors duration-100"
                 >
                   <IconSparkles />
                   <span>Modify with AI</span>
@@ -335,16 +415,16 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 title="Width"
                 min={1}
                 value={primary.width}
-                onChange={(v) => store.updateNodes(selIds, (n) => { n.width = Math.max(1, v); }, false)}
-                onCommit={(v) => store.updateNodes(selIds, (n) => { n.width = Math.max(1, v); }, true)}
+                onChange={(v) => store.resizeNodesWithConstraints(selIds, Math.max(1, v), null, false)}
+                onCommit={(v) => store.resizeNodesWithConstraints(selIds, Math.max(1, v), null, true)}
               />
               <NumberField
                 prefix="H"
                 title="Height"
                 min={1}
                 value={primary.height}
-                onChange={(v) => store.updateNodes(selIds, (n) => { n.height = Math.max(1, v); }, false)}
-                onCommit={(v) => store.updateNodes(selIds, (n) => { n.height = Math.max(1, v); }, true)}
+                onChange={(v) => store.resizeNodesWithConstraints(selIds, null, Math.max(1, v), false)}
+                onCommit={(v) => store.resizeNodesWithConstraints(selIds, null, Math.max(1, v), true)}
               />
               <NumberField
                 prefix={<IconRotate />}
@@ -398,20 +478,90 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               </div>
             )}
 
-            {(primary.type === 'frame' || primary.type === 'component') && (
-              <div className="pt-1">
-                <CustomCheckbox
-                  checked={Boolean(primary.clipContent)}
-                  onChange={(checked) =>
-                    store.updateNodes(selIds, (n) => {
-                      n.clipContent = checked;
-                    })
-                  }
-                  label="Clip content"
-                />
+            {(primary.type === 'frame' || primary.type === 'component' || primary.type === 'instance') && (
+              <div className="pt-1 space-y-2">
+                {primary.type !== 'instance' && (
+                  <CustomCheckbox
+                    checked={Boolean(primary.clipContent)}
+                    onChange={(checked) =>
+                      store.updateNodes(selIds, (n) => {
+                        n.clipContent = checked;
+                      })
+                    }
+                    label="Clip content"
+                  />
+                )}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[0.9167rem] text-[var(--text-secondary)]">Mode</span>
+                  <SlidingSegmentedControl<FrameThemeMode>
+                    size="sm"
+                    value={primary.themeMode || 'auto'}
+                    options={[
+                      { value: 'auto', label: 'Auto' },
+                      { value: 'light', label: 'Light' },
+                      { value: 'dark', label: 'Dark' },
+                    ]}
+                    onChange={(mode) => store.setFrameThemeMode(selIds, mode)}
+                    className="w-36"
+                  />
+                </div>
+              </div>
+            )}
+
+            {(inAutoLayoutParent || isSelfAutoLayout) && (
+              <div className="pt-1.5 grid grid-cols-2 gap-1.5">
+                <div className="space-y-0.5">
+                  <span className="text-[0.8333rem] text-[var(--text-muted)]">W Sizing</span>
+                  <CustomSelect<LayoutSizing>
+                    value={primary.layoutSizingHorizontal || 'fixed'}
+                    options={[
+                      { value: 'fixed', label: 'Fixed' },
+                      ...(isSelfAutoLayout || primary.type === 'text' ? [{ value: 'hug' as const, label: 'Hug' }] : []),
+                      ...(inAutoLayoutParent ? [{ value: 'fill' as const, label: 'Fill' }] : []),
+                    ]}
+                    onChange={(val) =>
+                      store.updateNodes(selIds, (n) => {
+                        n.layoutSizingHorizontal = val;
+                      })
+                    }
+                    title="Horizontal Resizing"
+                  />
+                </div>
+                <div className="space-y-0.5">
+                  <span className="text-[0.8333rem] text-[var(--text-muted)]">H Sizing</span>
+                  <CustomSelect<LayoutSizing>
+                    value={primary.layoutSizingVertical || 'fixed'}
+                    options={[
+                      { value: 'fixed', label: 'Fixed' },
+                      ...(isSelfAutoLayout || primary.type === 'text' ? [{ value: 'hug' as const, label: 'Hug' }] : []),
+                      ...(inAutoLayoutParent ? [{ value: 'fill' as const, label: 'Fill' }] : []),
+                    ]}
+                    onChange={(val) =>
+                      store.updateNodes(selIds, (n) => {
+                        n.layoutSizingVertical = val;
+                      })
+                    }
+                    title="Vertical Resizing"
+                  />
+                </div>
               </div>
             )}
           </div>
+          <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
+        </>
+      )}
+
+      {/* Frame Constraints (when child of non-Auto-Layout frame/component) */}
+      {primary && inNonAutoLayoutFrame && (
+        <>
+          <ConstraintsEditor
+            constraints={primary.constraints}
+            onChange={(next) =>
+              store.updateNodes(selIds, (n) => {
+                n.constraints = next;
+              })
+            }
+          />
           <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
         </>
       )}
@@ -421,9 +571,12 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         <>
           <div className="p-2.5 space-y-2">
             <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[0.875rem] font-medium text-[var(--text-secondary)]">
+                Auto Layout
+              </span>
               <div className="flex items-center gap-1">
                 <IconBtn
-                  title="Auto Layout Horizontal"
+                  title="Horizontal Layout"
                   active={primary.autoLayout?.mode === 'horizontal'}
                   onClick={() =>
                     store.updateNodes(selIds, (n) => {
@@ -438,7 +591,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                   <IconAutoLayout />
                 </IconBtn>
                 <IconBtn
-                  title="Auto Layout Vertical"
+                  title="Vertical Layout"
                   active={primary.autoLayout?.mode === 'vertical'}
                   onClick={() =>
                     store.updateNodes(selIds, (n) => {
@@ -452,116 +605,195 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 >
                   <IconAutoLayout className="rotate-90" />
                 </IconBtn>
+                {primary.autoLayout && primary.autoLayout.mode !== 'none' && (
+                  <IconBtn
+                    title="Wrap Items (flex-wrap)"
+                    active={Boolean(primary.autoLayout.wrap)}
+                    onClick={() =>
+                      store.updateNodes(selIds, (n) => {
+                        if (n.autoLayout) {
+                          n.autoLayout.wrap = !n.autoLayout.wrap;
+                        }
+                      })
+                    }
+                  >
+                    <IconWrap />
+                  </IconBtn>
+                )}
               </div>
-              {primary.autoLayout && primary.autoLayout.mode !== 'none' && (
-                <CustomSelect
-                  value={primary.autoLayout.primaryAlign}
-                  options={AL_ALIGN_OPTIONS}
-                  onChange={(val) =>
-                    store.updateNodes(selIds, (n) => {
-                      if (n.autoLayout) {
-                        n.autoLayout.primaryAlign = val as typeof n.autoLayout.primaryAlign;
-                      }
-                    })
-                  }
-                  title="Primary Alignment"
-                  align="right"
-                  className="w-24"
-                />
-              )}
             </div>
+            {primary.autoLayout && primary.autoLayout.mode !== 'none' && (
+              <CustomSelect
+                value={primary.autoLayout.primaryAlign}
+                options={AL_ALIGN_OPTIONS}
+                onChange={(val) =>
+                  store.updateNodes(selIds, (n) => {
+                    if (n.autoLayout) {
+                      n.autoLayout.primaryAlign = val as typeof n.autoLayout.primaryAlign;
+                    }
+                  })
+                }
+                title="Primary Alignment"
+              />
+            )}
 
             {primary.autoLayout && primary.autoLayout.mode !== 'none' && (
-              <div className="grid grid-cols-3 gap-1">
-                <NumberField
-                  prefix="G"
-                  title="Gap"
-                  min={0}
-                  value={primary.autoLayout.gap}
-                  onChange={(v) =>
-                    store.updateNodes(selIds, (n) => { if (n.autoLayout) n.autoLayout.gap = v; }, false)
-                  }
-                  onCommit={(v) =>
-                    store.updateNodes(selIds, (n) => { if (n.autoLayout) n.autoLayout.gap = v; }, true)
-                  }
-                />
-                <NumberField
-                  prefix="PX"
-                  title="Horizontal Padding"
-                  min={0}
-                  value={primary.autoLayout.paddingLeft}
-                  onChange={(v) =>
-                    store.updateNodes(
-                      selIds,
-                      (n) => {
-                        if (n.autoLayout) {
-                          n.autoLayout.paddingLeft = v;
-                          n.autoLayout.paddingRight = v;
-                        }
-                      },
-                      false
-                    )
-                  }
-                  onCommit={(v) =>
-                    store.updateNodes(
-                      selIds,
-                      (n) => {
-                        if (n.autoLayout) {
-                          n.autoLayout.paddingLeft = v;
-                          n.autoLayout.paddingRight = v;
-                        }
-                      },
-                      true
-                    )
-                  }
-                />
-                <NumberField
-                  prefix="PY"
-                  title="Vertical Padding"
-                  min={0}
-                  value={primary.autoLayout.paddingTop}
-                  onChange={(v) =>
-                    store.updateNodes(
-                      selIds,
-                      (n) => {
-                        if (n.autoLayout) {
-                          n.autoLayout.paddingTop = v;
-                          n.autoLayout.paddingBottom = v;
-                        }
-                      },
-                      false
-                    )
-                  }
-                  onCommit={(v) =>
-                    store.updateNodes(
-                      selIds,
-                      (n) => {
-                        if (n.autoLayout) {
-                          n.autoLayout.paddingTop = v;
-                          n.autoLayout.paddingBottom = v;
-                        }
-                      },
-                      true
-                    )
-                  }
-                />
-              </div>
+              <>
+                <div className="grid grid-cols-3 gap-1">
+                  <NumberField
+                    prefix="G"
+                    title="Gap"
+                    min={0}
+                    value={primary.autoLayout.gap}
+                    onChange={(v) =>
+                      store.updateNodes(selIds, (n) => { if (n.autoLayout) n.autoLayout.gap = v; }, false)
+                    }
+                    onCommit={(v) =>
+                      store.updateNodes(selIds, (n) => { if (n.autoLayout) n.autoLayout.gap = v; }, true)
+                    }
+                  />
+                  <NumberField
+                    prefix="PX"
+                    title="Horizontal Padding"
+                    min={0}
+                    value={primary.autoLayout.paddingLeft}
+                    onChange={(v) =>
+                      store.updateNodes(
+                        selIds,
+                        (n) => {
+                          if (n.autoLayout) {
+                            n.autoLayout.paddingLeft = v;
+                            n.autoLayout.paddingRight = v;
+                          }
+                        },
+                        false
+                      )
+                    }
+                    onCommit={(v) =>
+                      store.updateNodes(
+                        selIds,
+                        (n) => {
+                          if (n.autoLayout) {
+                            n.autoLayout.paddingLeft = v;
+                            n.autoLayout.paddingRight = v;
+                          }
+                        },
+                        true
+                      )
+                    }
+                  />
+                  <NumberField
+                    prefix="PY"
+                    title="Vertical Padding"
+                    min={0}
+                    value={primary.autoLayout.paddingTop}
+                    onChange={(v) =>
+                      store.updateNodes(
+                        selIds,
+                        (n) => {
+                          if (n.autoLayout) {
+                            n.autoLayout.paddingTop = v;
+                            n.autoLayout.paddingBottom = v;
+                          }
+                        },
+                        false
+                      )
+                    }
+                    onCommit={(v) =>
+                      store.updateNodes(
+                        selIds,
+                        (n) => {
+                          if (n.autoLayout) {
+                            n.autoLayout.paddingTop = v;
+                            n.autoLayout.paddingBottom = v;
+                          }
+                        },
+                        true
+                      )
+                    }
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <SlidingSegmentedControl<'start' | 'center' | 'end'>
+                    size="sm"
+                    value={primary.autoLayout.counterAlign}
+                    options={[
+                      { value: 'start', label: 'Start', title: 'Counter Align Start' },
+                      { value: 'center', label: 'Mid', title: 'Counter Align Center' },
+                      { value: 'end', label: 'End', title: 'Counter Align End' },
+                    ]}
+                    onChange={(val) =>
+                      store.updateNodes(selIds, (n) => {
+                        if (n.autoLayout) n.autoLayout.counterAlign = val;
+                      })
+                    }
+                  />
+                  {primary.autoLayout.wrap && (
+                    <NumberField
+                      prefix="RG"
+                      title="Wrap Row/Col Gap"
+                      min={0}
+                      value={primary.autoLayout.counterGap ?? primary.autoLayout.gap}
+                      onChange={(v) =>
+                        store.updateNodes(selIds, (n) => { if (n.autoLayout) n.autoLayout.counterGap = v; }, false)
+                      }
+                      onCommit={(v) =>
+                        store.updateNodes(selIds, (n) => { if (n.autoLayout) n.autoLayout.counterGap = v; }, true)
+                      }
+                    />
+                  )}
+                </div>
+              </>
             )}
           </div>
           <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
         </>
       )}
 
-      {/* Typography (Text only — with Horizontal & Vertical Alignment) */}
+      {/* Typography (Text only — with Text Styles + Horizontal & Vertical Alignment) */}
       {primary && primary.type === 'text' && (
         <>
           <div className="p-2.5 space-y-1.5">
+            <div className="flex items-center gap-1">
+              <CustomSelect
+                value={primary.textStyleId || ''}
+                options={[
+                  { value: '', label: 'Custom Typography' },
+                  ...textStyles.map((ts) => ({
+                    value: ts.id,
+                    label: ts.name,
+                    meta: `${ts.fontSize}px`,
+                  })),
+                ]}
+                onChange={(val) => store.applyTextStyleToNodes(selIds, val || null)}
+                title="Text Style"
+                className="flex-1 min-w-0"
+              />
+              <IconBtn
+                title="Save as Text Style"
+                onClick={() => {
+                  const id = store.addTextStyle({
+                    name: primary.name || `Text ${textStyles.length + 1}`,
+                    fontFamily: primary.fontFamily || 'IBM Plex Sans',
+                    fontSize: primary.fontSize || 16,
+                    fontWeight: primary.fontWeight || 400,
+                    lineHeight: primary.lineHeight || 1.35,
+                    letterSpacing: primary.letterSpacing,
+                  });
+                  store.applyTextStyleToNodes(selIds, id);
+                }}
+              >
+                <IconPlus />
+              </IconBtn>
+            </div>
+
             <CustomSelect
               value={primary.fontFamily || 'IBM Plex Sans'}
               options={FONT_FAMILIES}
               onChange={(val) =>
                 store.updateNodes(selIds, (n) => {
                   n.fontFamily = val;
+                  n.textStyleId = null;
                 })
               }
               title="Font Family"
@@ -574,6 +806,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 onChange={(val) =>
                   store.updateNodes(selIds, (n) => {
                     n.fontWeight = val;
+                    n.textStyleId = null;
                   })
                 }
                 title="Font Weight"
@@ -584,8 +817,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 min={6}
                 max={400}
                 value={primary.fontSize || 16}
-                onChange={(v) => store.updateNodes(selIds, (n) => { n.fontSize = v; }, false)}
-                onCommit={(v) => store.updateNodes(selIds, (n) => { n.fontSize = v; }, true)}
+                onChange={(v) => store.updateNodes(selIds, (n) => { n.fontSize = v; n.textStyleId = null; }, false)}
+                onCommit={(v) => store.updateNodes(selIds, (n) => { n.fontSize = v; n.textStyleId = null; }, true)}
               />
             </div>
 
@@ -596,8 +829,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               max={3}
               step={0.05}
               value={primary.lineHeight || 1.35}
-              onChange={(v) => store.updateNodes(selIds, (n) => { n.lineHeight = v; }, false)}
-              onCommit={(v) => store.updateNodes(selIds, (n) => { n.lineHeight = v; }, true)}
+              onChange={(v) => store.updateNodes(selIds, (n) => { n.lineHeight = v; n.textStyleId = null; }, false)}
+              onCommit={(v) => store.updateNodes(selIds, (n) => { n.lineHeight = v; n.textStyleId = null; }, true)}
             />
 
             {/* Horizontal + Vertical Text Alignment with Sliding Pill Animation */}
@@ -628,30 +861,33 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         </>
       )}
 
-      {/* Opacity & Blend Mode */}
+      {/* Layer: Opacity & Blend Mode */}
       {primary && (
         <>
-          <div className="p-2.5 grid grid-cols-2 gap-1.5">
-            <NumberField
-              prefix="%"
-              title="Opacity (keys 0–9)"
-              min={0}
-              max={100}
-              value={Math.round(primary.opacity * 100)}
-              onChange={(v) => store.updateNodes(selIds, (n) => { n.opacity = v / 100; }, false)}
-              onCommit={(v) => store.updateNodes(selIds, (n) => { n.opacity = v / 100; }, true)}
-            />
-            <CustomSelect
-              value={primary.blendMode || 'source-over'}
-              options={BLEND_MODES}
-              onChange={(val) =>
-                store.updateNodes(selIds, (n) => {
-                  n.blendMode = val;
-                })
-              }
-              title="Blend Mode"
-              align="right"
-            />
+          <div className="p-2.5 space-y-1.5">
+            <div className="text-[0.875rem] font-medium text-[var(--text-secondary)]">Layer</div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <NumberField
+                prefix="%"
+                title="Opacity (keys 0–9)"
+                min={0}
+                max={100}
+                value={Math.round(primary.opacity * 100)}
+                onChange={(v) => store.updateNodes(selIds, (n) => { n.opacity = v / 100; }, false)}
+                onCommit={(v) => store.updateNodes(selIds, (n) => { n.opacity = v / 100; }, true)}
+              />
+              <CustomSelect
+                value={primary.blendMode || 'source-over'}
+                options={BLEND_MODES}
+                onChange={(val) =>
+                  store.updateNodes(selIds, (n) => {
+                    n.blendMode = val;
+                  })
+                }
+                title="Blend Mode"
+                align="right"
+              />
+            </div>
           </div>
           <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
         </>
@@ -662,94 +898,119 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         <>
           <div className="p-2.5 space-y-1.5">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1">
+              <span className="text-[0.875rem] font-medium text-[var(--text-secondary)]">Fill</span>
+              <div className="flex items-center gap-0.5">
                 <IconBtn title="Eyedropper (I)" onClick={() => store.setTool('eyedropper')}>
                   <IconEyedropper />
                 </IconBtn>
-                {primary.fills[0] && (
+                <IconBtn
+                  title={primary.fills.length > 0 ? 'Remove Fill' : 'Add Fill'}
+                  onClick={() =>
+                    store.updateNodes(selIds, (n) => {
+                      if (n.fills.length > 0) n.fills = [];
+                      else n.fills = [{ type: 'solid', color: '#C9CDD6', opacity: 1, visible: true }];
+                    })
+                  }
+                >
+                  {primary.fills.length > 0 ? <IconMinus /> : <IconPlus />}
+                </IconBtn>
+              </div>
+            </div>
+
+            {primary.fills[0] && (
+              <>
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
+                    title="Open Color Picker"
                     onPointerDown={(e) => {
                       if (e.button !== 0) return;
                       e.preventDefault();
                       e.stopPropagation();
                       openPop('fill', e.currentTarget);
                     }}
-                    className="h-6 px-2 rounded-[4px] text-[10px] font-medium bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)]"
-                  >
-                    {primary.fills[0].type === 'linear' ? 'Linear' : 'Solid'}
-                  </button>
-                )}
-              </div>
-              <IconBtn
-                title={primary.fills.length > 0 ? 'Remove Fill' : 'Add Fill'}
-                onClick={() =>
-                  store.updateNodes(selIds, (n) => {
-                    if (n.fills.length > 0) n.fills = [];
-                    else n.fills = [{ type: 'solid', color: '#C9CDD6', opacity: 1, visible: true }];
-                  })
-                }
-              >
-                {primary.fills.length > 0 ? <IconMinus /> : <IconPlus />}
-              </IconBtn>
-            </div>
-
-            {primary.fills[0] && (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  title="Open Color Picker"
-                  onPointerDown={(e) => {
-                    if (e.button !== 0) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    openPop('fill', e.currentTarget);
-                  }}
-                  style={{
-                    background:
-                      primary.fills[0].type === 'linear' && primary.fills[0].gradientStops
-                        ? `linear-gradient(${primary.fills[0].gradientAngle ?? 135}deg, ${primary.fills[0].gradientStops[0]?.color}, ${primary.fills[0].gradientStops[1]?.color})`
-                        : primary.fills[0].color,
-                  }}
-                  className="w-7 h-7 rounded-[4px] border border-[var(--border-hairline)] hover:border-[var(--accent)] cursor-pointer shrink-0"
-                />
-                <input
-                  type="text"
-                  value={primary.fills[0].color.toUpperCase()}
-                  onChange={(e) => {
-                    if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) {
-                      store.updateNodes(selIds, (n) => {
-                        if (n.fills[0]) n.fills[0].color = e.target.value;
-                      });
+                    style={{
+                      background:
+                        primary.fills[0].type === 'linear' && primary.fills[0].gradientStops
+                          ? `linear-gradient(${primary.fills[0].gradientAngle ?? 135}deg, ${primary.fills[0].gradientStops[0]?.color}, ${primary.fills[0].gradientStops[1]?.color})`
+                          : primary.fills[0].color,
+                    }}
+                    className="w-7 h-7 rounded-[0.3333em] border border-[var(--border-hairline)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+                  />
+                  <input
+                    type="text"
+                    value={primary.fills[0].color.toUpperCase()}
+                    onChange={(e) => {
+                      if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) {
+                        store.updateNodes(selIds, (n) => {
+                          if (n.fills[0]) {
+                            n.fills[0].color = e.target.value;
+                            n.fills[0].colorStyleId = null;
+                          }
+                        });
+                      }
+                    }}
+                    className="flex-1 min-w-0 h-7 px-1.5 rounded-[0.3333em] bg-[var(--bg-input)] font-mono-num text-[0.9167rem] outline-none"
+                  />
+                  <NumberField
+                    min={0}
+                    max={100}
+                    suffix="%"
+                    title="Fill Opacity"
+                    value={Math.round(primary.fills[0].opacity * 100)}
+                    onChange={(v) =>
+                      store.updateNodes(selIds, (n) => { if (n.fills[0]) n.fills[0].opacity = v / 100; }, false)
                     }
-                  }}
-                  className="flex-1 min-w-0 h-7 px-1.5 rounded-[4px] bg-[var(--bg-input)] font-mono-num text-[11px] outline-none"
-                />
-                <NumberField
-                  min={0}
-                  max={100}
-                  suffix="%"
-                  title="Fill Opacity"
-                  value={Math.round(primary.fills[0].opacity * 100)}
-                  onChange={(v) =>
-                    store.updateNodes(selIds, (n) => { if (n.fills[0]) n.fills[0].opacity = v / 100; }, false)
-                  }
-                  onCommit={(v) =>
-                    store.updateNodes(selIds, (n) => { if (n.fills[0]) n.fills[0].opacity = v / 100; }, true)
-                  }
-                  className="w-14 shrink-0"
-                />
-                <IconBtn
-                  title="Toggle Fill Visibility"
-                  onClick={() =>
-                    store.updateNodes(selIds, (n) => {
-                      if (n.fills[0]) n.fills[0].visible = !n.fills[0].visible;
-                    })
-                  }
-                >
-                  {primary.fills[0].visible ? <IconEye /> : <IconEyeOff />}
-                </IconBtn>
-              </div>
+                    onCommit={(v) =>
+                      store.updateNodes(selIds, (n) => { if (n.fills[0]) n.fills[0].opacity = v / 100; }, true)
+                    }
+                    className="w-14 shrink-0"
+                  />
+                  <IconBtn
+                    title="Toggle Fill Visibility"
+                    onClick={() =>
+                      store.updateNodes(selIds, (n) => {
+                        if (n.fills[0]) n.fills[0].visible = !n.fills[0].visible;
+                      })
+                    }
+                  >
+                    {primary.fills[0].visible ? <IconEye /> : <IconEyeOff />}
+                  </IconBtn>
+                </div>
+
+                {/* Color Style / Variable Link */}
+                <div className="flex items-center gap-1">
+                  <CustomSelect
+                    value={primary.fills[0].colorStyleId || ''}
+                    options={[
+                      { value: '', label: 'Custom Fill (No Style)', icon: <IconVariable /> },
+                      ...colorStyles.map((cs) => ({
+                        value: cs.id,
+                        label: cs.name,
+                        icon: (
+                          <span
+                            style={{ backgroundColor: cs.lightHex }}
+                            className="w-3 h-3 rounded-full border border-[var(--border-hairline)] block"
+                          />
+                        ),
+                      })),
+                    ]}
+                    onChange={(val) => store.linkFillColorStyle(selIds, val || null, 0)}
+                    title="Link Fill to Local Color Style"
+                    className="flex-1 min-w-0"
+                  />
+                  <IconBtn
+                    title="Save Fill as Local Color Style"
+                    onClick={() => {
+                      const hex = primary.fills[0]?.color || '#0B63F6';
+                      const id = store.addColorStyle(primary.name || `Color ${colorStyles.length + 1}`, hex);
+                      store.linkFillColorStyle(selIds, id, 0);
+                    }}
+                  >
+                    <IconPlus />
+                  </IconBtn>
+                </div>
+              </>
             )}
           </div>
           <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
@@ -761,7 +1022,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         <>
           <div className="p-2.5 space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] text-[var(--text-secondary)]">
+              <span className="text-[0.875rem] font-medium text-[var(--text-secondary)]">
                 Stroke{primary.strokes.length > 1 ? ` (${primary.strokes.length})` : ''}
               </span>
               <IconBtn
@@ -786,7 +1047,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             </div>
 
             {primary.strokes.map((st, idx) => (
-              <div key={idx} className="flex items-center gap-1">
+              <div key={idx} className="space-y-1">
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
                   title="Stroke Color"
@@ -797,7 +1059,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                     openPop('stroke', e.currentTarget, idx);
                   }}
                   style={{ backgroundColor: st.color, opacity: st.visible ? st.opacity : 0.35 }}
-                  className="w-6 h-7 rounded-[4px] border border-[var(--border-hairline)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+                  className="w-6 h-7 rounded-[0.3333em] border border-[var(--border-hairline)] hover:border-[var(--accent)] cursor-pointer shrink-0"
                 />
                 <NumberField
                   prefix="W"
@@ -823,7 +1085,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                   }
                   title="Stroke Align"
                   align="right"
-                  className="w-[64px] shrink-0"
+                  className="w-[5.3333rem] shrink-0"
                 />
                 <IconBtn
                   title="Toggle Dashed"
@@ -836,7 +1098,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                     })
                   }
                 >
-                  <span className="font-mono-num text-[10px]">--</span>
+                  <span className="font-mono-num text-[0.8333rem]">--</span>
                 </IconBtn>
                 <IconBtn
                   title={st.visible ? 'Hide Stroke' : 'Show Stroke'}
@@ -860,6 +1122,27 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                   <IconMinus />
                 </IconBtn>
               </div>
+              {idx === 0 && colorStyles.length > 0 && (
+                <CustomSelect
+                  value={st.colorStyleId || ''}
+                  options={[
+                    { value: '', label: 'Custom Stroke (No Style)', icon: <IconVariable /> },
+                    ...colorStyles.map((cs) => ({
+                      value: cs.id,
+                      label: cs.name,
+                      icon: (
+                        <span
+                          style={{ backgroundColor: cs.lightHex }}
+                          className="w-3 h-3 rounded-full border border-[var(--border-hairline)] block"
+                        />
+                      ),
+                    })),
+                  ]}
+                  onChange={(val) => store.linkStrokeColorStyle(selIds, val || null, idx)}
+                  title="Link Stroke to Color Style"
+                />
+              )}
+              </div>
             ))}
           </div>
           <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
@@ -873,7 +1156,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             <button
               type="button"
               onClick={onEditImageWithAi}
-              className="w-full h-7 rounded-[5px] flex items-center justify-center gap-1.5 bg-[var(--accent-soft)] hover:bg-[var(--accent)] text-[var(--accent)] hover:text-white text-[11px] font-medium transition-colors duration-100"
+              className="w-full h-7 rounded-[0.4167em] flex items-center justify-center gap-1.5 bg-[var(--accent-soft)] hover:bg-[var(--accent)] text-[var(--accent)] hover:text-white text-[0.9167rem] font-medium transition-colors duration-100"
             >
               <IconImageSparkle />
               <span>Edit Image with AI</span>
@@ -887,13 +1170,65 @@ export const RightPanel: React.FC<RightPanelProps> = ({
       {primary && primary.type === 'image' && (
         <>
           <div className="p-2.5 space-y-2">
+            <div className="text-[0.9167rem] font-medium text-[var(--text-primary)]">Split &amp; Slice PNG</div>
+            <button
+              type="button"
+              onClick={() => {
+                void splitImageByTransparency(primary, store);
+              }}
+              className="w-full h-7 rounded-[0.4167em] flex items-center justify-center gap-1.5 bg-[var(--surface-hover)] hover:bg-[var(--accent-soft)] text-[var(--text-primary)] hover:text-[var(--accent)] border border-[var(--border-hairline)] text-[0.9167rem] font-medium transition-colors duration-100"
+              title="Detect separate non-transparent parts and split them into individual layers"
+            >
+              <span>Auto-Split Parts (Transparency)</span>
+            </button>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  void splitImageByGrid(primary, store, 1, 2);
+                }}
+                className="h-6 rounded-[0.3333em] bg-[var(--surface-hover)] hover:bg-[var(--accent-soft)] text-[var(--text-secondary)] hover:text-[var(--accent)] border border-[var(--border-hairline)] text-[0.8333rem] font-medium transition-colors duration-100"
+              >
+                Split 1×2 (H)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void splitImageByGrid(primary, store, 2, 1);
+                }}
+                className="h-6 rounded-[0.3333em] bg-[var(--surface-hover)] hover:bg-[var(--accent-soft)] text-[var(--text-secondary)] hover:text-[var(--accent)] border border-[var(--border-hairline)] text-[0.8333rem] font-medium transition-colors duration-100"
+              >
+                Split 2×1 (V)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void splitImageByGrid(primary, store, 2, 2);
+                }}
+                className="h-6 rounded-[0.3333em] bg-[var(--surface-hover)] hover:bg-[var(--accent-soft)] text-[var(--text-secondary)] hover:text-[var(--accent)] border border-[var(--border-hairline)] text-[0.8333rem] font-medium transition-colors duration-100"
+              >
+                Grid 2×2
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void splitImageByGrid(primary, store, 3, 3);
+                }}
+                className="h-6 rounded-[0.3333em] bg-[var(--surface-hover)] hover:bg-[var(--accent-soft)] text-[var(--text-secondary)] hover:text-[var(--accent)] border border-[var(--border-hairline)] text-[0.8333rem] font-medium transition-colors duration-100"
+              >
+                Grid 3×3
+              </button>
+            </div>
+          </div>
+          <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
+          <div className="p-2.5 space-y-2">
             {(['brightness', 'contrast', 'saturation', 'hue', 'blur'] as const).map((key) => {
               const adj = primary.adjustments || DEFAULT_IMAGE_ADJUSTMENTS;
               const min = key === 'blur' ? 0 : key === 'hue' ? -180 : -100;
               const max = key === 'blur' ? 30 : key === 'hue' ? 180 : 100;
               return (
                 <div key={key} className="flex items-center gap-2">
-                  <span className="w-16 text-[11px] text-[var(--text-secondary)] capitalize">{key}</span>
+                  <span className="w-16 text-[0.9167rem] text-[var(--text-secondary)] capitalize">{key}</span>
                   <input
                     type="range"
                     min={min}
@@ -913,7 +1248,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                     onPointerDown={() => store.beginBatch()}
                     className="flex-1 accent-[var(--accent)]"
                   />
-                  <span className="w-7 text-right font-mono-num text-[10px] text-[var(--text-muted)]">
+                  <span className="w-7 text-right font-mono-num text-[0.8333rem] text-[var(--text-muted)]">
                     {adj[key]}
                   </span>
                 </div>
@@ -926,7 +1261,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                   n.adjustments = { ...DEFAULT_IMAGE_ADJUSTMENTS };
                 })
               }
-              className="w-full h-7 rounded-[4px] text-[11px] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)]"
+              className="w-full h-7 rounded-[0.3333em] text-[0.9167rem] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)]"
             >
               Reset Adjustments
             </button>
@@ -942,7 +1277,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           <>
             <div className="p-2.5 space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] text-[var(--text-secondary)]">
+                <span className="text-[0.875rem] font-medium text-[var(--text-secondary)]">
                   Shadow{shadows.length > 1 ? ` (${shadows.length})` : ''}
                 </span>
                 <IconBtn
@@ -977,12 +1312,12 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                           openPop('shadowColor', e.currentTarget, idx);
                         }}
                         style={{ backgroundColor: sh.color, opacity: sh.visible ? Math.max(0.25, sh.opacity) : 0.25 }}
-                        className="w-6 h-7 rounded-[4px] border border-[var(--border-hairline)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+                        className="w-6 h-7 rounded-[0.3333em] border border-[var(--border-hairline)] hover:border-[var(--accent)] cursor-pointer shrink-0"
                       />
                       <button
                         type="button"
                         onClick={() => setExpandedShadowIdx(isExpanded ? null : idx)}
-                        className={`flex-1 min-w-0 h-7 px-2 rounded-[4px] flex items-center justify-between gap-1 border text-[10px] ${
+                        className={`flex-1 min-w-0 h-7 px-2 rounded-[0.3333em] flex items-center justify-between gap-1 border text-[0.8333rem] ${
                           isExpanded
                             ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
                             : 'bg-[var(--bg-input)] border-transparent hover:border-[var(--border-hairline)] text-[var(--text-primary)]'
@@ -1061,7 +1396,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               <button
                 type="button"
                 onClick={() => store.createInstanceOfComponent(primary.id)}
-                className="flex-1 h-7 rounded-[5px] flex items-center justify-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[11px]"
+                className="flex-1 h-7 rounded-[0.4167em] flex items-center justify-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]"
               >
                 <IconInstance className="text-[#7B4CE2]" />
                 <span>Create Instance</span>
@@ -1070,7 +1405,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               <button
                 type="button"
                 onClick={() => store.detachInstance(primary.id)}
-                className="flex-1 h-7 rounded-[5px] flex items-center justify-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[11px]"
+                className="flex-1 h-7 rounded-[0.4167em] flex items-center justify-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]"
               >
                 <IconComponent className="text-[#7B4CE2]" />
                 <span>Detach Instance</span>
@@ -1087,13 +1422,16 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           <button
             type="button"
             onClick={onOpenExport}
-            className="w-full h-7 rounded-[5px] flex items-center justify-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[11px] font-medium"
+            className="w-full h-7 rounded-[0.4167em] flex items-center justify-center gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[0.9167rem] font-medium"
           >
             <IconExport />
             <span>Export Selection</span>
           </button>
         </div>
       )}
+      </>
+      )}
+      </div>
 
       {/* Visual Popover Layer (Color Picker / Shadow Builder) */}
       {popover && (
@@ -1127,6 +1465,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 store.updateNodes(selIds, (n) => {
                   if (!n.fills[0]) return;
                   n.fills[0].color = hex;
+                  n.fills[0].colorStyleId = null;
                   if (n.fills[0].gradientStops?.[0]) {
                     n.fills[0].gradientStops[0].color = hex;
                   }
@@ -1180,7 +1519,10 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 swatches={kitTokens}
                 onChangeColor={(hex) =>
                   store.updateNodes(selIds, (n) => {
-                    if (n.strokes[stIdx]) n.strokes[stIdx].color = hex;
+                    if (n.strokes[stIdx]) {
+                      n.strokes[stIdx].color = hex;
+                      n.strokes[stIdx].colorStyleId = null;
+                    }
                   }, false)
                 }
                 onChangeOpacity={(op) =>
@@ -1237,7 +1579,7 @@ const IconBtn: React.FC<{
     type="button"
     title={title}
     onClick={onClick}
-    className={`h-7 w-7 rounded-[4px] flex items-center justify-center transition-colors duration-100 ${
+    className={`h-7 w-7 rounded-[0.3333em] flex items-center justify-center transition-colors duration-100 ${
       active
         ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'

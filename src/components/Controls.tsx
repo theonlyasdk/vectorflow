@@ -24,7 +24,7 @@ export const CustomCheckbox: React.FC<{
     className={`inline-flex items-center gap-2 text-left cursor-pointer select-none group ${className}`}
   >
     <span
-      className={`w-[18px] h-[18px] rounded-[5px] flex items-center justify-center shrink-0 ${
+      className={`w-[1.5rem] h-[1.5rem] rounded-[0.4167em] flex items-center justify-center shrink-0 ${
         checked
           ? 'bg-[var(--accent)] text-white'
           : 'bg-[var(--bg-active)] text-transparent'
@@ -37,7 +37,7 @@ export const CustomCheckbox: React.FC<{
       />
     </span>
     {label && (
-      <span className="text-[11px] text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] leading-none">
+      <span className="text-[0.9167rem] text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] leading-none">
         {label}
       </span>
     )}
@@ -53,6 +53,8 @@ export interface CustomSelectOption<T extends string | number = string> {
   icon?: React.ReactNode;
   meta?: string;
   disabled?: boolean;
+  onDelete?: () => void;
+  deleteTitle?: string;
 }
 
 export function CustomSelect<T extends string | number>({
@@ -63,6 +65,8 @@ export function CustomSelect<T extends string | number>({
   disabled = false,
   className = '',
   triggerClassName = '',
+  triggerBadge,
+  onContextMenu,
   align = 'left',
 }: {
   value: T;
@@ -72,10 +76,12 @@ export function CustomSelect<T extends string | number>({
   disabled?: boolean;
   className?: string;
   triggerClassName?: string;
+  triggerBadge?: React.ReactNode;
+  onContextMenu?: React.MouseEventHandler<HTMLButtonElement>;
   align?: 'left' | 'right';
 }) {
   const [phase, setPhase] = useState<'closed' | 'open' | 'closing'>('closed');
-  const [menuTopOffset, setMenuTopOffset] = useState<number>(0);
+  const [openUpward, setOpenUpward] = useState<boolean>(false);
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -86,15 +92,13 @@ export function CustomSelect<T extends string | number>({
     if (timerRef.current) window.clearTimeout(timerRef.current);
     window.dispatchEvent(new CustomEvent('vectorflow:close-menus', { detail: menuId }));
     const rect = rootRef.current?.getBoundingClientRect();
-    const selIdx = Math.max(0, options.findIndex((o) => o.value === value));
-    const estMenuH = Math.min(224, options.length * 28 + 8);
-    const estItemCenter = 4 + selIdx * 28 + 14;
     if (rect) {
-      const idealTop = rect.top + rect.height / 2 - estItemCenter;
-      const clampedTop = Math.max(8, Math.min(window.innerHeight - estMenuH - 8, idealTop));
-      setMenuTopOffset(Math.round(clampedTop - rect.top));
+      const estMenuH = Math.min(224, options.length * 28 + 8);
+      const spaceBelow = window.innerHeight - rect.bottom - 8;
+      const spaceAbove = rect.top - 8;
+      setOpenUpward(spaceBelow < estMenuH && spaceAbove > spaceBelow);
     } else {
-      setMenuTopOffset(0);
+      setOpenUpward(false);
     }
     setPhase('open');
   };
@@ -119,23 +123,9 @@ export function CustomSelect<T extends string | number>({
       );
     }
     const menuRect = menuEl.getBoundingClientRect();
-    const triggerCenter = triggerRect.top + triggerRect.height / 2;
-    const targetCenter = selectedEl
-      ? (() => {
-          const sr = selectedEl.getBoundingClientRect();
-          return sr.top + sr.height / 2;
-        })()
-      : menuRect.top + menuRect.height / 2;
-    const delta = triggerCenter - targetCenter;
-    const desiredMenuTop = menuRect.top + delta;
-    const clampedMenuTop = Math.max(
-      8,
-      Math.min(window.innerHeight - menuRect.height - 8, desiredMenuTop)
-    );
-    const appliedDelta = clampedMenuTop - menuRect.top;
-    const zoomScale =
-      menuEl.offsetHeight > 0 ? menuRect.height / menuEl.offsetHeight : 1;
-    setMenuTopOffset((prev) => Math.round(prev + appliedDelta / zoomScale));
+    const spaceBelow = window.innerHeight - triggerRect.bottom - 8;
+    const spaceAbove = triggerRect.top - 8;
+    setOpenUpward(spaceBelow < menuRect.height && spaceAbove > spaceBelow);
   }, [phase, value, options.length]);
 
   useEffect(() => {
@@ -178,6 +168,7 @@ export function CustomSelect<T extends string | number>({
         type="button"
         title={title}
         disabled={disabled}
+        onContextMenu={onContextMenu}
         onPointerDown={(e) => {
           if (disabled || e.button !== 0) return;
           e.preventDefault();
@@ -186,23 +177,27 @@ export function CustomSelect<T extends string | number>({
         }}
         className={
           triggerClassName ||
-          'w-full h-7 px-2 flex items-center justify-between gap-1.5 bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-hairline)] focus-visible:border-[var(--accent)] rounded-[4px] text-[11px] text-[var(--text-primary)] disabled:opacity-55 disabled:pointer-events-none'
+          'w-full h-7 px-2 flex items-center justify-between gap-1.5 bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-hairline)] focus-visible:border-[var(--accent)] rounded-[0.3333em] text-[0.9167rem] text-[var(--text-primary)] disabled:opacity-55 disabled:pointer-events-none'
         }
       >
         <span className="flex items-center gap-1.5 min-w-0 truncate">
           {current?.icon && <span className="shrink-0 text-[var(--text-secondary)]">{current.icon}</span>}
           <span className="truncate">{current?.label ?? ''}</span>
         </span>
-        <IconChevronDown className="text-[var(--text-muted)]" />
+        <span className="flex items-center gap-1 shrink-0">
+          {triggerBadge}
+          <IconChevronDown className="text-[var(--text-muted)]" />
+        </span>
       </button>
 
       {phase !== 'closed' && (
         <div
           ref={menuRef}
-          style={{ top: menuTopOffset }}
           className={`absolute ${
+            openUpward ? 'bottom-[calc(100%+4px)]' : 'top-[calc(100%+4px)]'
+          } ${
             align === 'right' ? 'right-0' : 'left-0'
-          } min-w-full w-max max-w-[240px] max-h-56 overflow-y-auto panel-scroll bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[6px] py-1 z-50 ${
+          } min-w-full w-max max-w-[20rem] max-h-56 overflow-y-auto panel-scroll bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.5em] py-1 z-50 ${
             phase === 'closing' ? 'menu-closing' : 'menu-open'
           }`}
         >
@@ -219,7 +214,7 @@ export function CustomSelect<T extends string | number>({
                   onChange(opt.value);
                   closeMenu();
                 }}
-                className={`w-full h-7 px-2 flex items-center justify-between gap-2 text-[11px] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white disabled:opacity-45 disabled:pointer-events-none ${
+                className={`group w-full h-7 px-2 flex items-center justify-between gap-2 text-[0.9167rem] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white disabled:opacity-45 disabled:pointer-events-none ${
                   active
                     ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                     : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
@@ -235,11 +230,30 @@ export function CustomSelect<T extends string | number>({
                   )}
                   <span className="truncate">{opt.label}</span>
                 </span>
-                {opt.meta && (
-                  <span className="font-mono-num text-[10px] text-[var(--text-muted)] shrink-0">
-                    {opt.meta}
-                  </span>
-                )}
+                <span className="flex items-center gap-1 shrink-0">
+                  {opt.meta && (
+                    <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)]">
+                      {opt.meta}
+                    </span>
+                  )}
+                  {opt.onDelete && (
+                    <span
+                      role="button"
+                      tabIndex={-1}
+                      title={opt.deleteTitle || 'Delete'}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        opt.onDelete?.();
+                      }}
+                      className="w-5 h-5 rounded-[0.25em] flex items-center justify-center opacity-0 group-hover:opacity-100 hover:bg-[var(--bg-active)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-opacity"
+                    >
+                      <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M2 3.2h8M4.5 3.2V2.1a.6.6 0 0 1 .6-.6h1.8a.6.6 0 0 1 .6.6v1.1M3.2 3.2l.5 6.4a.8.8 0 0 0 .8.7h3a.8.8 0 0 0 .8-.7l.5-6.4" />
+                      </svg>
+                    </span>
+                  )}
+                </span>
               </button>
             );
           })}
@@ -280,7 +294,7 @@ export function SlidingSegmentedControl<T extends string | number>({
 
   return (
     <div
-      className={`relative flex items-center bg-[var(--bg-input)] p-0.5 rounded-[6px] select-none ${className}`}
+      className={`relative flex items-center bg-[var(--bg-input)] p-0.5 rounded-[0.5em] select-none ${className}`}
     >
       {activeIdx >= 0 && (
         <div
@@ -289,7 +303,7 @@ export function SlidingSegmentedControl<T extends string | number>({
             width: `calc((100% - 4px) / ${count})`,
             transform: `translateX(${activeIdx * 100}%)`,
           }}
-          className={`absolute top-0.5 bottom-0.5 left-0.5 rounded-[4px] pointer-events-none transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`absolute top-0.5 bottom-0.5 left-0.5 rounded-[0.3333em] pointer-events-none transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             variant === 'accent'
               ? 'bg-[var(--accent)]'
               : 'bg-[var(--bg-panel)] border border-[var(--border-hairline)]'
@@ -305,7 +319,7 @@ export function SlidingSegmentedControl<T extends string | number>({
             title={opt.title}
             disabled={opt.disabled}
             onClick={() => !opt.disabled && onChange(opt.value)}
-            className={`relative z-10 flex-1 min-w-0 ${heightClass} px-1.5 rounded-[4px] flex items-center justify-center gap-1 text-[11px] font-medium transition-colors duration-150 disabled:opacity-35 disabled:cursor-not-allowed ${
+            className={`relative z-10 flex-1 min-w-0 ${heightClass} px-1.5 rounded-[0.3333em] flex items-center justify-center gap-1 text-[0.9167rem] font-medium transition-colors duration-150 disabled:opacity-35 disabled:cursor-not-allowed ${
               isActive
                 ? variant === 'accent'
                   ? 'text-white'
@@ -473,7 +487,7 @@ export const ColorPickerPopover: React.FC<{
   return (
     <div
       onPointerDown={(e) => e.stopPropagation()}
-      className="w-[236px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[8px] overflow-hidden"
+      className="w-[19.6667rem] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.6667em] overflow-hidden"
     >
       {/* Mode bar or token header bar */}
       {allowGradient && fill && onToggleFillType ? (
@@ -498,7 +512,7 @@ export const ColorPickerPopover: React.FC<{
                 onEyedropper();
                 onClose();
               }}
-              className="w-7 h-7 flex items-center justify-center rounded-[4px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+              className="w-7 h-7 flex items-center justify-center rounded-[0.3333em] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             >
               <IconEyedropper />
             </button>
@@ -506,14 +520,14 @@ export const ColorPickerPopover: React.FC<{
         </div>
       ) : headerLabel ? (
         <div className="flex items-center justify-between h-8 px-2.5 border-b border-[var(--border-hairline)] gap-2">
-          <span className="text-[11px] font-medium text-[var(--text-primary)] truncate">
+          <span className="text-[0.9167rem] font-medium text-[var(--text-primary)] truncate">
             {headerLabel}
           </span>
           {actionLabel && onAction && (
             <button
               type="button"
               onClick={onAction}
-              className="h-5 px-2 rounded-[4px] bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white text-[10px] font-medium shrink-0"
+              className="h-5 px-2 rounded-[0.3333em] bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white text-[0.8333rem] font-medium shrink-0"
             >
               {actionLabel}
             </button>
@@ -527,7 +541,7 @@ export const ColorPickerPopover: React.FC<{
           ref={svPadRef}
           onPointerDown={handleSvPointer}
           style={{ backgroundColor: hueColor }}
-          className="relative w-full h-32 rounded-[5px] cursor-crosshair overflow-hidden border border-[var(--border-hairline)]"
+          className="relative w-full h-32 rounded-[0.4167em] cursor-crosshair overflow-hidden border border-[var(--border-hairline)]"
         >
           <div
             className="absolute inset-0"
@@ -563,7 +577,7 @@ export const ColorPickerPopover: React.FC<{
           />
           {onChangeOpacity && (
             <div className="flex items-center gap-2">
-              <span className="text-[10px] text-[var(--text-muted)] w-8">Alpha</span>
+              <span className="text-[0.8333rem] text-[var(--text-muted)] w-8">Alpha</span>
               <input
                 type="range"
                 min={0}
@@ -572,7 +586,7 @@ export const ColorPickerPopover: React.FC<{
                 onChange={(e) => onChangeOpacity(Number(e.target.value) / 100)}
                 className="flex-1 accent-[var(--accent)]"
               />
-              <span className="font-mono-num text-[10px] w-8 text-right text-[var(--text-secondary)]">
+              <span className="font-mono-num text-[0.8333rem] w-8 text-right text-[var(--text-secondary)]">
                 {Math.round(opacity * 100)}%
               </span>
             </div>
@@ -583,7 +597,7 @@ export const ColorPickerPopover: React.FC<{
         <div className="flex items-center gap-1.5">
           <div
             style={{ backgroundColor: color }}
-            className="w-7 h-7 rounded-[4px] border border-[var(--border-hairline)] shrink-0"
+            className="w-7 h-7 rounded-[0.3333em] border border-[var(--border-hairline)] shrink-0"
           />
           <input
             type="text"
@@ -595,7 +609,7 @@ export const ColorPickerPopover: React.FC<{
                 onChangeColor(raw);
               }
             }}
-            className="flex-1 h-7 px-2 rounded-[4px] bg-[var(--bg-input)] border border-[var(--border-hairline)] font-mono-num text-[11px] outline-none"
+            className="flex-1 h-7 px-2 rounded-[0.3333em] bg-[var(--bg-input)] border border-[var(--border-hairline)] font-mono-num text-[0.9167rem] outline-none"
           />
         </div>
 
@@ -607,7 +621,7 @@ export const ColorPickerPopover: React.FC<{
               title="Gradient End"
               value={fill.gradientStops[1]?.color || '#1E88E5'}
               onChange={(e) => onChangeGradientEnd(e.target.value)}
-              className="w-7 h-7 rounded-[4px] border border-[var(--border-hairline)] bg-transparent p-0 cursor-pointer shrink-0"
+              className="w-7 h-7 rounded-[0.3333em] border border-[var(--border-hairline)] bg-transparent p-0 cursor-pointer shrink-0"
             />
             <input
               type="range"
@@ -617,7 +631,7 @@ export const ColorPickerPopover: React.FC<{
               onChange={(e) => onChangeGradientAngle(Number(e.target.value))}
               className="flex-1 accent-[var(--accent)]"
             />
-            <span className="font-mono-num text-[10px] w-8 text-right text-[var(--text-secondary)]">
+            <span className="font-mono-num text-[0.8333rem] w-8 text-right text-[var(--text-secondary)]">
               {fill.gradientAngle ?? 135}°
             </span>
           </div>
@@ -637,7 +651,7 @@ export const ColorPickerPopover: React.FC<{
               title={`${t.name} (${t.hex})`}
               onClick={() => onChangeColor(t.hex)}
               style={{ backgroundColor: t.hex }}
-              className="h-5 rounded-[3px] border border-[var(--border-hairline)] hover:border-[var(--accent)]"
+              className="h-5 rounded-[0.25em] border border-[var(--border-hairline)] hover:border-[var(--accent)]"
             />
           ))}
         </div>
@@ -694,14 +708,14 @@ export const InlineShadowEditor: React.FC<{
   const dotTop = 50 + Math.max(-24, Math.min(24, shadow.y)) * (50 / 24);
 
   return (
-    <div className="p-2 rounded-[6px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] space-y-2">
+    <div className="p-2 rounded-[0.5em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] space-y-2">
       {/* 2D Offset Pad + X / Y numeric inputs */}
       <div className="flex items-center gap-2">
         <div
           ref={padRef}
           onPointerDown={handlePadDown}
           title="Drag shadow offset (X / Y)"
-          className="relative w-16 h-16 rounded-[5px] bg-[var(--bg-input)] border border-[var(--border-hairline)] cursor-crosshair shrink-0"
+          className="relative w-16 h-16 rounded-[0.4167em] bg-[var(--bg-input)] border border-[var(--border-hairline)] cursor-crosshair shrink-0"
         >
           <div className="absolute left-1/2 top-0 bottom-0 w-px bg-[var(--border-hairline)]" />
           <div className="absolute top-1/2 left-0 right-0 h-px bg-[var(--border-hairline)]" />
@@ -736,7 +750,7 @@ export const InlineShadowEditor: React.FC<{
       {/* Blur & Alpha sliders */}
       <div className="space-y-1.5">
         <div className="flex items-center gap-1.5">
-          <span className="w-8 text-[10px] text-[var(--text-secondary)]">Blur</span>
+          <span className="w-8 text-[0.8333rem] text-[var(--text-secondary)]">Blur</span>
           <input
             type="range"
             min={0}
@@ -746,12 +760,12 @@ export const InlineShadowEditor: React.FC<{
             onPointerUp={() => onChange(shadow, true)}
             className="flex-1 min-w-0 accent-[var(--accent)]"
           />
-          <span className="w-7 text-right font-mono-num text-[10px] text-[var(--text-muted)]">
+          <span className="w-7 text-right font-mono-num text-[0.8333rem] text-[var(--text-muted)]">
             {shadow.blur}
           </span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="w-8 text-[10px] text-[var(--text-secondary)]">Alpha</span>
+          <span className="w-8 text-[0.8333rem] text-[var(--text-secondary)]">Alpha</span>
           <input
             type="range"
             min={0}
@@ -761,7 +775,7 @@ export const InlineShadowEditor: React.FC<{
             onPointerUp={() => onChange(shadow, true)}
             className="flex-1 min-w-0 accent-[var(--accent)]"
           />
-          <span className="w-7 text-right font-mono-num text-[10px] text-[var(--text-muted)]">
+          <span className="w-7 text-right font-mono-num text-[0.8333rem] text-[var(--text-muted)]">
             {Math.round(shadow.opacity * 100)}%
           </span>
         </div>
@@ -780,7 +794,7 @@ export const InlineShadowEditor: React.FC<{
               key={el.label}
               type="button"
               onClick={() => onChange({ ...shadow, x: el.x, y: el.y, blur: el.blur, opacity: el.opacity }, true)}
-              className={`h-6 rounded-[4px] font-mono-num text-[10px] border active:bg-[var(--accent)] active:text-white ${
+              className={`h-6 rounded-[0.3333em] font-mono-num text-[0.8333rem] border active:bg-[var(--accent)] active:text-white ${
                 isMatched
                   ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)] font-medium'
                   : 'bg-[var(--bg-panel)] border-[var(--border-hairline)] hover:border-[var(--accent)] hover:text-[var(--accent)]'

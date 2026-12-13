@@ -97,12 +97,12 @@ export const NumberField: React.FC<NumberFieldProps> = ({
   return (
     <div
       title={title}
-      className={`group flex h-7 items-center bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-hairline)] focus-within:border-[var(--accent)] rounded-[4px] px-1.5 transition-colors duration-100 ${className}`}
+      className={`group flex h-7 items-center bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-hairline)] focus-within:border-[var(--accent)] rounded-[0.3333em] px-1.5 transition-colors duration-100 ${className}`}
     >
       {prefix && (
         <div
           onPointerDown={handleScrubDown}
-          className="flex items-center justify-center w-4 h-full mr-1 text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] cursor-ew-resize shrink-0 text-[11px] font-medium select-none"
+          className="flex items-center justify-center w-4 h-full mr-1 text-[var(--text-muted)] group-hover:text-[var(--text-secondary)] cursor-ew-resize shrink-0 text-[0.9167rem] font-medium select-none"
         >
           {prefix}
         </div>
@@ -121,10 +121,10 @@ export const NumberField: React.FC<NumberFieldProps> = ({
         }}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={handleKeyDown}
-        className="w-full min-w-0 bg-transparent outline-none font-mono-num text-[11px] text-[var(--text-primary)]"
+        className="w-full min-w-0 bg-transparent outline-none font-mono-num text-[0.9167rem] text-[var(--text-primary)]"
       />
       {suffix && (
-        <span className="ml-0.5 text-[10px] text-[var(--text-muted)] shrink-0">{suffix}</span>
+        <span className="ml-0.5 text-[0.8333rem] text-[var(--text-muted)] shrink-0">{suffix}</span>
       )}
     </div>
   );

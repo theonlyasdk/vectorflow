@@ -123,7 +123,27 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
     top: number;
   } | null>(null);
 
+  const [kitMenuOpen, setKitMenuOpen] = useState(false);
+  const kitMenuRef = useRef<HTMLDivElement>(null);
   const kitFileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!kitMenuOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (kitMenuRef.current && !kitMenuRef.current.contains(e.target as Node)) {
+        setKitMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setKitMenuOpen(false);
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [kitMenuOpen]);
 
   useEffect(() => {
     if (!editingSwatch) return;
@@ -299,8 +319,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             setRenamingId(id);
             setRenameDraft(node.name);
           }}
-          style={{ paddingLeft: 6 + depth * 14 }}
-          className={`group relative flex items-center h-7 mx-1 pr-1.5 rounded-[4px] cursor-default ${
+          style={{ paddingLeft: `${0.5 + depth * 1.15}em` }}
+          className={`group relative flex items-center h-7 mx-1 pr-1.5 rounded-[0.3333em] cursor-default ${
             isSelected
               ? 'bg-[var(--accent-soft)] text-[var(--text-primary)]'
               : 'hover:bg-[var(--bg-hover)] text-[var(--text-primary)]'
@@ -368,10 +388,10 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                 }
                 e.stopPropagation();
               }}
-              className="flex-1 min-w-0 h-5 px-1 rounded-[3px] bg-[var(--bg-input)] border border-[var(--accent)] text-[11px] outline-none"
+              className="flex-1 min-w-0 h-5 px-1 rounded-[0.25em] bg-[var(--bg-input)] border border-[var(--accent)] text-[0.9167rem] outline-none"
             />
           ) : (
-            <span className="flex-1 min-w-0 truncate text-[12px]">
+            <span className="flex-1 min-w-0 truncate text-[1rem]">
               {node.isMask ? `${node.name} (Mask)` : node.name}
             </span>
           )}
@@ -386,7 +406,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                   n.locked = !n.locked;
                 });
               }}
-              className={`w-5 h-5 rounded-[3px] flex items-center justify-center hover:bg-[var(--bg-active)] text-[var(--text-secondary)] ${
+              className={`w-5 h-5 rounded-[0.25em] flex items-center justify-center hover:bg-[var(--bg-active)] text-[var(--text-secondary)] ${
                 node.locked ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
               }`}
             >
@@ -401,7 +421,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                   n.visible = !n.visible;
                 });
               }}
-              className={`w-5 h-5 rounded-[3px] flex items-center justify-center hover:bg-[var(--bg-active)] text-[var(--text-secondary)] ${
+              className={`w-5 h-5 rounded-[0.25em] flex items-center justify-center hover:bg-[var(--bg-active)] text-[var(--text-secondary)] ${
                 !node.visible ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
               }`}
             >
@@ -494,7 +514,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
 
   return (
     <aside
-      style={{ width: isOverlay ? 276 : width }}
+      style={{ width: isOverlay ? '19rem' : width }}
       className={`relative h-full bg-[var(--bg-panel)] border-r border-[var(--border-hairline)] flex flex-col shrink-0 ${
         isOverlay ? 'shadow-[var(--shadow-float)]' : ''
       }`}
@@ -521,7 +541,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
         <button
           type="button"
           onClick={() => setTab('layers')}
-          className={`flex-1 h-full flex items-center justify-center gap-1.5 text-[11px] font-medium transition-colors duration-100 ${
+          className={`flex-1 h-full flex items-center justify-center gap-1.5 text-[0.9167rem] font-medium transition-colors duration-100 ${
             tab === 'layers'
               ? 'text-[var(--text-primary)]'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -533,7 +553,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
         <button
           type="button"
           onClick={() => setTab('kits')}
-          className={`flex-1 h-full flex items-center justify-center gap-1.5 text-[11px] font-medium transition-colors duration-100 ${
+          className={`flex-1 h-full flex items-center justify-center gap-1.5 text-[0.9167rem] font-medium transition-colors duration-100 ${
             tab === 'kits'
               ? 'text-[var(--text-primary)]'
               : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -548,112 +568,68 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
         <>
           {/* Refined Pages Selector */}
           <div className="shrink-0">
-            <div className="flex items-center justify-between h-9 px-2 gap-1">
-              <button
-                type="button"
-                onPointerDown={(e) => {
-                  if (e.button !== 0) return;
-                  e.preventDefault();
-                  setPagesExpanded((v) => !v);
-                }}
-                onContextMenu={(e) => openPageContextMenu(e, page.id, page.name)}
-                className="flex-1 min-w-0 h-7 px-2 rounded-[5px] flex items-center justify-between gap-1.5 bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)]"
-              >
-                <span className="flex items-center gap-1.5 min-w-0">
-                  <IconPage className="text-[var(--accent)]" />
-                  <span className="truncate text-[12px] font-medium text-[var(--text-primary)]">
-                    {page.name}
-                  </span>
-                </span>
-                <span className="flex items-center gap-1 shrink-0">
-                  <span className="font-mono-num text-[10px] text-[var(--text-muted)]">
-                    {doc.pages.length}
-                  </span>
-                  <IconChevronDown
-                    className={`text-[var(--text-muted)] transition-transform duration-150 ${
-                      pagesExpanded ? 'rotate-180' : ''
-                    }`}
+            <div className="flex items-center justify-between h-9 px-2 gap-1.5">
+              {renamingPageId === page.id ? (
+                <div className="flex-1 min-w-0 h-7 px-2 rounded-[0.3333em] flex items-center gap-1.5 bg-[var(--bg-input)] border border-[var(--accent)]">
+                  <IconPage className="text-[var(--accent)] shrink-0" />
+                  <input
+                    autoFocus
+                    value={renameDraft}
+                    onChange={(e) => setRenameDraft(e.target.value)}
+                    onBlur={() => {
+                      store.renamePage(page.id, renameDraft);
+                      setRenamingPageId(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        store.renamePage(page.id, renameDraft);
+                        setRenamingPageId(null);
+                      } else if (e.key === 'Escape') {
+                        setRenamingPageId(null);
+                      }
+                      e.stopPropagation();
+                    }}
+                    className="flex-1 min-w-0 bg-transparent text-[0.9167rem] text-[var(--text-primary)] outline-none"
                   />
-                </span>
-              </button>
+                </div>
+              ) : (
+                <CustomSelect
+                  className="flex-1 min-w-0"
+                  value={doc.activePageId}
+                  title="Switch Page (right-click for options)"
+                  onContextMenu={(e) => openPageContextMenu(e, page.id, page.name)}
+                  triggerBadge={
+                    <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)]">
+                      {doc.pages.length}
+                    </span>
+                  }
+                  options={doc.pages.map((pg) => ({
+                    value: pg.id,
+                    label: pg.name,
+                    icon: (
+                      <IconPage
+                        className={
+                          pg.id === doc.activePageId
+                            ? 'text-[var(--accent)]'
+                            : 'text-[var(--text-muted)]'
+                        }
+                      />
+                    ),
+                    onDelete: doc.pages.length > 1 ? () => store.deletePage(pg.id) : undefined,
+                    deleteTitle: `Delete ${pg.name}`,
+                  }))}
+                  onChange={(pageId) => store.switchPage(pageId)}
+                />
+              )}
               <button
                 type="button"
                 title="Add Page"
-                onClick={() => {
-                  store.addPage();
-                  setPagesExpanded(true);
-                }}
-                className="w-7 h-7 rounded-[5px] flex items-center justify-center border border-transparent hover:border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0"
+                onClick={() => store.addPage()}
+                className="w-7 h-7 rounded-[0.3333em] flex items-center justify-center border border-transparent hover:border-[var(--border-hairline)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0"
               >
                 <IconPlus />
               </button>
             </div>
-
-            {pagesExpanded && (
-              <div className="px-1.5 pb-2 space-y-0.5 max-h-40 overflow-y-auto panel-scroll">
-                {doc.pages.map((pg) => {
-                  const active = pg.id === doc.activePageId;
-                  return (
-                    <div
-                      key={pg.id}
-                      onClick={() => store.switchPage(pg.id)}
-                      onContextMenu={(e) => openPageContextMenu(e, pg.id, pg.name)}
-                      onDoubleClick={() => {
-                        setRenamingPageId(pg.id);
-                        setRenameDraft(pg.name);
-                      }}
-                      className={`group flex items-center justify-between h-7 px-2 rounded-[4px] cursor-default active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white ${
-                        active
-                          ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      <span className="flex items-center gap-1.5 min-w-0 flex-1">
-                        <span className="w-4 h-4 flex items-center justify-center shrink-0">
-                          {active ? <IconCheck /> : <IconPage />}
-                        </span>
-                        {renamingPageId === pg.id ? (
-                          <input
-                            autoFocus
-                            value={renameDraft}
-                            onChange={(e) => setRenameDraft(e.target.value)}
-                            onBlur={() => {
-                              store.renamePage(pg.id, renameDraft);
-                              setRenamingPageId(null);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                store.renamePage(pg.id, renameDraft);
-                                setRenamingPageId(null);
-                              } else if (e.key === 'Escape') {
-                                setRenamingPageId(null);
-                              }
-                              e.stopPropagation();
-                            }}
-                            className="flex-1 min-w-0 h-5 px-1 rounded-[3px] bg-[var(--bg-input)] border border-[var(--accent)] text-[11px] text-[var(--text-primary)] outline-none"
-                          />
-                        ) : (
-                          <span className="truncate text-[12px]">{pg.name}</span>
-                        )}
-                      </span>
-                      {doc.pages.length > 1 && (
-                        <button
-                          type="button"
-                          title="Delete Page"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            store.deletePage(pg.id);
-                          }}
-                          className="w-5 h-5 rounded-[3px] flex items-center justify-center opacity-0 group-hover:opacity-100 hover:bg-[var(--bg-active)] text-[var(--text-secondary)]"
-                        >
-                          <IconTrash />
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
           </div>
 
           {/* Full-width edge-to-edge HR */}
@@ -664,10 +640,10 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             {page.rootIds.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center px-5 py-8 text-center">
                 <Layers size={32} strokeWidth={1.5} className="text-[var(--accent)] mb-2.5" />
-                <div className="text-[12.5px] font-semibold text-[var(--text-primary)] tracking-[-0.01em]">
+                <div className="text-[1.0417rem] font-semibold text-[var(--text-primary)] tracking-[-0.01em]">
                   No layers yet
                 </div>
-                <div className="text-[11.5px] font-normal text-[var(--text-secondary)] mt-1 leading-[1.45] max-w-[190px]">
+                <div className="text-[0.9583rem] font-normal text-[var(--text-secondary)] mt-1 leading-[1.45] max-w-[15.8333rem]">
                   Draw on the canvas or drag a component from Kits
                 </div>
               </div>
@@ -679,7 +655,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
       ) : (
         /* General Kits Tab (JSON-defined Kits + Visual Previews + Drag Preview) */
         <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Kit Selector + Import/Export JSON */}
+          {/* Kit Selector + Three-Dot Overflow Menu */}
           <div className="p-2 flex items-center gap-1 shrink-0">
             <CustomSelect
               value={activeKit?.id || ''}
@@ -693,49 +669,81 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
               title="Select Kit"
               className="flex-1 min-w-0"
             />
-            <button
-              type="button"
-              title="Import Kit JSON"
-              onClick={() => kitFileInputRef.current?.click()}
-              className="w-7 h-7 rounded-[4px] flex items-center justify-center bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0"
-            >
-              <IconImport />
-            </button>
-            {activeKit && (
+            <div ref={kitMenuRef} className="relative shrink-0">
               <button
                 type="button"
-                title="Export Kit JSON"
-                onClick={() => exportKitAsJson(activeKit)}
-                className="w-7 h-7 rounded-[4px] flex items-center justify-center bg-[var(--bg-input)] border border-transparent hover:border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0"
-              >
-                <IconExport />
-              </button>
-            )}
-            {onOpenAiKitGenerator && (
-              <button
-                type="button"
-                title="Generate Kit with AI"
-                onClick={onOpenAiKitGenerator}
-                className={`w-7 h-7 rounded-[4px] flex items-center justify-center border shrink-0 ${
+                title="Kit Actions"
+                onClick={() => setKitMenuOpen((v) => !v)}
+                className={`w-7 h-7 rounded-[0.3333em] flex items-center justify-center border transition-colors ${
                   isAiGenerating
                     ? 'ai-shimmer-btn bg-[var(--accent)] border-[var(--accent)] text-white'
-                    : 'bg-[var(--accent-soft)] border-transparent hover:border-[var(--accent)] text-[var(--accent)]'
+                    : kitMenuOpen
+                      ? 'bg-[var(--bg-hover)] border-[var(--border-hairline)] text-[var(--text-primary)]'
+                      : 'bg-[var(--bg-input)] border-transparent hover:border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <IconSparkles />
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                  <circle cx="3.5" cy="8" r="1.3" />
+                  <circle cx="8" cy="8" r="1.3" />
+                  <circle cx="12.5" cy="8" r="1.3" />
+                </svg>
               </button>
-            )}
+              {kitMenuOpen && (
+                <div className="absolute right-0 top-[calc(100%+4px)] w-48 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.5em] py-1 z-50 menu-open">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setKitMenuOpen(false);
+                      kitFileInputRef.current?.click();
+                    }}
+                    className="w-full h-7 px-2.5 flex items-center gap-2 text-[0.9167rem] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                  >
+                    <IconImport className="text-[var(--text-secondary)] shrink-0" />
+                    <span>Import Kit JSON</span>
+                  </button>
+                  {activeKit && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setKitMenuOpen(false);
+                        exportKitAsJson(activeKit);
+                      }}
+                      className="w-full h-7 px-2.5 flex items-center gap-2 text-[0.9167rem] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                    >
+                      <IconExport className="text-[var(--text-secondary)] shrink-0" />
+                      <span>Export Kit JSON</span>
+                    </button>
+                  )}
+                  {onOpenAiKitGenerator && (
+                    <>
+                      <hr className="my-1 border-0 border-t border-[var(--border-hairline)]" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setKitMenuOpen(false);
+                          onOpenAiKitGenerator();
+                        }}
+                        className="w-full h-7 px-2.5 flex items-center gap-2 text-[0.9167rem] text-[var(--accent)] hover:bg-[var(--accent-soft)] font-medium"
+                      >
+                        <IconSparkles className="shrink-0" />
+                        <span>Generate Kit with AI</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="px-2 pb-2 shrink-0">
-            <div className="flex items-center h-7 px-2 rounded-[4px] bg-[var(--bg-input)] border border-transparent focus-within:border-[var(--accent)]">
+            <div className="flex items-center h-7 px-2 rounded-[0.3333em] bg-[var(--bg-input)] border border-transparent focus-within:border-[var(--accent)]">
               <IconSearch className="text-[var(--text-muted)] mr-1.5" />
               <input
                 type="text"
                 value={kitQuery}
                 onChange={(e) => setKitQuery(e.target.value)}
                 placeholder="Search kit items"
-                className="w-full bg-transparent outline-none text-[11px]"
+                className="w-full bg-transparent outline-none text-[0.9167rem]"
               />
             </div>
           </div>
@@ -745,14 +753,14 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
           <div className="flex-1 overflow-y-auto panel-scroll">
             {filteredItems.length === 0 ? (
               <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
-                <div className="w-9 h-9 rounded-[6px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-muted)] mb-2.5">
+                <div className="w-9 h-9 rounded-[0.5em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-muted)] mb-2.5">
                   <IconSearch />
                 </div>
-                <div className="text-[12px] font-medium text-[var(--text-primary)]">No matching items</div>
+                <div className="text-[1rem] font-medium text-[var(--text-primary)]">No matching items</div>
                 <button
                   type="button"
                   onClick={() => setKitQuery('')}
-                  className="mt-2 h-6 px-2.5 rounded-[4px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[11px]"
+                  className="mt-2 h-6 px-2.5 rounded-[0.3333em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]"
                 >
                   Clear filter
                 </button>
@@ -796,10 +804,10 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                     }}
                     onDragEnd={() => onDragKitItemStart(null)}
                     onClick={() => insertKitAtCenter(item)}
-                    className="group rounded-[6px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] cursor-grab active:cursor-grabbing overflow-hidden transition-colors duration-100"
+                    className="group rounded-[0.5em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] cursor-grab active:cursor-grabbing overflow-hidden transition-colors duration-100"
                   >
                     {/* Live canvas thumbnail preview */}
-                    <div className="h-[68px] flex items-center justify-center bg-[var(--bg-app)]/60 overflow-hidden">
+                    <div className="h-[5.6667rem] flex items-center justify-center bg-[var(--bg-app)]/60 overflow-hidden">
                       <KitItemThumbnail
                         item={item}
                         width={200}
@@ -809,10 +817,10 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                     </div>
                     <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
                     <div className="h-7 px-2 flex items-center justify-between gap-2">
-                      <span className="truncate text-[11px] font-medium text-[var(--text-primary)]">
+                      <span className="truncate text-[0.9167rem] font-medium text-[var(--text-primary)]">
                         {item.name}
                       </span>
-                      <span className="font-mono-num text-[10px] text-[var(--text-muted)] shrink-0">
+                      <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)] shrink-0">
                         {item.width}×{item.height}
                       </span>
                     </div>
@@ -894,7 +902,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                         ]);
                       }}
                       style={{ backgroundColor: tok.hex }}
-                      className={`h-6 rounded-[4px] border ${
+                      className={`h-6 rounded-[0.3333em] border ${
                         isEditing
                           ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]'
                           : 'border-[var(--border-hairline)] hover:border-[var(--accent)]'
@@ -942,9 +950,9 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             left: width + 8,
             top: Math.max(44, Math.min(window.innerHeight - 210, hoveredKitItem.top)),
           }}
-          className="fixed z-40 w-[240px] rounded-[8px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] pointer-events-none overflow-hidden"
+          className="fixed z-40 w-[20rem] rounded-[0.6667em] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] pointer-events-none overflow-hidden"
         >
-          <div className="h-[136px] flex items-center justify-center bg-[var(--bg-canvas)]">
+          <div className="h-[11.3333rem] flex items-center justify-center bg-[var(--bg-canvas)]">
             <KitItemThumbnail
               item={hoveredKitItem.item}
               width={224}
@@ -953,9 +961,9 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             />
           </div>
           <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
-          <div className="h-8 px-2.5 flex items-center justify-between text-[11px]">
+          <div className="h-8 px-2.5 flex items-center justify-between text-[0.9167rem]">
             <span className="font-medium truncate">{hoveredKitItem.item.name}</span>
-            <span className="font-mono-num text-[10px] text-[var(--text-muted)]">
+            <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)]">
               {hoveredKitItem.item.width}×{hoveredKitItem.item.height}
             </span>
           </div>

@@ -1,6 +1,8 @@
 node_modules/
 build/
 dist/
+dist-mcp/
+.vectorflow/
 coverage/
 .DS_Store
 *.log

@@ -24,10 +24,13 @@ import {
   sampleCanvasHex,
   serializeRasterCanvas,
 } from '../engine/renderer';
-import { DesignStore } from '../engine/store';
-import { importFileToCanvas } from '../engine/exporter';
+import { applyAxisConstraint, DesignStore } from '../engine/store';
+import { importFileToCanvas, placeImageDataUrl } from '../engine/exporter';
+import { fetchIconifySvg, IconifyDragPayload } from './IconifyModal';
 import {
+  DEFAULT_CONSTRAINTS,
   ENGINE_CONSTANTS,
+  LayoutConstraints,
   NodeType,
   Point2D,
   Rect2D,
@@ -52,6 +55,15 @@ import { KitItemDefinition } from '../engine/kits';
 import { KitItemThumbnail } from './KitPreview';
 import { PathPoint } from '../engine/types';
 
+export interface AgentCursorOverlay {
+  visible: boolean;
+  x: number;
+  y: number;
+  label?: string;
+  action?: string;
+  timestamp: number;
+}
+
 interface CanvasStageProps {
   store: DesignStore;
   version: number;
@@ -72,6 +84,7 @@ interface CanvasStageProps {
   canvasElRef: React.MutableRefObject<HTMLCanvasElement | null>;
   toolbarRef?: React.RefObject<HTMLDivElement | null>;
   onToolbarOverlapChange?: (overlap: boolean) => void;
+  agentCursor?: AgentCursorOverlay | null;
 }
 
 type DragMode =
@@ -111,8 +124,12 @@ type DragMode =
       handle: HandleHit;
       startWorld: Point2D;
       initBounds: Rect2D;
-      initNodes: Map<string, { x: number; y: number; width: number; height: number; cornerRadius: number; sides?: number; innerRadius?: number; gap?: number; padX?: number; padY?: number }>;
-      initDescendants: Map<string, { rootId: string; x: number; y: number; width: number; height: number; fontSize?: number }>;
+      initNodes: Map<string, { x: number; y: number; width: number; height: number; cornerRadius: number; sides?: number; innerRadius?: number; gap?: number; padX?: number; padY?: number; points?: PathPoint[] }>;
+      initDescendants: Map<string, { rootId: string; isFrameChild: boolean; constraints?: LayoutConstraints; x: number; y: number; width: number; height: number; fontSize?: number; points?: PathPoint[] }>;
+    }
+  | {
+      kind: 'protoNoodle';
+      sourceId: string;
     }
   | {
       kind: 'rotate';
@@ -153,6 +170,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   canvasElRef,
   toolbarRef,
   onToolbarOverlapChange,
+  agentCursor,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLCanvasElement>(null);
@@ -231,6 +249,8 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
         pointerScreen: pointerScreenRef.current,
         brushSize: store.state.brush.size,
         accentColor: accent,
+        inspectorTab: store.state.inspectorTab,
+        prototypeDraft: store.state.prototypeDraft,
       });
 
       // Detect whether any visible canvas layer lies underneath the floating bottom toolbar
@@ -271,12 +291,20 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
       const rect = el.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
       viewportRef.current = { width: rect.width, height: rect.height };
-      main.width = Math.max(1, Math.round(rect.width * dpr));
-      main.height = Math.max(1, Math.round(rect.height * dpr));
-      overlay.width = Math.max(1, Math.round(rect.width * dpr));
-      overlay.height = Math.max(1, Math.round(rect.height * dpr));
-      dirty = false;
-      schedule();
+      const targetW = Math.max(1, Math.round(rect.width * dpr));
+      const targetH = Math.max(1, Math.round(rect.height * dpr));
+      const changed =
+        main.width !== targetW ||
+        main.height !== targetH ||
+        overlay.width !== targetW ||
+        overlay.height !== targetH;
+      if (!changed) return;
+      main.width = targetW;
+      main.height = targetH;
+      overlay.width = targetW;
+      overlay.height = targetH;
+      // Repaint synchronously in the same frame so resizing never shows a cleared/black canvas frame
+      flush();
     };
 
     resize();
@@ -328,17 +356,27 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
       }
       if (e.key === 'Alt') {
         altHeldRef.current = false;
-        if (store.state.guides.some((g) => g.kind === 'measure')) {
+        if (store.state.guides.some((g) => g.kind === 'measure' || g.kind === 'measure-ext')) {
           store.state.guides = [];
           store.emit(false);
         }
       }
     };
+    const onBlur = () => {
+      altHeldRef.current = false;
+      spaceHeldRef.current = false;
+      if (store.state.guides.some((g) => g.kind === 'measure' || g.kind === 'measure-ext')) {
+        store.state.guides = [];
+        store.emit(false);
+      }
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
   }, [store]);
 
@@ -503,20 +541,41 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   };
 
   const updateAltMeasure = () => {
-    if (!altHeldRef.current || store.state.selectedIds.length === 0) return;
-    const page = store.getActivePage();
-    const hov = store.state.hoveredId;
-    if (!hov || store.state.selectedIds.includes(hov)) {
-      store.state.guides = [];
-      store.emit(false);
+    if (!altHeldRef.current || store.state.selectedIds.length === 0 || dragRef.current.kind !== 'none') {
       return;
     }
+    const page = store.getActivePage();
     const selBounds = getSelectionBounds(page, store.state.selectedIds);
-    const hovBounds = getWorldBounds(page, hov);
-    if (selBounds) {
-      store.state.guides = computeMeasureGuides(selBounds, hovBounds);
-      store.emit(false);
+    if (!selBounds) return;
+
+    let targetId = store.state.hoveredId;
+    if (pointerScreenRef.current) {
+      const wp = screenToWorld(pointerScreenRef.current.x, pointerScreenRef.current.y, page.camera);
+      const deepHov = hitTestPage(page, wp, page.camera.zoom, { deep: true });
+      if (deepHov && !store.state.selectedIds.includes(deepHov)) {
+        targetId = deepHov;
+      } else {
+        // Fallback: if cursor is over the selected node's parent frame (or empty area inside it), measure to parent
+        const primary = page.nodes[store.state.selectedIds[0]];
+        if (primary?.parentId && page.nodes[primary.parentId]) {
+          const pb = getWorldBounds(page, primary.parentId);
+          if (wp.x >= pb.x && wp.x <= pb.x + pb.width && wp.y >= pb.y && wp.y <= pb.y + pb.height) {
+            targetId = primary.parentId;
+          }
+        }
+      }
     }
+
+    if (!targetId || store.state.selectedIds.includes(targetId)) {
+      if (store.state.guides.length > 0) {
+        store.state.guides = [];
+        store.emit(false);
+      }
+      return;
+    }
+    const targetBounds = getWorldBounds(page, targetId);
+    store.state.guides = computeMeasureGuides(selBounds, targetBounds);
+    store.emit(false);
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -757,6 +816,22 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
       store.state.selectedPathPointIdx = null;
     }
 
+    // Prototype mode: check + noodle handle on selected node
+    if (store.state.inspectorTab === 'prototype' && store.state.selectedIds.length === 1) {
+      const selNode = page.nodes[store.state.selectedIds[0]];
+      if (selNode && selNode.visible) {
+        const m = getWorldMatrix(page, selNode.id);
+        const wEdge = applyMatrix(m, { x: selNode.width, y: selNode.height / 2 });
+        const sEdge = worldToScreen(wEdge.x, wEdge.y, cam);
+        if (Math.hypot(screenPt.x - (sEdge.x + 10), screenPt.y - sEdge.y) <= 11) {
+          store.state.prototypeDraft = { sourceId: selNode.id, currentWorld: worldPt };
+          dragRef.current = { kind: 'protoNoodle', sourceId: selNode.id };
+          store.emit(false);
+          return;
+        }
+      }
+    }
+
     // Select tool: check handles first
     const handleHit = hitTestHandles(page, store.state.selectedIds, screenPt, cam);
     if (handleHit) {
@@ -790,13 +865,14 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
           gap?: number;
           padX?: number;
           padY?: number;
+          points?: PathPoint[];
         }
       >();
       const initDescendants = new Map<
         string,
-        { rootId: string; x: number; y: number; width: number; height: number; fontSize?: number }
+        { rootId: string; isFrameChild: boolean; constraints?: LayoutConstraints; x: number; y: number; width: number; height: number; fontSize?: number; points?: PathPoint[] }
       >();
-      const collectDescendants = (rootId: string, curId: string) => {
+      const collectDescendants = (rootId: string, curId: string, rootIsFrame: boolean) => {
         const cur = page.nodes[curId];
         if (!cur) return;
         for (const cid of cur.children) {
@@ -804,14 +880,17 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
           if (!child) continue;
           initDescendants.set(cid, {
             rootId,
+            isFrameChild: rootIsFrame && curId === rootId,
+            constraints: child.constraints ? { ...child.constraints } : { ...DEFAULT_CONSTRAINTS },
             x: child.x,
             y: child.y,
             width: child.width,
             height: child.height,
             fontSize: child.fontSize,
+            points: child.points ? child.points.map((pt) => ({ ...pt })) : undefined,
           });
           if (!child.autoLayout || child.autoLayout.mode === 'none') {
-            collectDescendants(rootId, cid);
+            collectDescendants(rootId, cid, false);
           }
         }
       };
@@ -830,10 +909,11 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
           gap: n.autoLayout?.gap,
           padX: n.autoLayout?.paddingLeft,
           padY: n.autoLayout?.paddingTop,
+          points: n.points ? n.points.map((pt) => ({ ...pt })) : undefined,
         });
         const usesAutoLayout = Boolean(n.autoLayout && n.autoLayout.mode !== 'none');
         if (!usesAutoLayout && n.children.length > 0) {
-          collectDescendants(id, id);
+          collectDescendants(id, id, n.type === 'frame' || n.type === 'component');
         }
       }
       dragRef.current = {
@@ -928,6 +1008,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
     const drag = dragRef.current;
 
     if (drag.kind === 'none') {
+      altHeldRef.current = e.altKey;
       // Hover detection & dynamic handle cursor
       if (store.state.activeTool === 'select' && !spaceHeldRef.current) {
         const hHit = hitTestHandles(page, store.state.selectedIds, screenPt, cam);
@@ -936,11 +1017,20 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
         } else {
           setCursorStyle('default');
         }
-        const hov = hitTestPage(page, worldPt, cam.zoom, { deep: e.metaKey || e.ctrlKey });
-        if (hov !== store.state.hoveredId) {
+        const hov = hitTestPage(page, worldPt, cam.zoom, { deep: e.altKey || e.metaKey || e.ctrlKey });
+        const hovChanged = hov !== store.state.hoveredId;
+        if (hovChanged) {
           store.state.hoveredId = hov;
-          if (altHeldRef.current) updateAltMeasure();
-          else store.emit(false);
+        }
+        if (e.altKey) {
+          updateAltMeasure();
+        } else {
+          if (store.state.guides.some((g) => g.kind === 'measure' || g.kind === 'measure-ext')) {
+            store.state.guides = [];
+            store.emit(false);
+          } else if (hovChanged) {
+            store.emit(false);
+          }
         }
       } else if (
         store.state.activeTool === 'brush' ||
@@ -949,6 +1039,12 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
       ) {
         store.emit(false);
       }
+      return;
+    }
+
+    if (drag.kind === 'protoNoodle') {
+      store.state.prototypeDraft = { sourceId: drag.sourceId, currentWorld: worldPt };
+      store.emit(false);
       return;
     }
 
@@ -1205,23 +1301,77 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
           n.width = Math.max(1, Math.round(init.width * scaleX));
           n.height = Math.max(1, Math.round(init.height * scaleY));
         }
+        if (n.type === 'path' && init.points) {
+          const psx = n.width / Math.max(1, init.width);
+          const psy = n.height / Math.max(1, init.height);
+          n.points = init.points.map((pt) => ({
+            ...pt,
+            x: Number((pt.x * psx).toFixed(2)),
+            y: Number((pt.y * psy).toFixed(2)),
+            inX: pt.inX !== undefined ? Number((pt.inX * psx).toFixed(2)) : undefined,
+            inY: pt.inY !== undefined ? Number((pt.inY * psy).toFixed(2)) : undefined,
+            outX: pt.outX !== undefined ? Number((pt.outX * psx).toFixed(2)) : undefined,
+            outY: pt.outY !== undefined ? Number((pt.outY * psy).toFixed(2)) : undefined,
+          }));
+        }
         if (n.autoLayout && n.autoLayout.mode !== 'none') {
           store.reflowAutoLayout(page, n.id);
         }
       });
 
-      // Scale children proportionally for resized groups, components, and non-autolayout frames (e.g. kit items)
+      // Apply Frame Constraints for non-autolayout frames/components, or proportional scale for groups
       drag.initDescendants.forEach((descInit, descId) => {
         const desc = page.nodes[descId];
         const rootInit = drag.initNodes.get(descInit.rootId);
         const rootNow = page.nodes[descInit.rootId];
         if (!desc || !rootInit || !rootNow) return;
+
+        if (descInit.isFrameChild) {
+          const c = descInit.constraints || DEFAULT_CONSTRAINTS;
+          const hRes = applyAxisConstraint(c.horizontal, descInit.x, descInit.width, rootInit.width, rootNow.width);
+          const vRes = applyAxisConstraint(c.vertical, descInit.y, descInit.height, rootInit.height, rootNow.height);
+          const prevW = desc.width;
+          const prevH = desc.height;
+          desc.x = Math.round(hRes.pos);
+          desc.width = Math.max(1, Math.round(hRes.size));
+          desc.y = Math.round(vRes.pos);
+          desc.height = Math.max(1, Math.round(vRes.size));
+          if (desc.type === 'path' && descInit.points) {
+            const psx = desc.width / Math.max(1, descInit.width);
+            const psy = desc.height / Math.max(1, descInit.height);
+            desc.points = descInit.points.map((pt) => ({
+              ...pt,
+              x: Number((pt.x * psx).toFixed(2)),
+              y: Number((pt.y * psy).toFixed(2)),
+              inX: pt.inX !== undefined ? Number((pt.inX * psx).toFixed(2)) : undefined,
+              inY: pt.inY !== undefined ? Number((pt.inY * psy).toFixed(2)) : undefined,
+              outX: pt.outX !== undefined ? Number((pt.outX * psx).toFixed(2)) : undefined,
+              outY: pt.outY !== undefined ? Number((pt.outY * psy).toFixed(2)) : undefined,
+            }));
+          }
+          if (desc.autoLayout && desc.autoLayout.mode !== 'none' && (desc.width !== prevW || desc.height !== prevH)) {
+            store.reflowAutoLayout(page, desc.id);
+          }
+          return;
+        }
+
         const sx = rootNow.width / Math.max(1, rootInit.width);
         const sy = rootNow.height / Math.max(1, rootInit.height);
         desc.x = Math.round(descInit.x * sx);
         desc.y = Math.round(descInit.y * sy);
         desc.width = Math.max(1, Math.round(descInit.width * sx));
         desc.height = Math.max(1, Math.round(descInit.height * sy));
+        if (desc.type === 'path' && descInit.points) {
+          desc.points = descInit.points.map((pt) => ({
+            ...pt,
+            x: Number((pt.x * sx).toFixed(2)),
+            y: Number((pt.y * sy).toFixed(2)),
+            inX: pt.inX !== undefined ? Number((pt.inX * sx).toFixed(2)) : undefined,
+            inY: pt.inY !== undefined ? Number((pt.inY * sy).toFixed(2)) : undefined,
+            outX: pt.outX !== undefined ? Number((pt.outX * sx).toFixed(2)) : undefined,
+            outY: pt.outY !== undefined ? Number((pt.outY * sy).toFixed(2)) : undefined,
+          }));
+        }
         if (desc.type === 'text' && descInit.fontSize && e.shiftKey) {
           desc.fontSize = Math.max(6, Math.round(descInit.fontSize * Math.min(sx, sy)));
         }
@@ -1418,6 +1568,38 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
       return;
     }
 
+    if (drag.kind === 'protoNoodle') {
+      const page = store.getActivePage();
+      const screenPt = getLocalScreenPt(e.clientX, e.clientY);
+      const worldPt = screenToWorld(screenPt.x, screenPt.y, page.camera);
+      store.state.prototypeDraft = null;
+      // Find top-level frame/component under cursor
+      let targetFrameId: string | null = null;
+      for (let i = page.rootIds.length - 1; i >= 0; i--) {
+        const rid = page.rootIds[i];
+        const rn = page.nodes[rid];
+        if (!rn || !rn.visible || rid === drag.sourceId) continue;
+        if (rn.type !== 'frame' && rn.type !== 'component') continue;
+        const wb = getWorldBounds(page, rid);
+        if (worldPt.x >= wb.x && worldPt.x <= wb.x + wb.width && worldPt.y >= wb.y && worldPt.y <= wb.y + wb.height) {
+          targetFrameId = rid;
+          break;
+        }
+      }
+      if (targetFrameId) {
+        store.addInteraction(drag.sourceId, {
+          trigger: 'click',
+          action: 'navigate',
+          targetFrameId,
+          transition: 'dissolve',
+          durationMs: 240,
+        });
+      } else {
+        store.emit(false);
+      }
+      return;
+    }
+
     if (drag.kind === 'move' || drag.kind === 'resize' || drag.kind === 'rotate' || drag.kind === 'pathPoint') {
       // Reflow any parent auto-layouts and sync components
       const page = store.getActivePage();
@@ -1485,6 +1667,24 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
     setDragGhostScreen(null);
     const screenPt = getLocalScreenPt(e.clientX, e.clientY);
     const worldPt = screenToWorld(screenPt.x, screenPt.y, store.getActivePage().camera);
+
+    const iconifyJson = e.dataTransfer.getData('application/x-vecta-iconify');
+    if (iconifyJson) {
+      try {
+        const payload = JSON.parse(iconifyJson) as IconifyDragPayload;
+        void fetchIconifySvg(payload.icon, payload.size, payload.color)
+          .then((svg) => {
+            const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+            placeImageDataUrl(dataUrl, payload.icon, store, worldPt.x, worldPt.y);
+          })
+          .catch((err) => {
+            onImportError?.(err instanceof Error ? err.message : 'Failed to load Iconify icon.');
+          });
+      } catch {
+        onImportError?.('Invalid Iconify icon data.');
+      }
+      return;
+    }
 
     const kitJson = e.dataTransfer.getData('application/x-vecta-kit-item');
     if (kitJson) {
@@ -1602,6 +1802,50 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
       <canvas ref={mainRef} className="absolute inset-0 w-full h-full block" />
       <canvas ref={overlayRef} className="absolute inset-0 w-full h-full block pointer-events-none" />
 
+      {/* Live on-canvas Virtual Agent Cursor (Computer-Use style) */}
+      {agentCursor?.visible && (() => {
+        const sp = worldToScreen(agentCursor.x, agentCursor.y, page.camera);
+        return (
+          <div
+            style={{
+              transform: `translate3d(${sp.x}px, ${sp.y}px, 0)`,
+              transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+            className="absolute left-0 top-0 z-30 pointer-events-none select-none"
+          >
+            {/* Click / action ripple */}
+            {agentCursor.action && agentCursor.action !== 'move' && (
+              <span
+                key={agentCursor.timestamp}
+                className="absolute -left-2.5 -top-2.5 w-5 h-5 rounded-full bg-[var(--accent)]/40 animate-ping"
+              />
+            )}
+            {/* Cursor arrow */}
+            <svg
+              width="20"
+              height="22"
+              viewBox="0 0 20 22"
+              fill="none"
+              className="drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
+            >
+              <path
+                d="M2.5 1.5L17.5 10.5L10.2 12.2L6.8 19.2L2.5 1.5Z"
+                fill="#2563EB"
+                stroke="#FFFFFF"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              />
+            </svg>
+            {/* Agent label pill */}
+            {agentCursor.label && (
+              <div className="ml-4 -mt-1 px-2 py-0.5 rounded-full bg-[#2563EB] text-white text-[11px] font-medium whitespace-nowrap shadow-md border border-white/25">
+                {agentCursor.label}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       {/* Live on-canvas Kit Drop Preview Ghost */}
       {draggedKitItem && dragGhostScreen && (
         <div
@@ -1612,7 +1856,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
             height: Math.max(24, draggedKitItem.height * page.camera.zoom),
             transform: 'translate(-50%, -50%)',
           }}
-          className="absolute z-20 pointer-events-none border border-dashed border-[var(--accent)] bg-[var(--accent-soft)] rounded-[4px] flex items-center justify-center overflow-hidden opacity-85"
+          className="absolute z-20 pointer-events-none border border-dashed border-[var(--accent)] bg-[var(--accent-soft)] rounded-[0.3333em] flex items-center justify-center overflow-hidden opacity-85"
         >
           <KitItemThumbnail
             item={draggedKitItem}
@@ -1665,7 +1909,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
           ref={ctxBarRef}
           onPointerDown={(e) => e.stopPropagation()}
           style={{ left: floatBarLeft, top: floatBarPos.top }}
-          className="absolute z-20 flex items-center h-8 rounded-[8px] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] px-1 gap-0.5"
+          className="absolute z-20 flex items-center h-8 rounded-[0.6667em] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] px-1 gap-0.5"
         >
           {selIds.length >= 2 ? (
             <>
@@ -1751,7 +1995,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
 
       {/* Floating Brush / Eraser Options Bar (positioned cleanly above BottomToolbar) */}
       {isBrushActive && (
-        <div className="absolute bottom-[88px] inset-x-0 z-20 flex justify-center pointer-events-none px-3">
+        <div className="absolute bottom-[5.5rem] inset-x-0 z-20 flex justify-center pointer-events-none px-3">
           <div
             onPointerDown={(e) => e.stopPropagation()}
             className="pointer-events-auto flex items-center gap-3.5 h-11 px-4 rounded-full bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)]"
@@ -1836,7 +2080,7 @@ const CtxBtn: React.FC<{
     type="button"
     title={title}
     onClick={onClick}
-    className={`w-7 h-7 rounded-[5px] flex items-center justify-center transition-colors duration-100 ${
+    className={`w-7 h-7 rounded-[0.4167em] flex items-center justify-center transition-colors duration-100 ${
       active
         ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
         : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
@@ -2037,7 +2281,7 @@ const BrushSlider: React.FC<{
   const pct = Math.max(0, Math.min(100, ((value - min) / span) * 100));
   return (
     <div className="flex items-center gap-2">
-      <span className="text-[11px] font-medium text-[var(--text-secondary)] shrink-0">
+      <span className="text-[0.9167rem] font-medium text-[var(--text-secondary)] shrink-0">
         {label}
       </span>
       <div className={`relative h-5 ${widthClass} flex items-center group`}>
@@ -2059,7 +2303,7 @@ const BrushSlider: React.FC<{
           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer m-0"
         />
       </div>
-      <span className="font-mono-num text-[11px] font-medium text-[var(--text-primary)] w-9 text-right shrink-0">
+      <span className="font-mono-num text-[0.9167rem] font-medium text-[var(--text-primary)] w-9 text-right shrink-0">
         {value}
         {unit}
       </span>
