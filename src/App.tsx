@@ -1070,12 +1070,16 @@ export default function App() {
       { label: 'Copy', icon: <IconCopy />, shortcut: keyFor('edit.copy'), disabled: !hasSel, action: () => store.copySelection() },
       { label: 'Paste', icon: <IconPaste />, shortcut: keyFor('edit.paste'), disabled: store.state.clipboard.length === 0, action: () => store.pasteClipboard() },
       { label: 'Duplicate', icon: <IconDuplicate />, shortcut: keyFor('edit.duplicate'), disabled: !hasSel, action: () => store.duplicateSelection() },
-      { label: 'Modify with AI...', icon: <IconSparkles />, disabled: !hasSel, action: () => setAiModalMode('modify') },
-      {
-        label: selectedImageSource ? 'Edit Image with AI...' : 'Create / Edit Image with AI...',
-        icon: <IconImageSparkle />,
-        action: () => setAiImageModalMode(selectedImageSource || hasSel ? 'edit' : 'create'),
-      },
+      ...(prefs.aiEnabled
+        ? [
+            { label: 'Modify with AI...', icon: <IconSparkles />, disabled: !hasSel, action: () => setAiModalMode('modify') },
+            {
+              label: selectedImageSource ? 'Edit Image with AI...' : 'Create / Edit Image with AI...',
+              icon: <IconImageSparkle />,
+              action: () => setAiImageModalMode(selectedImageSource || hasSel ? 'edit' : 'create'),
+            },
+          ]
+        : []),
       { divider: true },
       { label: 'Group', icon: <IconGroup />, shortcut: keyFor('arrange.group'), disabled: !hasSel, action: () => store.groupSelection() },
       { label: 'Ungroup', icon: <IconGroup />, shortcut: keyFor('arrange.ungroup'), disabled: !hasSel, action: () => store.ungroupSelection() },
@@ -1099,7 +1103,7 @@ export default function App() {
       { label: 'Export...', icon: <IconExport />, shortcut: keyFor('file.export'), action: () => setExportOpen(true) },
       { label: 'Delete', icon: <IconTrash />, danger: true, shortcut: keyFor('edit.delete'), disabled: !hasSel, action: () => store.deleteNodes(store.state.selectedIds) },
     ];
-  }, [store, keyFor, selectedImageSource]);
+  }, [store, keyFor, selectedImageSource, prefs.aiEnabled]);
 
   // Global fallback right-click menu on chrome / header / panels
   const openGlobalChromeContextMenu = useCallback(
@@ -1112,11 +1116,15 @@ export default function App() {
           { label: 'New Project', icon: <IconFileNew />, action: () => store.resetDocument() },
           { label: 'Open JSON...', icon: <IconFolderOpen />, action: () => fileInputRef.current?.click() },
           { label: 'Save JSON', icon: <IconSave />, shortcut: keyFor('file.saveJson'), action: saveJson },
-          { divider: true },
-          { label: 'AI Designer...', icon: <IconSparkles />, action: () => { setAiDesignerInitialPrompt(''); setAiModalMode('page'); } },
-          { label: 'Create & Edit Images (AI)...', icon: <IconImageSparkle />, action: () => setAiImageModalMode(selectedImageSource ? 'edit' : 'create') },
-          { label: 'Web Research (Google Search)...', icon: <IconGlobeSearch />, action: () => setAiSearchOpen(true) },
-          { label: 'AI Schema & JSON Guide...', icon: <IconCode />, action: () => setSchemaModalTab('prompt') },
+          ...(prefs.aiEnabled
+            ? [
+                { divider: true as const },
+                { label: 'AI Designer...', icon: <IconSparkles />, action: () => { setAiDesignerInitialPrompt(''); setAiModalMode('page'); } },
+                { label: 'Create & Edit Images (AI)...', icon: <IconImageSparkle />, action: () => setAiImageModalMode(selectedImageSource ? 'edit' : 'create') },
+                { label: 'Web Research (Google Search)...', icon: <IconGlobeSearch />, action: () => setAiSearchOpen(true) },
+                { label: 'AI Schema & JSON Guide...', icon: <IconCode />, action: () => setSchemaModalTab('prompt') },
+              ]
+            : []),
           { divider: true },
           { label: 'Preferences...', icon: <IconSliders />, shortcut: 'Ctrl+,', action: () => setPrefsCategory('appearance') },
           { label: 'Command Palette', icon: <IconCommand />, shortcut: keyFor('view.commandPalette'), action: () => setCommandOpen(true) },
@@ -1354,19 +1362,23 @@ export default function App() {
           store.emit(true);
         },
       },
-      { id: 'ai.generate', label: 'AI Designer', icon: <IconSparkles />, run: () => { setAiDesignerInitialPrompt(''); setAiModalMode('page'); } },
-      {
-        id: 'ai.modify',
-        label: 'Modify Selected Element(s) with AI',
-        icon: <IconSparkles />,
-        run: () => { setAiDesignerInitialPrompt(''); setAiModalMode(store.state.selectedIds.length > 0 ? 'modify' : 'page'); },
-      },
-      { id: 'ai.imageCreate', label: 'Create Image with AI (Nano Banana 2.1)', icon: <IconImageSparkle />, run: () => setAiImageModalMode('create') },
-      { id: 'ai.imageEdit', label: 'Edit Image with AI (Nano Banana 2.1)', icon: <IconImageSparkle />, run: () => setAiImageModalMode('edit') },
-      { id: 'ai.search', label: 'Web Research with Google Search', icon: <IconGlobeSearch />, run: () => setAiSearchOpen(true) },
-      { id: 'ai.kit', label: 'Generate Component Kit with AI', icon: <IconSparkles />, run: () => { setAiDesignerInitialPrompt(''); setAiModalMode('kit'); } },
-      { id: 'ai.schema', label: 'AI Schema & JSON Guide', icon: <IconCode />, run: () => setSchemaModalTab('prompt') },
-      { id: 'ai.pasteJson', label: 'Paste & Import AI JSON', icon: <IconImport />, run: () => setSchemaModalTab('import') },
+      ...(prefs.aiEnabled
+        ? [
+            { id: 'ai.generate', label: 'AI Designer', icon: <IconSparkles />, run: () => { setAiDesignerInitialPrompt(''); setAiModalMode('page'); } },
+            {
+              id: 'ai.modify',
+              label: 'Modify Selected Element(s) with AI',
+              icon: <IconSparkles />,
+              run: () => { setAiDesignerInitialPrompt(''); setAiModalMode(store.state.selectedIds.length > 0 ? 'modify' : 'page'); },
+            },
+            { id: 'ai.imageCreate', label: 'Create Image with AI (Nano Banana 2.1)', icon: <IconImageSparkle />, run: () => setAiImageModalMode('create') },
+            { id: 'ai.imageEdit', label: 'Edit Image with AI (Nano Banana 2.1)', icon: <IconImageSparkle />, run: () => setAiImageModalMode('edit') },
+            { id: 'ai.search', label: 'Web Research with Google Search', icon: <IconGlobeSearch />, run: () => setAiSearchOpen(true) },
+            { id: 'ai.kit', label: 'Generate Component Kit with AI', icon: <IconSparkles />, run: () => { setAiDesignerInitialPrompt(''); setAiModalMode('kit'); } },
+            { id: 'ai.schema', label: 'AI Schema & JSON Guide', icon: <IconCode />, run: () => setSchemaModalTab('prompt') },
+            { id: 'ai.pasteJson', label: 'Paste & Import AI JSON', icon: <IconImport />, run: () => setSchemaModalTab('import') },
+          ]
+        : []),
       { id: 'file.open', label: 'Open Project JSON', icon: <IconFolderOpen />, run: () => fileInputRef.current?.click() },
       { id: 'file.importImg', label: 'Import Image or SVG', icon: <IconImage />, run: () => imageInputRef.current?.click() },
       { id: 'file.importKit', label: 'Import Kit JSON', icon: <IconImport />, run: () => kitImportInputRef.current?.click() },
@@ -1497,25 +1509,29 @@ export default function App() {
                   <MenuRow icon={<IconImage />} label="Import Image / SVG..." onClick={() => { imageInputRef.current?.click(); closeFileMenu(); }} />
                   <MenuRow icon={<IconImport />} label="Import Kit JSON..." onClick={() => { kitImportInputRef.current?.click(); closeFileMenu(); }} />
                   <MenuRow icon={<IconExport />} label="Export..." shortcut={keyFor('file.export')} onClick={() => { setExportOpen(true); closeFileMenu(); }} />
-                  <hr className="my-1 border-0 border-t border-[var(--border-hairline)]" />
-                  <MenuRow icon={<IconSparkles />} label="AI Designer" onClick={() => { setAiDesignerInitialPrompt(''); setAiModalMode('page'); closeFileMenu(); }} />
-                  <MenuRow
-                    icon={<IconSparkles />}
-                    label="Modify Selection"
-                    disabled={store.state.selectedIds.length === 0}
-                    onClick={() => { setAiDesignerInitialPrompt(''); setAiModalMode('modify'); closeFileMenu(); }}
-                  />
-                  <MenuRow
-                    icon={<IconImageSparkle />}
-                    label={selectedImageSource ? 'Edit Image' : 'Image Studio'}
-                    onClick={() => { setAiImageModalMode(selectedImageSource ? 'edit' : 'create'); closeFileMenu(); }}
-                  />
-                  <MenuRow
-                    icon={<IconGlobeSearch />}
-                    label="Web Research"
-                    onClick={() => { setAiSearchOpen(true); closeFileMenu(); }}
-                  />
-                  <MenuRow icon={<IconCode />} label="JSON Schema" onClick={() => { setSchemaModalTab('prompt'); closeFileMenu(); }} />
+                  {prefs.aiEnabled && (
+                    <>
+                      <hr className="my-1 border-0 border-t border-[var(--border-hairline)]" />
+                      <MenuRow icon={<IconSparkles />} label="AI Designer" onClick={() => { setAiDesignerInitialPrompt(''); setAiModalMode('page'); closeFileMenu(); }} />
+                      <MenuRow
+                        icon={<IconSparkles />}
+                        label="Modify Selection"
+                        disabled={store.state.selectedIds.length === 0}
+                        onClick={() => { setAiDesignerInitialPrompt(''); setAiModalMode('modify'); closeFileMenu(); }}
+                      />
+                      <MenuRow
+                        icon={<IconImageSparkle />}
+                        label={selectedImageSource ? 'Edit Image' : 'Image Studio'}
+                        onClick={() => { setAiImageModalMode(selectedImageSource ? 'edit' : 'create'); closeFileMenu(); }}
+                      />
+                      <MenuRow
+                        icon={<IconGlobeSearch />}
+                        label="Web Research"
+                        onClick={() => { setAiSearchOpen(true); closeFileMenu(); }}
+                      />
+                      <MenuRow icon={<IconCode />} label="JSON Schema" onClick={() => { setSchemaModalTab('prompt'); closeFileMenu(); }} />
+                    </>
+                  )}
                   <hr className="my-1 border-0 border-t border-[var(--border-hairline)]" />
                   <MenuRow icon={<IconPage />} label="New Page" onClick={() => { store.addPage(prefs.defaultPageBg); closeFileMenu(); }} />
                   <MenuRow icon={<IconDuplicate />} label="Duplicate Page" onClick={() => { store.duplicatePage(page.id); closeFileMenu(); }} />
@@ -1622,59 +1638,63 @@ export default function App() {
 
         {/* Right: AI Designer, Schema, Shortcuts, Theme, Redesigned Zoom Dropdown, Export */}
         <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            title="AI Designer"
-            onClick={() => {
-              setAiDesignerInitialPrompt('');
-              setAiModalMode('page');
-            }}
-            className={`h-8 px-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium transition-colors ${
-              aiGenerating
-                ? 'ai-shimmer-btn bg-[var(--accent)] text-white'
-                : 'bg-[var(--accent-soft)] hover:bg-[var(--accent)] text-[var(--accent)] hover:text-white'
-            }`}
-          >
-            <IconSparkles />
-            <span className="hidden sm:inline">{aiGenerating ? 'Generating...' : 'AI'}</span>
-          </button>
+          {prefs.aiEnabled && (
+            <>
+              <button
+                type="button"
+                title="AI Designer"
+                onClick={() => {
+                  setAiDesignerInitialPrompt('');
+                  setAiModalMode('page');
+                }}
+                className={`h-8 px-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium transition-colors ${
+                  aiGenerating
+                    ? 'ai-shimmer-btn bg-[var(--accent)] text-white'
+                    : 'bg-[var(--accent-soft)] hover:bg-[var(--accent)] text-[var(--accent)] hover:text-white'
+                }`}
+              >
+                <IconSparkles />
+                <span className="hidden sm:inline">{aiGenerating ? 'Generating...' : 'AI'}</span>
+              </button>
 
-          <button
-            type="button"
-            title="Create & Edit Images (gemini-nano-banana-2.1)"
-            onClick={() => setAiImageModalMode(selectedImageSource ? 'edit' : 'create')}
-            className={`h-8 px-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium transition-colors ${
-              aiImageModalMode !== null
-                ? 'bg-[var(--accent)] text-white'
-                : 'hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <IconImageSparkle />
-            <span className="hidden lg:inline">Image</span>
-          </button>
+              <button
+                type="button"
+                title="Create & Edit Images (gemini-nano-banana-2.1)"
+                onClick={() => setAiImageModalMode(selectedImageSource ? 'edit' : 'create')}
+                className={`h-8 px-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium transition-colors ${
+                  aiImageModalMode !== null
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <IconImageSparkle />
+                <span className="hidden lg:inline">Image</span>
+              </button>
 
-          <button
-            type="button"
-            title="Web Research & Live Data (Google Search)"
-            onClick={() => setAiSearchOpen(true)}
-            className={`h-8 px-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium transition-colors ${
-              aiSearchOpen
-                ? 'bg-[var(--accent)] text-white'
-                : 'hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <IconGlobeSearch />
-            <span className="hidden lg:inline">Search</span>
-          </button>
+              <button
+                type="button"
+                title="Web Research & Live Data (Google Search)"
+                onClick={() => setAiSearchOpen(true)}
+                className={`h-8 px-2.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium transition-colors ${
+                  aiSearchOpen
+                    ? 'bg-[var(--accent)] text-white'
+                    : 'hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <IconGlobeSearch />
+                <span className="hidden lg:inline">Search</span>
+              </button>
 
-          <button
-            type="button"
-            title="AI Schema & JSON Guide"
-            onClick={() => setSchemaModalTab('prompt')}
-            className="hidden sm:flex w-8 h-8 rounded-[0.4167em] items-center justify-center hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            <IconCode />
-          </button>
+              <button
+                type="button"
+                title="AI Schema & JSON Guide"
+                onClick={() => setSchemaModalTab('prompt')}
+                className="hidden sm:flex w-8 h-8 rounded-[0.4167em] items-center justify-center hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                <IconCode />
+              </button>
+            </>
+          )}
 
           <button
             type="button"
@@ -1856,8 +1876,8 @@ export default function App() {
             onImportKitJson={handleImportKitFile}
             onUpdateKitTokens={handleUpdateKitTokens}
             onDragKitItemStart={setDraggedKitItem}
-            onOpenAiKitGenerator={() => setAiModalMode('kit')}
-            onModifySelectionWithAi={() => setAiModalMode('modify')}
+            onOpenAiKitGenerator={prefs.aiEnabled ? () => setAiModalMode('kit') : undefined}
+            onModifySelectionWithAi={prefs.aiEnabled ? () => setAiModalMode('modify') : undefined}
             isAiGenerating={aiGenerating}
             onOpenContextMenu={(x, y, items) => setContextMenu({ x, y, items })}
           />
@@ -1877,7 +1897,7 @@ export default function App() {
           activeColorMap={activeColorMap}
           onDragKitItemEnd={() => setDraggedKitItem(null)}
           onImportError={showError}
-          onModifySelectionWithAi={() => setAiModalMode('modify')}
+          onModifySelectionWithAi={prefs.aiEnabled ? () => setAiModalMode('modify') : undefined}
           viewportRef={viewportRef}
           canvasElRef={canvasElRef}
           toolbarRef={toolbarElRef}
@@ -1899,8 +1919,8 @@ export default function App() {
             width={prefs.rightWidth}
             onResizeWidth={(w) => setPrefs((p) => ({ ...p, rightWidth: w }))}
             onOpenExport={() => setExportOpen(true)}
-            onModifyWithAi={() => setAiModalMode('modify')}
-            onEditImageWithAi={() => setAiImageModalMode('edit')}
+            onModifyWithAi={prefs.aiEnabled ? () => setAiModalMode('modify') : undefined}
+            onEditImageWithAi={prefs.aiEnabled ? () => setAiImageModalMode('edit') : undefined}
             kitTokens={activeKit?.tokens}
           />
         )}
@@ -1924,14 +1944,22 @@ export default function App() {
                   onImportKitJson={handleImportKitFile}
                   onUpdateKitTokens={handleUpdateKitTokens}
                   onDragKitItemStart={setDraggedKitItem}
-                  onOpenAiKitGenerator={() => {
-                    setMobilePanel('none');
-                    setAiModalMode('kit');
-                  }}
-                  onModifySelectionWithAi={() => {
-                    setMobilePanel('none');
-                    setAiModalMode('modify');
-                  }}
+                  onOpenAiKitGenerator={
+                    prefs.aiEnabled
+                      ? () => {
+                          setMobilePanel('none');
+                          setAiModalMode('kit');
+                        }
+                      : undefined
+                  }
+                  onModifySelectionWithAi={
+                    prefs.aiEnabled
+                      ? () => {
+                          setMobilePanel('none');
+                          setAiModalMode('modify');
+                        }
+                      : undefined
+                  }
                   isAiGenerating={aiGenerating}
                   onOpenContextMenu={(x, y, items) => setContextMenu({ x, y, items })}
                   isOverlay
@@ -1950,14 +1978,22 @@ export default function App() {
                     setMobilePanel('none');
                     setExportOpen(true);
                   }}
-                  onModifyWithAi={() => {
-                    setMobilePanel('none');
-                    setAiModalMode('modify');
-                  }}
-                  onEditImageWithAi={() => {
-                    setMobilePanel('none');
-                    setAiImageModalMode('edit');
-                  }}
+                  onModifyWithAi={
+                    prefs.aiEnabled
+                      ? () => {
+                          setMobilePanel('none');
+                          setAiModalMode('modify');
+                        }
+                      : undefined
+                  }
+                  onEditImageWithAi={
+                    prefs.aiEnabled
+                      ? () => {
+                          setMobilePanel('none');
+                          setAiImageModalMode('edit');
+                        }
+                      : undefined
+                  }
                   kitTokens={activeKit?.tokens}
                   isOverlay
                 />
