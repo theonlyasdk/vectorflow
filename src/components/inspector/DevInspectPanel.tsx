@@ -94,7 +94,7 @@ export const DevInspectPanel: React.FC<{
           <span className="text-[0.9167rem] font-medium text-[var(--text-primary)] truncate">
             {primary.name}
           </span>
-          <span className="px-1.5 h-5 inline-flex items-center rounded-[0.25em] bg-[var(--bg-input)] border border-[var(--border-hairline)] text-[0.75rem] font-mono-num uppercase text-[var(--text-secondary)] shrink-0">
+          <span className="px-1.5 h-5 inline-flex items-center rounded-[0.25em] bg-[var(--bg-input)] border border-[var(--border-hairline)] text-[0.75rem] font-medium uppercase text-[var(--text-secondary)] shrink-0">
             <span className="[text-box:trim-both_cap_alphabetic]">{primary.type}</span>
           </span>
         </div>
@@ -144,8 +144,9 @@ export const DevInspectPanel: React.FC<{
           <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[0.8333rem]">
             <div className="flex items-center justify-between col-span-2">
               <span className="text-[var(--text-muted)]">Font</span>
-              <span className="font-mono-num text-[var(--text-primary)] truncate">
-                {primary.fontFamily || 'IBM Plex Sans'} · {primary.fontWeight || 400}
+              <span className="text-[var(--text-primary)] truncate">
+                {primary.fontFamily || 'IBM Plex Sans'} ·{' '}
+                <span className="font-mono-num">{primary.fontWeight || 400}</span>
               </span>
             </div>
             <div className="flex items-center justify-between">
@@ -185,7 +186,11 @@ export const DevInspectPanel: React.FC<{
                       style={{ backgroundColor: fill.color }}
                       className="w-2.5 h-2.5 rounded-[0.1667em] border border-[var(--border-hairline)] shrink-0"
                     />
-                    <span className="font-mono-num truncate py-0.5 [text-box:trim-both_cap_alphabetic]">
+                    <span
+                      className={`${
+                        linked && copiedKey !== k ? '' : 'font-mono-num'
+                      } truncate py-0.5 [text-box:trim-both_cap_alphabetic]`}
+                    >
                       {copiedKey === k ? 'Copied' : linked ? linked.name : hex}
                     </span>
                   </button>

@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Code2, Info, PenTool, RotateCcw } from 'lucide-react';
+import { IconButton } from './ui';
 import {
   ACCENT_PRESETS,
   AI_PROVIDER_PRESETS,
@@ -31,7 +33,7 @@ import {
   IconSun,
 } from './Icons';
 
-export type PreferencesCategory = 'appearance' | 'canvas' | 'ai' | 'shortcuts';
+export type PreferencesCategory = 'appearance' | 'canvas' | 'ai' | 'shortcuts' | 'about';
 
 interface PreferencesModalProps {
   prefs: AppPreferences;
@@ -85,6 +87,13 @@ const CATEGORIES: CategoryItem[] = [
     icon: <IconKeyboard />,
     group: 2,
     keywords: ['shortcut', 'keyboard', 'keybinding', 'reset', 'restore', 'storage', 'recovery', 'workspace'],
+  },
+  {
+    id: 'about',
+    label: 'About',
+    icon: <Info size={14} />,
+    group: 2,
+    keywords: ['about', 'vectorflow', 'version', 'source', 'github', 'credits', 'author'],
   },
 ];
 
@@ -226,10 +235,10 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
         className="w-[62rem] max-w-[94vw] h-[48rem] max-h-[88vh] rounded-[1.25rem] bg-[var(--bg-panel)] bg-clip-padding border border-[var(--border-hairline)] shadow-[var(--shadow-float)] overflow-hidden flex flex-col"
       >
         {/* Top Title Bar — title text on left, close button on right (no titlebar icon) */}
-        <div className="flex items-center justify-between h-13 px-6 shrink-0 border-b border-[var(--border-hairline)]">
+        <div className="flex items-center justify-between h-12 px-6 shrink-0 border-b border-[var(--border-hairline)]">
           <h2
             id="settings-modal-title"
-            className="text-[1.1667rem] font-semibold text-[var(--text-primary)] m-0"
+            className="text-[1.1667rem] leading-none font-semibold text-[var(--text-primary)] m-0 [text-box:trim-both_cap_alphabetic]"
           >
             Settings
           </h2>
@@ -278,16 +287,15 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
               className="flex sm:flex-col gap-1 overflow-x-auto sm:overflow-y-auto panel-scroll"
             >
               {group1.map(renderCategoryButton)}
-              <hr className="hidden sm:block my-1.5 border-0 border-t border-[var(--border-hairline)]" />
               {group2.map(renderCategoryButton)}
             </nav>
           </aside>
 
           {/* Right Settings Content */}
-          <div className="flex-1 min-w-0 overflow-y-auto panel-scroll px-8 py-6">
-            <div className="max-w-[42rem] space-y-8">
+          <div className="flex-1 min-w-0 overflow-y-auto panel-scroll flex flex-col">
+            <div className={`flex-1 flex flex-col ${category === 'about' && !matchingCategories ? '' : 'py-6 space-y-8'}`}>
               {matchingCategories && matchingCategories.length === 0 && (
-                <div className="py-12 text-center space-y-2">
+                <div className="py-12 px-8 text-center space-y-2">
                   <div className="text-[1rem] font-medium text-[var(--text-primary)]">
                     No matching settings
                   </div>
@@ -346,15 +354,21 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                       </SettingRow>
 
                       <SettingRow label="UI contrast">
-                        <div className="flex items-center gap-3">
-                          {prefs.uiContrast !== 0 && (
-                            <button
-                              type="button"
-                              onClick={() => onChangePrefs((p) => ({ ...p, uiContrast: 0 }))}
-                              className="inline-flex items-center min-h-[1.167rem] text-[0.875rem] text-[var(--text-muted)] hover:text-[var(--text-primary)] [text-box:trim-both_cap_alphabetic]"
+                        <div className="flex items-center gap-2">
+                          {prefs.uiContrast !== DEFAULT_PREFERENCES.uiContrast && (
+                            <IconButton
+                              size="sm"
+                              title="Reset UI contrast"
+                              aria-label="Reset UI contrast"
+                              onClick={() =>
+                                onChangePrefs((p) => ({
+                                  ...p,
+                                  uiContrast: DEFAULT_PREFERENCES.uiContrast,
+                                }))
+                              }
                             >
-                              Reset
-                            </button>
+                              <RotateCcw size={13} />
+                            </IconButton>
                           )}
                           <SliderField
                             value={prefs.uiContrast}
@@ -397,8 +411,10 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                       <SectionHeading title="Panels" />
                       {(prefs.leftWidth !== DEFAULT_PREFERENCES.leftWidth ||
                         prefs.rightWidth !== DEFAULT_PREFERENCES.rightWidth) && (
-                        <button
-                          type="button"
+                        <IconButton
+                          size="sm"
+                          title="Reset panel widths"
+                          aria-label="Reset panel widths"
                           onClick={() =>
                             onChangePrefs((p) => ({
                               ...p,
@@ -406,10 +422,10 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                               rightWidth: DEFAULT_PREFERENCES.rightWidth,
                             }))
                           }
-                          className="inline-flex items-center min-h-[1.167rem] text-[0.875rem] text-[var(--text-muted)] hover:text-[var(--text-primary)] [text-box:trim-both_cap_alphabetic]"
+                          className="mr-8"
                         >
-                          Reset
-                        </button>
+                          <RotateCcw size={13} />
+                        </IconButton>
                       )}
                     </div>
                     <div className="divide-y divide-[var(--border-hairline)]">
@@ -443,7 +459,14 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                   <div>
                     <SectionHeading title="Canvas & Snapping" />
                     <div className="divide-y divide-[var(--border-hairline)]">
-                      <SettingRow label="Show pixel grid">
+                      <SettingRow
+                        label="Show pixel grid"
+                        onRowClick={() => {
+                          const next = !showGrid;
+                          onToggleGrid(next);
+                          onChangePrefs((p) => ({ ...p, showGridDefault: next }));
+                        }}
+                      >
                         <ToggleSwitch
                           checked={showGrid}
                           label="Show pixel grid"
@@ -454,7 +477,12 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                         />
                       </SettingRow>
 
-                      <SettingRow label="Smart alignment guides">
+                      <SettingRow
+                        label="Smart alignment guides"
+                        onRowClick={() =>
+                          onChangePrefs((p) => ({ ...p, snapToGuides: !p.snapToGuides }))
+                        }
+                      >
                         <ToggleSwitch
                           checked={prefs.snapToGuides}
                           label="Smart alignment guides"
@@ -477,7 +505,12 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                         </SettingRow>
                       )}
 
-                      <SettingRow label="Smooth scrolling">
+                      <SettingRow
+                        label="Smooth scrolling"
+                        onRowClick={() =>
+                          onChangePrefs((p) => ({ ...p, smoothScroll: !p.smoothScroll }))
+                        }
+                      >
                         <ToggleSwitch
                           checked={prefs.smoothScroll}
                           label="Smooth scrolling"
@@ -487,12 +520,36 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                         />
                       </SettingRow>
 
-                      <SettingRow label="Smooth zooming">
+                      <SettingRow
+                        label="Smooth zooming"
+                        onRowClick={() =>
+                          onChangePrefs((p) => ({ ...p, smoothZoom: !p.smoothZoom }))
+                        }
+                      >
                         <ToggleSwitch
                           checked={prefs.smoothZoom}
                           label="Smooth zooming"
                           onChange={(checked) =>
                             onChangePrefs((p) => ({ ...p, smoothZoom: checked }))
+                          }
+                        />
+                      </SettingRow>
+
+                      <SettingRow
+                        label="Close color picker on eyedropper"
+                        description="Automatically close the color popover when activating the eyedropper tool."
+                        onRowClick={() =>
+                          onChangePrefs((p) => ({
+                            ...p,
+                            closePickerOnEyedropper: !p.closePickerOnEyedropper,
+                          }))
+                        }
+                      >
+                        <ToggleSwitch
+                          checked={prefs.closePickerOnEyedropper}
+                          label="Close color picker on eyedropper"
+                          onChange={(checked) =>
+                            onChangePrefs((p) => ({ ...p, closePickerOnEyedropper: checked }))
                           }
                         />
                       </SettingRow>
@@ -526,8 +583,10 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                       <SectionHeading title="Nudge Distance" />
                       {(prefs.nudgeSmall !== DEFAULT_PREFERENCES.nudgeSmall ||
                         prefs.nudgeLarge !== DEFAULT_PREFERENCES.nudgeLarge) && (
-                        <button
-                          type="button"
+                        <IconButton
+                          size="sm"
+                          title="Reset nudge distance"
+                          aria-label="Reset nudge distance"
                           onClick={() =>
                             onChangePrefs((p) => ({
                               ...p,
@@ -535,10 +594,10 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                               nudgeLarge: DEFAULT_PREFERENCES.nudgeLarge,
                             }))
                           }
-                          className="inline-flex items-center min-h-[1.167rem] text-[0.875rem] text-[var(--text-muted)] hover:text-[var(--text-primary)] [text-box:trim-both_cap_alphabetic]"
+                          className="mr-8 text-red-500 hover:text-red-400"
                         >
-                          Reset
-                        </button>
+                          <RotateCcw size={13} />
+                        </IconButton>
                       )}
                     </div>
                     <div className="divide-y divide-[var(--border-hairline)]">
@@ -585,7 +644,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
 
                       {prefs.aiEnabled && (
                         <>
-                          <div className="py-4 space-y-4">
+                          <div className="px-8 py-4 space-y-4">
                             {prefs.aiProvider === 'builtin' &&
                               serverHealth.checked &&
                               !serverHealth.online && (
@@ -859,6 +918,43 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                           </div>
                         )}
                       </SettingRow>
+                    </div>
+                  </div>
+                </section>
+              )}
+              {isCategoryVisible('about') && (
+                <section className="flex-1 min-h-full flex flex-col items-center justify-between px-8 py-8 text-center">
+                  <div aria-hidden="true" />
+
+                  <div className="flex flex-col items-center">
+                    <PenTool size={44} strokeWidth={1.6} className="text-[var(--accent)]" />
+                    <h3 className="text-[1.5rem] font-semibold text-[var(--text-primary)] mt-3 mb-1">
+                      VectorFlow
+                    </h3>
+                    <p className="text-[0.9583rem] text-[var(--text-secondary)] max-w-[24rem] m-0 leading-relaxed">
+                      A fast vector design and prototyping studio for creating interfaces, kits, and interactive flows.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col items-center gap-2 pt-6">
+                    <a
+                      href="https://github.com/theonlyasdk/vectorflow"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 h-7 px-2 text-[0.9167rem] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] no-underline"
+                    >
+                      <Code2 size={14} />
+                      <span>View Source</span>
+                    </a>
+                    <div className="text-[0.875rem] text-[var(--text-muted)]">
+                      <a
+                        href="https://github.com/theonlyasdk"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[var(--text-secondary)] hover:text-[var(--accent)] underline underline-offset-2"
+                      >
+                        theonlyasdk
+                      </a>
                     </div>
                   </div>
                 </section>

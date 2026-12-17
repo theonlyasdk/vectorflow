@@ -1,6 +1,7 @@
 import React from 'react';
 import { distToSegment, HandleHit, screenToWorld } from '../../engine/math';
 import { DesignStore } from '../../engine/store';
+import { Slider } from '../ui';
 import { importFileToCanvas, placeImageDataUrl } from '../../engine/exporter';
 import { KitItemDefinition } from '../../engine/kits';
 import { LayoutConstraints, PathPoint, Point2D, Rect2D, ToolType } from '../../engine/types';
@@ -14,6 +15,7 @@ export type DragMode =
       startWorld: Point2D;
       origins: Map<string, { x: number; y: number }>;
       duplicated: boolean;
+      moved?: boolean;
     }
   | {
       kind: 'marquee';
@@ -43,7 +45,7 @@ export type DragMode =
       handle: HandleHit;
       startWorld: Point2D;
       initBounds: Rect2D;
-      initNodes: Map<string, { x: number; y: number; width: number; height: number; cornerRadius: number; sides?: number; innerRadius?: number; gap?: number; padX?: number; padY?: number; points?: PathPoint[] }>;
+      initNodes: Map<string, { x: number; y: number; width: number; height: number; cornerRadius: number; cornerRadii?: [number, number, number, number]; sides?: number; innerRadius?: number; gap?: number; padX?: number; padY?: number; points?: PathPoint[] }>;
       initDescendants: Map<string, { rootId: string; isFrameChild: boolean; constraints?: LayoutConstraints; x: number; y: number; width: number; height: number; fontSize?: number; points?: PathPoint[] }>;
     }
   | {
@@ -136,6 +138,12 @@ export function cursorForHandle(type: HandleHit['type']): string {
     case 'rotate-se':
     case 'rotate-sw':
       return 'grab';
+    case 'radius':
+    case 'radius-nw':
+    case 'radius-ne':
+    case 'radius-se':
+    case 'radius-sw':
+      return 'default';
     default:
       return 'pointer';
   }
@@ -252,32 +260,20 @@ export const BrushSlider: React.FC<{
   widthClass?: string;
   onChange: (val: number) => void;
 }> = ({ label, value, min, max, unit, widthClass = 'w-20', onChange }) => {
-  const span = Math.max(1, max - min);
-  const pct = Math.max(0, Math.min(100, ((value - min) / span) * 100));
   return (
     <div className="flex items-center gap-2">
       <span className="text-[0.9167rem] font-medium text-[var(--text-secondary)] shrink-0">
         {label}
       </span>
-      <div className={`relative h-5 ${widthClass} flex items-center group`}>
-        <div className="relative w-full h-1.5 rounded-full bg-[var(--bg-input)] border border-[var(--border-hairline)] overflow-hidden">
-          <div style={{ width: `${pct}%` }} className="h-full rounded-full bg-[var(--accent)]" />
-        </div>
-        <div
-          aria-hidden="true"
-          style={{ left: `${pct}%` }}
-          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-white border-2 border-[var(--accent)] shadow-xs pointer-events-none transition-transform duration-100 group-hover:scale-110"
-        />
-        <input
-          type="range"
-          aria-label={label}
-          min={min}
-          max={max}
-          value={value}
-          onChange={(e) => onChange(Number(e.target.value))}
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer m-0"
-        />
-      </div>
+      <Slider
+        compact
+        ariaLabel={label}
+        min={min}
+        max={max}
+        value={value}
+        onChange={onChange}
+        className={widthClass}
+      />
       <span className="font-mono-num text-[0.9167rem] font-medium text-[var(--text-primary)] w-9 text-right shrink-0">
         {value}
         {unit}

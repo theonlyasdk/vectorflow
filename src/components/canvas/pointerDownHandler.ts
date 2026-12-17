@@ -311,6 +311,7 @@ export function runPointerDown(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
           width: number;
           height: number;
           cornerRadius: number;
+          cornerRadii?: [number, number, number, number];
           sides?: number;
           innerRadius?: number;
           gap?: number;
@@ -355,6 +356,7 @@ export function runPointerDown(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
           width: n.width,
           height: n.height,
           cornerRadius: n.cornerRadius,
+          cornerRadii: n.cornerRadii ? [...n.cornerRadii] : undefined,
           sides: n.sides,
           innerRadius: n.innerRadius,
           gap: n.autoLayout?.gap,

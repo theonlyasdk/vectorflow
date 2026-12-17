@@ -1,4 +1,5 @@
 import React from 'react';
+import { Pipette } from 'lucide-react';
 
 interface IconProps {
   className?: string;
@@ -89,10 +90,7 @@ export const IconEraser = ({ className }: IconProps) => (
 );
 
 export const IconEyedropper = ({ className }: IconProps) => (
-  <svg {...base} className={cls(className)}>
-    <path d="M10.5 3L13 5.5L6.5 12L3 13L4 9.5L10.5 3Z" />
-    <path d="M9 4.5L11.5 7" />
-  </svg>
+  <Pipette size={14} strokeWidth={1.7} className={cls(className)} />
 );
 
 export const IconHand = ({ className }: IconProps) => (
@@ -838,6 +836,58 @@ export const IconToolZoom = ({ className }: IconProps) => (
       clipRule="evenodd"
       d="M10.5 4a6.5 6.5 0 1 0 3.74 11.82l3.82 3.82a1.35 1.35 0 0 0 1.91-1.91l-3.82-3.82A6.5 6.5 0 0 0 10.5 4Zm-4 6.5a4 4 0 1 1 8 0 4 4 0 0 1-8 0Z"
     />
+  </svg>
+);
+
+export const IconMoreVertical = ({ className }: IconProps) => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" className={cls(className)}>
+    <circle cx="8" cy="3.5" r="1.2" />
+    <circle cx="8" cy="8" r="1.2" />
+    <circle cx="8" cy="12.5" r="1.2" />
+  </svg>
+);
+
+export const IconPortrait = ({ className }: IconProps) => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 14 14"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.35"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={`w-3.5 h-3.5 shrink-0 block ${className ?? ''}`.trim()}
+  >
+    <rect x="4" y="2" width="6" height="10" rx="1" />
+  </svg>
+);
+
+export const IconLandscape = ({ className }: IconProps) => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 14 14"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.35"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={`w-3.5 h-3.5 shrink-0 block ${className ?? ''}`.trim()}
+  >
+    <rect x="2" y="4" width="10" height="6" rx="1" />
+  </svg>
+);
+
+export const IconFullscreen = ({ className }: IconProps) => (
+  <svg {...base} className={cls(className)}>
+    <path d="M3 6V3H6M10 3H13V6M13 10V13H10M6 13H3V10" />
+  </svg>
+);
+
+export const IconExitFullscreen = ({ className }: IconProps) => (
+  <svg {...base} className={cls(className)}>
+    <path d="M6 3V6H3M10 3V6H13M13 10H10V13M3 10H6V13" />
   </svg>
 );
 

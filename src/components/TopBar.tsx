@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { DesignStore } from '../engine/store';
 import { Page } from '../engine/types';
 import { AppPreferences } from '../engine/preferences';
@@ -17,6 +17,7 @@ import {
   IconBringFront,
   IconBrush,
   IconChevronDown,
+  IconChevronRight,
   IconClose,
   IconCode,
   IconCommand,
@@ -26,14 +27,15 @@ import {
   IconDuplicate,
   IconEllipse,
   IconEraser,
+  IconExitFullscreen,
   IconExport,
   IconEyedropper,
-  IconFileNew,
   IconFit,
   IconFlipH,
   IconFlipV,
   IconFolderOpen,
   IconFrame,
+  IconFullscreen,
   IconGlobeSearch,
   IconGrid,
   IconGroup,
@@ -94,7 +96,6 @@ export interface TopBarProps {
   fitSelection: () => void;
   saveJson: () => void;
   keyFor: (id: string) => string;
-  fileInputRef: React.RefObject<HTMLInputElement | null>;
   imageInputRef: React.RefObject<HTMLInputElement | null>;
   kitImportInputRef: React.RefObject<HTMLInputElement | null>;
   aiGenerating: boolean;
@@ -111,6 +112,7 @@ export interface TopBarProps {
   setPrefsCategory: React.Dispatch<React.SetStateAction<PreferencesCategory | null>>;
   setShortcutsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setExportOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  setDocumentsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setVersion: React.Dispatch<React.SetStateAction<number>>;
   mcpEnabled: boolean;
   setMcpStartupPrompt: React.Dispatch<React.SetStateAction<boolean>>;
@@ -120,18 +122,39 @@ export interface TopBarProps {
 export const TopBar: React.FC<TopBarProps> = ({
   store, page, prefs, setPrefs, isDark, isNarrow, panelsHidden, setPanelsHidden, mobilePanel, setMobilePanel,
   fileMenuPhase, setFileMenuPhase, closeFileMenu, fileTimerRef, zoomMenuPhase, setZoomMenuPhase, closeZoomMenu,
-  zoomTimerRef, zoomPercent, zoomToPercent, fitAll, fitSelection, saveJson, keyFor, fileInputRef, imageInputRef,
+  zoomTimerRef, zoomPercent, zoomToPercent, fitAll, fitSelection, saveJson, keyFor, imageInputRef,
   kitImportInputRef, aiGenerating, aiImageModalMode, aiSearchOpen, selectedImageSource,
   setAiDesignerInitialPrompt, setAiModalMode, setAiImageModalMode, setAiSearchOpen, setSchemaModalTab,
-  setCommandOpen, prefsCategory, setPrefsCategory, setShortcutsOpen, setExportOpen, setVersion, mcpEnabled, setMcpStartupPrompt, setMcpModalOpen,
-}) => (
+  setCommandOpen, prefsCategory, setPrefsCategory, setShortcutsOpen, setExportOpen, setDocumentsOpen, setVersion, mcpEnabled, setMcpStartupPrompt, setMcpModalOpen,
+}) => {
+  const [activeSubmenu, setActiveSubmenu] = useState<'file' | 'edit' | 'view' | 'ai' | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? document.fullscreenElement !== null : false
+  );
+
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(document.fullscreenElement !== null);
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.();
+    } else {
+      void document.documentElement.requestFullscreen?.();
+    }
+  };
+
+  return (
       <header className="h-11 bg-[var(--bg-panel)] border-b border-[var(--border-hairline)] flex items-center justify-between px-2.5 gap-3 shrink-0 z-30">
         {/* Left: Elaborate File Menu, Project Title, Undo/Redo */}
         <div className="flex items-center gap-1 min-w-0">
           <div className="relative">
             <button
               type="button"
-              title="File Menu"
+              title="Main Menu"
+              aria-label="Main Menu"
               onPointerDown={(e) => {
                 if (e.button !== 0) return;
                 e.preventDefault();
@@ -139,91 +162,174 @@ export const TopBar: React.FC<TopBarProps> = ({
                 else {
                   if (fileTimerRef.current) window.clearTimeout(fileTimerRef.current);
                   window.dispatchEvent(new CustomEvent('vectorflow:close-menus', { detail: 'file-menu' }));
+                  setActiveSubmenu(null);
                   setFileMenuPhase('open');
                 }
               }}
-              className={`h-8 pl-2 pr-1.5 rounded-[0.4167em] flex items-center gap-1.5 text-[1rem] font-medium ${
+              className={`w-8 h-8 rounded-[0.4167em] flex items-center justify-center ${
                 fileMenuPhase === 'open'
                   ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                   : 'hover:bg-[var(--bg-hover)] text-[var(--text-primary)]'
               }`}
             >
               <IconMenu />
-              <span className="hidden sm:inline [text-box:trim-both_cap_alphabetic]">File</span>
-              <IconChevronDown className="text-[var(--text-muted)]" />
             </button>
 
             {fileMenuPhase !== 'closed' && (
               <>
-                <div className="fixed inset-0 z-40" onPointerDown={closeFileMenu} />
                 <div
-                  className={`absolute left-0 top-[calc(100%+6px)] w-[19rem] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.6667em] py-1.5 z-50 overflow-hidden ${
+                  className="fixed inset-0 z-40"
+                  onPointerDown={() => {
+                    setActiveSubmenu(null);
+                    closeFileMenu();
+                  }}
+                />
+                <div
+                  className={`absolute left-0 top-[calc(100%+6px)] w-[15rem] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.6667em] py-1.5 z-50 overflow-visible ${
                     fileMenuPhase === 'closing' ? 'menu-closing' : 'menu-open'
                   }`}
                 >
-                  <MenuRow icon={<IconFileNew />} label="New Document" onClick={() => { store.resetDocument(); closeFileMenu(); }} />
-                  <MenuRow icon={<IconFolderOpen />} label="Open Project JSON..." onClick={() => { fileInputRef.current?.click(); closeFileMenu(); }} />
-                  <MenuRow icon={<IconSave />} label="Save Project JSON" shortcut={keyFor('file.saveJson')} onClick={() => { saveJson(); closeFileMenu(); }} />
-                  <hr className="my-1 border-0 border-t border-[var(--border-hairline)]" />
-                  <MenuRow icon={<IconImage />} label="Import Image / SVG..." onClick={() => { imageInputRef.current?.click(); closeFileMenu(); }} />
-                  <MenuRow icon={<IconImport />} label="Import Kit JSON..." onClick={() => { kitImportInputRef.current?.click(); closeFileMenu(); }} />
-                  <MenuRow icon={<IconExport />} label="Export..." shortcut={keyFor('file.export')} onClick={() => { setExportOpen(true); closeFileMenu(); }} />
+                  {/* File Submenu */}
+                  <div
+                    className="relative"
+                    onMouseEnter={() => setActiveSubmenu('file')}
+                  >
+                    <MenuSubRow
+                      icon={<IconFolderOpen />}
+                      label="File"
+                      active={activeSubmenu === 'file'}
+                      onClick={() => setActiveSubmenu((s) => (s === 'file' ? null : 'file'))}
+                    />
+                    {activeSubmenu === 'file' && (
+                      <div className="absolute left-[calc(100%+4px)] -top-1.5 w-[17.5rem] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.6667em] py-1.5 z-50">
+                        <MenuRow icon={<IconFolderOpen />} label="Documents..." onClick={() => { setDocumentsOpen(true); closeFileMenu(); }} />
+                        <MenuRow icon={<IconSave />} label="Save Project JSON" shortcut={keyFor('file.saveJson')} onClick={() => { saveJson(); closeFileMenu(); }} />
+                        <hr className="my-1 border-0 border-t border-[var(--border-hairline)]" />
+                        <MenuRow icon={<IconImage />} label="Import Image / SVG..." onClick={() => { imageInputRef.current?.click(); closeFileMenu(); }} />
+                        <MenuRow icon={<IconImport />} label="Import Kit JSON..." onClick={() => { kitImportInputRef.current?.click(); closeFileMenu(); }} />
+                        <MenuRow icon={<IconExport />} label="Export..." shortcut={keyFor('file.export')} onClick={() => { setExportOpen(true); closeFileMenu(); }} />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Edit Submenu */}
+                  <div
+                    className="relative"
+                    onMouseEnter={() => setActiveSubmenu('edit')}
+                  >
+                    <MenuSubRow
+                      icon={<IconUndo />}
+                      label="Edit"
+                      active={activeSubmenu === 'edit'}
+                      onClick={() => setActiveSubmenu((s) => (s === 'edit' ? null : 'edit'))}
+                    />
+                    {activeSubmenu === 'edit' && (
+                      <div className="absolute left-[calc(100%+4px)] -top-1.5 w-[16.5rem] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.6667em] py-1.5 z-50">
+                        <MenuRow icon={<IconUndo />} label="Undo" shortcut={keyFor('edit.undo')} disabled={!store.state.canUndo} onClick={() => { store.undo(); closeFileMenu(); }} />
+                        <MenuRow icon={<IconRedo />} label="Redo" shortcut={keyFor('edit.redo')} disabled={!store.state.canRedo} onClick={() => { store.redo(); closeFileMenu(); }} />
+                        <hr className="my-1 border-0 border-t border-[var(--border-hairline)]" />
+                        <MenuRow icon={<IconPage />} label="New Page" onClick={() => { store.addPage(prefs.defaultPageBg); closeFileMenu(); }} />
+                        <MenuRow icon={<IconDuplicate />} label="Duplicate Page" onClick={() => { store.duplicatePage(page.id); closeFileMenu(); }} />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* View Submenu */}
+                  <div
+                    className="relative"
+                    onMouseEnter={() => setActiveSubmenu('view')}
+                  >
+                    <MenuSubRow
+                      icon={<IconGrid />}
+                      label="View"
+                      active={activeSubmenu === 'view'}
+                      onClick={() => setActiveSubmenu((s) => (s === 'view' ? null : 'view'))}
+                    />
+                    {activeSubmenu === 'view' && (
+                      <div className="absolute left-[calc(100%+4px)] -top-1.5 w-[17.5rem] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.6667em] py-1.5 z-50">
+                        <MenuRow icon={<IconCommand />} label="Command Palette" shortcut={keyFor('view.commandPalette')} onClick={() => { setCommandOpen(true); closeFileMenu(); }} />
+                        <MenuRow
+                          icon={<IconGrid />}
+                          label={store.state.showGrid ? 'Hide Pixel Grid' : 'Show Pixel Grid'}
+                          onClick={() => {
+                            store.state.showGrid = !store.state.showGrid;
+                            store.emit(true);
+                            closeFileMenu();
+                          }}
+                        />
+                        <MenuRow
+                          icon={<IconSidebarLeft />}
+                          label={panelsHidden ? 'Show Panels' : 'Hide Panels'}
+                          shortcut={keyFor('view.toggleUI')}
+                          onClick={() => { setPanelsHidden((h) => !h); closeFileMenu(); }}
+                        />
+                        <MenuRow
+                          icon={isFullscreen ? <IconExitFullscreen /> : <IconFullscreen />}
+                          label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+                          onClick={() => { toggleFullscreen(); closeFileMenu(); }}
+                        />
+                        <MenuRow
+                          icon={isDark ? <IconSun /> : <IconMoon />}
+                          label={isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+                          onClick={() => {
+                            setPrefs((p) => ({ ...p, theme: isDark ? 'light' : 'dark' }));
+                            closeFileMenu();
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* AI & Schema Submenu */}
                   {prefs.aiEnabled && (
-                    <>
-                      <hr className="my-1 border-0 border-t border-[var(--border-hairline)]" />
-                      <MenuRow icon={<IconSparkles />} label="AI Designer" onClick={() => { setAiDesignerInitialPrompt(''); setAiModalMode('page'); closeFileMenu(); }} />
-                      <MenuRow
+                    <div
+                      className="relative"
+                      onMouseEnter={() => setActiveSubmenu('ai')}
+                    >
+                      <MenuSubRow
                         icon={<IconSparkles />}
-                        label="Modify Selection"
-                        disabled={store.state.selectedIds.length === 0}
-                        onClick={() => { setAiDesignerInitialPrompt(''); setAiModalMode('modify'); closeFileMenu(); }}
+                        label="AI & Schema"
+                        active={activeSubmenu === 'ai'}
+                        onClick={() => setActiveSubmenu((s) => (s === 'ai' ? null : 'ai'))}
                       />
-                      <MenuRow
-                        icon={<IconImageSparkle />}
-                        label={selectedImageSource ? 'Edit Image' : 'Image Studio'}
-                        onClick={() => { setAiImageModalMode(selectedImageSource ? 'edit' : 'create'); closeFileMenu(); }}
-                      />
-                      <MenuRow
-                        icon={<IconGlobeSearch />}
-                        label="Web Research"
-                        onClick={() => { setAiSearchOpen(true); closeFileMenu(); }}
-                      />
-                      <MenuRow icon={<IconCode />} label="JSON Schema" onClick={() => { setSchemaModalTab('prompt'); closeFileMenu(); }} />
-                    </>
+                      {activeSubmenu === 'ai' && (
+                        <div className="absolute left-[calc(100%+4px)] -top-1.5 w-[16.5rem] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.6667em] py-1.5 z-50">
+                          <MenuRow icon={<IconSparkles />} label="AI Designer" onClick={() => { setAiDesignerInitialPrompt(''); setAiModalMode('page'); closeFileMenu(); }} />
+                          <MenuRow
+                            icon={<IconSparkles />}
+                            label="Modify Selection"
+                            disabled={store.state.selectedIds.length === 0}
+                            onClick={() => { setAiDesignerInitialPrompt(''); setAiModalMode('modify'); closeFileMenu(); }}
+                          />
+                          <MenuRow
+                            icon={<IconImageSparkle />}
+                            label={selectedImageSource ? 'Edit Image' : 'Image Studio'}
+                            onClick={() => { setAiImageModalMode(selectedImageSource ? 'edit' : 'create'); closeFileMenu(); }}
+                          />
+                          <MenuRow
+                            icon={<IconGlobeSearch />}
+                            label="Web Research"
+                            onClick={() => { setAiSearchOpen(true); closeFileMenu(); }}
+                          />
+                          <MenuRow icon={<IconCode />} label="JSON Schema" onClick={() => { setSchemaModalTab('prompt'); closeFileMenu(); }} />
+                        </div>
+                      )}
+                    </div>
                   )}
+
                   <hr className="my-1 border-0 border-t border-[var(--border-hairline)]" />
-                  <MenuRow icon={<IconPage />} label="New Page" onClick={() => { store.addPage(prefs.defaultPageBg); closeFileMenu(); }} />
-                  <MenuRow icon={<IconDuplicate />} label="Duplicate Page" onClick={() => { store.duplicatePage(page.id); closeFileMenu(); }} />
-                  <hr className="my-1 border-0 border-t border-[var(--border-hairline)]" />
-                  <MenuRow icon={<IconUndo />} label="Undo" shortcut={keyFor('edit.undo')} disabled={!store.state.canUndo} onClick={() => { store.undo(); closeFileMenu(); }} />
-                  <MenuRow icon={<IconRedo />} label="Redo" shortcut={keyFor('edit.redo')} disabled={!store.state.canRedo} onClick={() => { store.redo(); closeFileMenu(); }} />
-                  <hr className="my-1 border-0 border-t border-[var(--border-hairline)]" />
-                  <MenuRow icon={<IconCommand />} label="Command Palette" shortcut={keyFor('view.commandPalette')} onClick={() => { setCommandOpen(true); closeFileMenu(); }} />
-                  <MenuRow icon={<IconSliders />} label="Preferences..." shortcut="Ctrl+," onClick={() => { setPrefsCategory('appearance'); closeFileMenu(); }} />
-                  <MenuRow icon={<IconKeyboard />} label="Keyboard Shortcuts" onClick={() => { setShortcutsOpen(true); closeFileMenu(); }} />
                   <MenuRow
-                    icon={<IconGrid />}
-                    label={store.state.showGrid ? 'Hide Pixel Grid' : 'Show Pixel Grid'}
-                    onClick={() => {
-                      store.state.showGrid = !store.state.showGrid;
-                      store.emit(true);
-                      closeFileMenu();
-                    }}
+                    icon={<IconSliders />}
+                    label="Preferences"
+                    shortcut="Ctrl+,"
+                    onMouseEnter={() => setActiveSubmenu(null)}
+                    onClick={() => { setPrefsCategory('appearance'); closeFileMenu(); }}
                   />
                   <MenuRow
-                    icon={<IconSidebarLeft />}
-                    label={panelsHidden ? 'Show Panels' : 'Hide Panels'}
-                    shortcut={keyFor('view.toggleUI')}
-                    onClick={() => { setPanelsHidden((h) => !h); closeFileMenu(); }}
-                  />
-                  <hr className="my-1 border-0 border-t border-[var(--border-hairline)]" />
-                  <MenuRow
-                    icon={isDark ? <IconSun /> : <IconMoon />}
-                    label={isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
-                    onClick={() => {
-                      setPrefs((p) => ({ ...p, theme: isDark ? 'light' : 'dark' }));
-                      closeFileMenu();
-                    }}
+                    icon={<IconKeyboard />}
+                    label="Keyboard Shortcuts"
+                    onMouseEnter={() => setActiveSubmenu(null)}
+                    onClick={() => { setShortcutsOpen(true); closeFileMenu(); }}
                   />
                 </div>
               </>
@@ -347,7 +453,11 @@ export const TopBar: React.FC<TopBarProps> = ({
               <button
                 type="button"
                 title="AI Schema & JSON Guide"
-                onClick={() => setSchemaModalTab('prompt')}
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return;
+                  e.preventDefault();
+                  setSchemaModalTab('prompt');
+                }}
                 className="hidden sm:flex w-8 h-8 rounded-[0.4167em] items-center justify-center hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 <IconCode />
@@ -358,7 +468,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             title="Preferences (Ctrl+,)"
-            onClick={() => setPrefsCategory('appearance')}
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              e.preventDefault();
+              setPrefsCategory('appearance');
+            }}
             className={`hidden sm:flex w-8 h-8 rounded-[0.4167em] items-center justify-center hover:bg-[var(--bg-hover)] ${
               prefsCategory !== null
                 ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
@@ -371,7 +485,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             title="Keyboard Shortcuts"
-            onClick={() => setShortcutsOpen(true)}
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              e.preventDefault();
+              setShortcutsOpen(true);
+            }}
             className="hidden sm:flex w-8 h-8 rounded-[0.4167em] items-center justify-center hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             <IconKeyboard />
@@ -380,7 +498,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             title={isDark ? 'Light Theme' : 'Dark Theme'}
-            onClick={() => setPrefs((p) => ({ ...p, theme: isDark ? 'light' : 'dark' }))}
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              e.preventDefault();
+              setPrefs((p) => ({ ...p, theme: isDark ? 'light' : 'dark' }));
+            }}
             className="hidden sm:flex w-8 h-8 rounded-[0.4167em] items-center justify-center hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             {isDark ? <IconSun /> : <IconMoon />}
@@ -439,7 +561,6 @@ export const TopBar: React.FC<TopBarProps> = ({
                       ]}
                       onChange={(z) => {
                         zoomToPercent(z);
-                        closeZoomMenu();
                       }}
                     />
                   </div>
@@ -449,13 +570,13 @@ export const TopBar: React.FC<TopBarProps> = ({
                       icon={<IconZoomIn />}
                       label="Zoom In"
                       shortcut={keyFor('view.zoomIn')}
-                      onClick={() => { zoomToPercent(page.camera.zoom * 1.5); closeZoomMenu(); }}
+                      onClick={() => zoomToPercent(store.getTargetCamera().zoom * 1.5)}
                     />
                     <MenuRow
                       icon={<IconZoomOut />}
                       label="Zoom Out"
                       shortcut={keyFor('view.zoomOut')}
-                      onClick={() => { zoomToPercent(page.camera.zoom / 1.5); closeZoomMenu(); }}
+                      onClick={() => zoomToPercent(store.getTargetCamera().zoom / 1.5)}
                     />
                   </div>
                   <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
@@ -464,14 +585,14 @@ export const TopBar: React.FC<TopBarProps> = ({
                       icon={<IconFit />}
                       label="Zoom to Fit"
                       shortcut={keyFor('view.fitAll')}
-                      onClick={() => { fitAll(); closeZoomMenu(); }}
+                      onClick={() => fitAll()}
                     />
                     <MenuRow
                       icon={<IconFit />}
                       label="Zoom to Selection"
                       shortcut={keyFor('view.fitSelection')}
                       disabled={store.state.selectedIds.length === 0}
-                      onClick={() => { fitSelection(); closeZoomMenu(); }}
+                      onClick={() => fitSelection()}
                     />
                   </div>
                 </div>
@@ -481,7 +602,9 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           <button
             type="button"
-            onClick={() => {
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              e.preventDefault();
               setMcpStartupPrompt(false);
               setMcpModalOpen(true);
             }}
@@ -498,7 +621,11 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           <button
             type="button"
-            onClick={() => setExportOpen(true)}
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              e.preventDefault();
+              setExportOpen(true);
+            }}
             className="h-8 pl-2.5 pr-3 rounded-[0.4167em] flex items-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[1rem] font-medium whitespace-nowrap shrink-0 transition-colors duration-100"
           >
             <IconExport />
@@ -519,23 +646,25 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </div>
       </header>
-
-);
+  );
+};
 
 const MenuRow: React.FC<{
   icon?: React.ReactNode;
   label: string;
   shortcut?: string;
   disabled?: boolean;
+  onMouseEnter?: () => void;
   onClick: () => void;
-}> = ({ icon, label, shortcut, disabled, onClick }) => (
+}> = ({ icon, label, shortcut, disabled, onMouseEnter, onClick }) => (
   <button
     type="button"
     disabled={disabled}
+    onMouseEnter={onMouseEnter}
     onClick={onClick}
-    className={`w-full h-9 ${icon ? 'pl-2.5 pr-3' : 'px-3'} flex items-center justify-between gap-3 text-[1.0667rem] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white disabled:opacity-35 disabled:pointer-events-none`}
+    className={`w-full h-8 ${icon ? 'pl-2.5 pr-3' : 'px-3'} flex items-center justify-between gap-3 text-[1rem] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white disabled:opacity-35 disabled:pointer-events-none`}
   >
-    <span className="flex items-center gap-2.5 min-w-0">
+    <span className="flex items-center gap-2 min-w-0">
       {icon && <span className="text-[var(--text-secondary)] shrink-0">{icon}</span>}
       <span className="min-w-0 truncate py-1 [text-box:trim-both_cap_alphabetic]">
         {label}
@@ -544,6 +673,29 @@ const MenuRow: React.FC<{
     {shortcut && (
       <span className="font-mono-num text-[0.9167rem] text-[var(--text-muted)] shrink-0 [text-box:trim-both_cap_alphabetic]">{shortcut}</span>
     )}
+  </button>
+);
+
+const MenuSubRow: React.FC<{
+  icon: React.ReactNode;
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}> = ({ icon, label, active, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`w-full h-8 pl-2.5 pr-2.5 flex items-center justify-between gap-3 text-[1rem] ${
+      active
+        ? 'bg-[var(--bg-hover)] text-[var(--text-primary)]'
+        : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+    }`}
+  >
+    <span className="flex items-center gap-2 min-w-0">
+      <span className="text-[var(--text-secondary)] shrink-0">{icon}</span>
+      <span className="min-w-0 truncate py-1 [text-box:trim-both_cap_alphabetic]">{label}</span>
+    </span>
+    <IconChevronRight className="text-[var(--text-muted)] shrink-0" />
   </button>
 );
 

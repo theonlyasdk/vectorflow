@@ -302,7 +302,23 @@ export class DesignStore {
     this.emit(true);
   }
 
+  private cameraAnimRaf: number | null = null;
+  private cameraAnimTarget: Camera | null = null;
+
+  public getTargetCamera(): Camera {
+    return this.cameraAnimTarget ?? this.getActivePage().camera;
+  }
+
+  private cancelCameraAnimation(): void {
+    if (this.cameraAnimRaf !== null && typeof window !== 'undefined') {
+      window.cancelAnimationFrame(this.cameraAnimRaf);
+    }
+    this.cameraAnimRaf = null;
+    this.cameraAnimTarget = null;
+  }
+
   public setCamera(partial: Partial<Camera>, uiUpdate = false): void {
+    this.cancelCameraAnimation();
     const page = this.getActivePage();
     page.camera = {
       x: partial.x ?? page.camera.x,
@@ -313,6 +329,49 @@ export class DesignStore {
       ),
     };
     this.emit(uiUpdate);
+  }
+
+  public animateCamera(partial: Partial<Camera>, durationMs = 220): void {
+    const page = this.getActivePage();
+    const startCam: Camera = { ...page.camera };
+    const endCam: Camera = {
+      x: partial.x ?? startCam.x,
+      y: partial.y ?? startCam.y,
+      zoom: Math.max(
+        ENGINE_CONSTANTS.MIN_ZOOM,
+        Math.min(ENGINE_CONSTANTS.MAX_ZOOM, partial.zoom ?? startCam.zoom)
+      ),
+    };
+
+    if (typeof window === 'undefined' || durationMs <= 0) {
+      this.setCamera(endCam, true);
+      return;
+    }
+
+    this.cancelCameraAnimation();
+    this.cameraAnimTarget = endCam;
+    const startTime = performance.now();
+
+    const step = (now: number) => {
+      const rawT = Math.min(1, (now - startTime) / durationMs);
+      // Cubic ease-out
+      const t = 1 - Math.pow(1 - rawT, 3);
+      const curPage = this.getActivePage();
+      curPage.camera = {
+        x: startCam.x + (endCam.x - startCam.x) * t,
+        y: startCam.y + (endCam.y - startCam.y) * t,
+        zoom: startCam.zoom + (endCam.zoom - startCam.zoom) * t,
+      };
+      this.emit(true);
+      if (rawT < 1) {
+        this.cameraAnimRaf = window.requestAnimationFrame(step);
+      } else {
+        this.cameraAnimRaf = null;
+        this.cameraAnimTarget = null;
+      }
+    };
+
+    this.cameraAnimRaf = window.requestAnimationFrame(step);
   }
 
   public createNode(
@@ -845,7 +904,7 @@ export class DesignStore {
 
   public zoomToBounds(bounds: Rect2D | null, viewportW: number, viewportH: number): void {
     if (!bounds || viewportW <= 0 || viewportH <= 0) {
-      this.setCamera({ x: viewportW / 2 - 200, y: viewportH / 2 - 200, zoom: 1 }, true);
+      this.animateCamera({ x: viewportW / 2 - 200, y: viewportH / 2 - 200, zoom: 1 });
       return;
     }
     const pad = 72;
@@ -857,14 +916,11 @@ export class DesignStore {
     );
     const cx = bounds.x + bounds.width / 2;
     const cy = bounds.y + bounds.height / 2;
-    this.setCamera(
-      {
-        zoom,
-        x: viewportW / 2 - cx * zoom,
-        y: viewportH / 2 - cy * zoom,
-      },
-      true
-    );
+    this.animateCamera({
+      zoom,
+      x: viewportW / 2 - cx * zoom,
+      y: viewportH / 2 - cy * zoom,
+    });
   }
 
   // IndexedDB Autosave

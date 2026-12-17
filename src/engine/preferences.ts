@@ -116,6 +116,7 @@ export interface AppPreferences {
   accentColor: string;
   uiContrast: number;
   uiScale: number;
+  closePickerOnEyedropper: boolean;
   showGridDefault: boolean;
   snapToGuides: boolean;
   smoothScroll: boolean;
@@ -138,8 +139,9 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   rightWidth: 300,
   theme: 'system',
   accentColor: '#0B63F6',
-  uiContrast: 0,
+  uiContrast: 16,
   uiScale: 100,
+  closePickerOnEyedropper: true,
   showGridDefault: false,
   snapToGuides: true,
   smoothScroll: true,
@@ -197,6 +199,10 @@ export function loadPreferences(): AppPreferences {
             : DEFAULT_PREFERENCES.accentColor,
         uiContrast: clampNum(p.uiContrast, -50, 50, DEFAULT_PREFERENCES.uiContrast),
         uiScale: clampNum(p.uiScale, 90, 125, DEFAULT_PREFERENCES.uiScale),
+        closePickerOnEyedropper:
+          typeof p.closePickerOnEyedropper === 'boolean'
+            ? p.closePickerOnEyedropper
+            : DEFAULT_PREFERENCES.closePickerOnEyedropper,
         showGridDefault: typeof p.showGridDefault === 'boolean' ? p.showGridDefault : DEFAULT_PREFERENCES.showGridDefault,
         snapToGuides: typeof p.snapToGuides === 'boolean' ? p.snapToGuides : DEFAULT_PREFERENCES.snapToGuides,
         smoothScroll: typeof p.smoothScroll === 'boolean' ? p.smoothScroll : DEFAULT_PREFERENCES.smoothScroll,

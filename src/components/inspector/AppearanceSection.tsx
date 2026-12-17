@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Droplets, Layers2, Sparkles, SquareDashed } from 'lucide-react';
 import { DesignStore } from '../../engine/store';
 import { ColorStyle, DEFAULT_IMAGE_ADJUSTMENTS, FillStyle, Page, SceneNode } from '../../engine/types';
 import { BLEND_MODES, STROKE_ALIGNS } from '../../engine/editorConstants';
@@ -243,7 +244,7 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
                       <ColorStyleSelect
                         value={f.colorStyleId}
                         colorStyles={colorStyles}
-                        emptyLabel="Custom Fill (No Style)"
+                        emptyLabel="Custom Fill"
                         title="Link Fill to Local Color Style"
                         className="flex-1 min-w-0"
                         onChange={(id) => store.linkFillColorStyle(selIds, id, 0)}
@@ -500,7 +501,7 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
                 <ColorStyleSelect
                   value={st.colorStyleId}
                   colorStyles={colorStyles}
-                  emptyLabel="Custom Stroke (No Style)"
+                  emptyLabel="Custom Stroke"
                   title="Link Stroke to Color Style"
                   onChange={(id) => store.linkStrokeColorStyle(selIds, id, idx)}
                 />
@@ -651,18 +652,22 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
                   <IconBtn
                     title="Add Effect"
                     active={showEffectMenu}
-                    onClick={() => setShowEffectMenu((v) => !v)}
+                    onPointerDown={(e) => {
+                      if (e.button !== 0) return;
+                      e.preventDefault();
+                      setShowEffectMenu((v) => !v);
+                    }}
                   >
                     <IconPlus />
                   </IconBtn>
                   {showEffectMenu && (
-                    <div className="absolute right-0 top-[calc(100%+4px)] w-36 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.4167em] py-1 z-30 menu-open">
+                    <div className="absolute right-0 top-[calc(100%+4px)] w-44 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.4167em] py-1 z-30 menu-open">
                       {(
                         [
-                          { id: 'drop', label: 'Drop Shadow' },
-                          { id: 'inner', label: 'Inner Shadow' },
-                          { id: 'layer-blur', label: 'Layer Blur' },
-                          { id: 'bg-blur', label: 'Background Blur' },
+                          { id: 'drop', label: 'Drop Shadow', icon: <Layers2 size={14} className="text-[var(--text-secondary)] shrink-0" /> },
+                          { id: 'inner', label: 'Inner Shadow', icon: <SquareDashed size={14} className="text-[var(--text-secondary)] shrink-0" /> },
+                          { id: 'layer-blur', label: 'Layer Blur', icon: <Droplets size={14} className="text-[var(--text-secondary)] shrink-0" /> },
+                          { id: 'bg-blur', label: 'Background Blur', icon: <Sparkles size={14} className="text-[var(--text-secondary)] shrink-0" /> },
                         ] as const
                       ).map((opt) => (
                         <button
@@ -694,8 +699,9 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
                               store.updateNodes(selIds, (n) => { n.backdropBlur = n.backdropBlur ?? 12; });
                             }
                           }}
-                          className="w-full h-7 px-2.5 flex items-center text-[0.875rem] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                          className="w-full h-7 px-2.5 flex items-center gap-2 text-[0.875rem] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
                         >
+                          {opt.icon}
                           <span className="[text-box:trim-both_cap_alphabetic]">{opt.label}</span>
                         </button>
                       ))}

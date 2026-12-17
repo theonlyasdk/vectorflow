@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Search } from 'lucide-react';
 import { DesignStore } from '../../engine/store';
 import {
   buildKitColorRemap,
@@ -10,6 +11,7 @@ import {
   KitItemDefinition,
 } from '../../engine/kits';
 import { ColorPickerPopover, CustomSelect } from '../Controls';
+import { Button } from '../ui';
 import { KitItemThumbnail, renderKitItemToCanvas } from '../KitPreview';
 import type { ContextMenuItemDef } from '../LeftPanel';
 import {
@@ -259,17 +261,11 @@ export const KitsSidebarTab: React.FC<KitsSidebarTabProps> = ({
         <div className="flex-1 overflow-y-auto panel-scroll">
           {filteredItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
-              <div className="w-9 h-9 rounded-[0.5em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-muted)] mb-2.5">
-                <IconSearch />
-              </div>
+              <Search size={30} strokeWidth={2} className="text-[var(--text-muted)] mb-2.5" />
               <div className="text-[1rem] font-medium text-[var(--text-primary)]">No matching items</div>
-              <button
-                type="button"
-                onClick={() => setKitQuery('')}
-                className="mt-2 h-6 px-2.5 rounded-[0.3333em] inline-flex items-center justify-center bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]"
-              >
-                <span className="[text-box:trim-both_cap_alphabetic]">Clear filter</span>
-              </button>
+              <Button size="sm" variant="secondary" onClick={() => setKitQuery('')} className="mt-2.5">
+                Clear filter
+              </Button>
             </div>
           ) : (
             <div className="p-2 grid grid-cols-1 gap-2">

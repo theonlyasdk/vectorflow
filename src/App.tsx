@@ -43,6 +43,7 @@ import { SchemaGuideModal } from './components/ai/SchemaGuideModal';
 import { AiImageModal } from './components/ai/AiImageModal';
 import { AiSearchModal } from './components/ai/AiSearchModal';
 import { PreferencesCategory, PreferencesModal } from './components/PreferencesModal';
+import { DocumentsModal } from './components/DocumentsModal';
 import { PrototypePlayer } from './components/PrototypePlayer';
 import { TopBar } from './components/TopBar';
 import { useLiveAndMcpSync } from './hooks/useLiveAndMcpSync';
@@ -94,6 +95,8 @@ export default function App() {
   const [commandOpen, setCommandOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [documentsOpen, setDocumentsOpen] = useState(false);
+  const [activeLibraryDocId, setActiveLibraryDocId] = useState<string | null>(null);
   const [prototypeOpen, setPrototypeOpen] = useState(false);
   const [prefsCategory, setPrefsCategory] = useState<PreferencesCategory | null>(null);
   const [schemaModalTab, setSchemaModalTab] = useState<'prompt' | 'project' | 'kit' | 'import' | null>(null);
@@ -264,8 +267,7 @@ export default function App() {
 
   const zoomToPercent = useCallback(
     (targetZoom: number) => {
-      const page = store.getActivePage();
-      const cam = page.camera;
+      const cam = store.getTargetCamera();
       const vw = viewportRef.current.width || 800;
       const vh = viewportRef.current.height || 600;
       const cx = vw / 2;
@@ -273,7 +275,7 @@ export default function App() {
       const wx = (cx - cam.x) / cam.zoom;
       const wy = (cy - cam.y) / cam.zoom;
       const clamped = Math.max(ENGINE_CONSTANTS.MIN_ZOOM, Math.min(ENGINE_CONSTANTS.MAX_ZOOM, targetZoom));
-      store.setCamera({ zoom: clamped, x: cx - wx * clamped, y: cy - wy * clamped }, true);
+      store.animateCamera({ zoom: clamped, x: cx - wx * clamped, y: cy - wy * clamped });
     },
     [store]
   );
@@ -291,9 +293,9 @@ export default function App() {
     useEditorCommands({
       store, prefs, setPrefs, isDark, shortcuts, viewportRef, selectedImageSource,
       fileInputRef, imageInputRef, kitImportInputRef, fitAll, fitSelection, zoomToPercent, saveJson,
-      shortcutsOpen, commandOpen, exportOpen, prototypeOpen, prefsCategory, schemaModalTab,
+      shortcutsOpen, commandOpen, exportOpen, documentsOpen, prototypeOpen, prefsCategory, schemaModalTab,
       aiModalMode, aiImageModalMode, aiSearchOpen, setPanelsHidden, setCommandOpen, setExportOpen,
-      setPrefsCategory, setShortcutsOpen, setSchemaModalTab, setAiDesignerInitialPrompt,
+      setDocumentsOpen, setPrefsCategory, setShortcutsOpen, setSchemaModalTab, setAiDesignerInitialPrompt,
       setAiModalMode, setAiImageModalMode, setAiSearchOpen, setContextMenu,
     });
 
@@ -321,6 +323,8 @@ export default function App() {
                 showError(`Not a valid VectorFlow project file: ${file.name}`);
               } else {
                 store.loadProject(parsed);
+                setActiveLibraryDocId(null);
+                setDocumentsOpen(false);
                 setErrorBanner(null);
               }
             } catch {
@@ -400,7 +404,6 @@ export default function App() {
         fitSelection={fitSelection}
         saveJson={saveJson}
         keyFor={keyFor}
-        fileInputRef={fileInputRef}
         imageInputRef={imageInputRef}
         kitImportInputRef={kitImportInputRef}
         aiGenerating={aiGenerating}
@@ -417,6 +420,7 @@ export default function App() {
         setPrefsCategory={setPrefsCategory}
         setShortcutsOpen={setShortcutsOpen}
         setExportOpen={setExportOpen}
+        setDocumentsOpen={setDocumentsOpen}
         setVersion={setVersion}
         mcpEnabled={mcpEnabled}
         setMcpStartupPrompt={setMcpStartupPrompt}
@@ -630,6 +634,20 @@ export default function App() {
         <ExportModal
           store={store}
           onClose={() => setExportOpen(false)}
+        />
+      )}
+
+      {documentsOpen && (
+        <DocumentsModal
+          store={store}
+          activeLibraryDocId={activeLibraryDocId}
+          defaultPageBg={prefs.defaultPageBg}
+          onSelectLibraryDocId={setActiveLibraryDocId}
+          onOpenProjectJson={() => fileInputRef.current?.click()}
+          onAfterLoadDocument={(fitViewport) => {
+            if (fitViewport) fitAll();
+          }}
+          onClose={() => setDocumentsOpen(false)}
         />
       )}
 

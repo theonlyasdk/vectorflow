@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { DropShadowEffect } from '../engine/types';
+import { Slider } from './ui';
 import { NumberField } from './NumberField';
 
 const M3_ELEVATIONS: { label: string; x: number; y: number; blur: number; opacity: number }[] = [
@@ -88,31 +89,33 @@ export const InlineShadowEditor: React.FC<{
 
       {/* Blur & Alpha sliders */}
       <div className="space-y-1.5">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <span className="w-8 text-[0.8333rem] text-[var(--text-secondary)]">Blur</span>
-          <input
-            type="range"
+          <Slider
+            compact
+            ariaLabel="Blur"
             min={0}
             max={64}
             value={shadow.blur}
-            onChange={(e) => onChange({ ...shadow, blur: Number(e.target.value) }, false)}
-            onPointerUp={() => onChange(shadow, true)}
-            className="flex-1 min-w-0 accent-[var(--accent)]"
+            onChange={(val) => onChange({ ...shadow, blur: val }, false)}
+            onCommit={() => onChange(shadow, true)}
+            className="flex-1 min-w-0"
           />
           <span className="w-7 text-right font-mono-num text-[0.8333rem] text-[var(--text-muted)]">
             {shadow.blur}
           </span>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <span className="w-8 text-[0.8333rem] text-[var(--text-secondary)]">Alpha</span>
-          <input
-            type="range"
+          <Slider
+            compact
+            ariaLabel="Alpha"
             min={0}
             max={100}
             value={Math.round(shadow.opacity * 100)}
-            onChange={(e) => onChange({ ...shadow, opacity: Number(e.target.value) / 100 }, false)}
-            onPointerUp={() => onChange(shadow, true)}
-            className="flex-1 min-w-0 accent-[var(--accent)]"
+            onChange={(val) => onChange({ ...shadow, opacity: val / 100 }, false)}
+            onCommit={() => onChange(shadow, true)}
+            className="flex-1 min-w-0"
           />
           <span className="w-7 text-right font-mono-num text-[0.8333rem] text-[var(--text-muted)]">
             {Math.round(shadow.opacity * 100)}%
@@ -121,28 +124,32 @@ export const InlineShadowEditor: React.FC<{
       </div>
 
       {/* M3 Elevation Level presets */}
-      <div className="grid grid-cols-5 gap-1">
-        {M3_ELEVATIONS.map((el) => {
-          const isMatched =
-            shadow.x === el.x &&
-            shadow.y === el.y &&
-            shadow.blur === el.blur &&
-            Math.abs(shadow.opacity - el.opacity) < 0.02;
-          return (
-            <button
-              key={el.label}
-              type="button"
-              onClick={() => onChange({ ...shadow, x: el.x, y: el.y, blur: el.blur, opacity: el.opacity }, true)}
-              className={`h-6 rounded-[0.3333em] flex items-center justify-center font-mono-num text-[0.8333rem] border active:bg-[var(--accent)] active:text-white ${
-                isMatched
-                  ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)] font-medium'
-                  : 'bg-[var(--bg-panel)] border-[var(--border-hairline)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
-              }`}
-            >
-              <span className="[text-box:trim-both_cap_alphabetic]">{el.label}</span>
-            </button>
-          );
-        })}
+      <div className="space-y-1">
+        <span className="block text-[0.75rem] text-[var(--text-muted)]">Elevation Presets</span>
+        <div className="grid grid-cols-5 gap-1">
+          {M3_ELEVATIONS.map((el, idx) => {
+            const isMatched =
+              shadow.x === el.x &&
+              shadow.y === el.y &&
+              shadow.blur === el.blur &&
+              Math.abs(shadow.opacity - el.opacity) < 0.02;
+            return (
+              <button
+                key={el.label}
+                type="button"
+                title={`Elevation Level ${idx + 1} (Y: ${el.y}, Blur: ${el.blur})`}
+                onClick={() => onChange({ ...shadow, x: el.x, y: el.y, blur: el.blur, opacity: el.opacity }, true)}
+                className={`h-6 rounded-[0.3333em] flex items-center justify-center font-mono-num text-[0.8333rem] border active:bg-[var(--accent)] active:text-white ${
+                  isMatched
+                    ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)] font-medium'
+                    : 'bg-[var(--bg-panel)] border-[var(--border-hairline)] hover:border-[var(--accent)] hover:text-[var(--accent)]'
+                }`}
+              >
+                <span className="[text-box:trim-both_cap_alphabetic]">{el.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

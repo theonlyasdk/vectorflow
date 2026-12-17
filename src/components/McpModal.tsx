@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CustomCheckbox } from './Controls';
 import { IconCheck, IconClose, IconCopy, IconImport, IconPlay } from './Icons';
+import { Button, IconButton } from './ui';
 
 export type McpStartupPref = 'always' | 'never' | null;
 
@@ -106,22 +107,17 @@ After adding it to mcp.servers (or mcp), connect to VectorFlow and confirm with 
           <span className="text-[1.1667rem] font-semibold text-[var(--text-primary)]">
             {isStartupPrompt ? 'Start VectorFlow MCP?' : 'VectorFlow MCP Connection'}
           </span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="w-7 h-7 rounded-[0.4167em] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
-          >
+          <IconButton size="sm" onClick={onClose} aria-label="Close">
             <IconClose />
-          </button>
+          </IconButton>
         </div>
 
         {/* Body */}
-        <div className="px-5 divide-y divide-[var(--border-hairline)]">
+        <div className="px-5 py-4 space-y-4">
           {/* Bridge Status */}
-          <div className="py-4 flex items-center justify-between gap-4">
+          <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <div className="text-[1rem] font-medium text-[var(--text-primary)]">
+              <div className="text-[1rem] font-medium text-[var(--text-primary)] leading-snug">
                 Live OpenCode Bridge
               </div>
               <div className="text-[0.9167rem] text-[var(--text-secondary)] mt-0.5 leading-snug">
@@ -129,10 +125,8 @@ After adding it to mcp.servers (or mcp), connect to VectorFlow and confirm with 
               </div>
             </div>
             <span
-              className={`shrink-0 min-w-[5.75rem] min-h-[27.55px] justify-center inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[0.9167rem] font-medium ${
-                mcpEnabled
-                  ? 'bg-emerald-500/12 text-emerald-500'
-                  : 'bg-[var(--bg-hover)] text-[var(--text-secondary)]'
+              className={`shrink-0 inline-flex items-center gap-1.5 text-[0.9167rem] font-medium leading-snug ${
+                mcpEnabled ? 'text-emerald-500' : 'text-[var(--text-muted)]'
               }`}
             >
               <span
@@ -140,24 +134,21 @@ After adding it to mcp.servers (or mcp), connect to VectorFlow and confirm with 
                   mcpEnabled ? 'bg-emerald-500' : 'bg-[var(--text-muted)]'
                 }`}
               />
-              <span className="[text-box:trim-both_cap_alphabetic]">{mcpEnabled ? 'Running' : 'Stopped'}</span>
+              <span>{mcpEnabled ? 'Running' : 'Stopped'}</span>
             </span>
           </div>
 
           {/* Install in OpenCode */}
-          <div className="py-4 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
+          <div className="rounded-[0.75rem] bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-3.5 space-y-2.5">
+            <div className="flex items-baseline justify-between gap-2">
               <span className="text-[1rem] font-medium text-[var(--text-primary)]">
                 OpenCode Setup
               </span>
-              <span
-                className={`text-[0.9167rem] text-emerald-500 transition-opacity ${
-                  opencodeInstalled ? 'opacity-100' : 'opacity-0 pointer-events-none'
-                }`}
-                aria-hidden={!opencodeInstalled}
-              >
-                Configured in opencode.json
-              </span>
+              {opencodeInstalled && (
+                <span className="text-[0.875rem] text-emerald-500 font-medium">
+                  Configured
+                </span>
+              )}
             </div>
             <p className="text-[0.9167rem] text-[var(--text-secondary)] leading-snug m-0">
               {serverAvailable
@@ -184,7 +175,7 @@ After adding it to mcp.servers (or mcp), connect to VectorFlow and confirm with 
                       setInstalling(false);
                     }
                   }}
-                  className={`h-8 ${installDone ? 'pl-[9px]' : 'pl-2.5'} pr-3 rounded-[0.5em] inline-flex items-center gap-1.5 bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] border border-[var(--border-hairline)] text-[var(--text-primary)] text-[1rem] font-medium transition-colors disabled:opacity-50`}
+                  className={`h-8 ${installDone ? 'pl-[9px]' : 'pl-2.5'} pr-3 rounded-[0.5em] inline-flex items-center gap-1.5 bg-[var(--bg-panel)] hover:bg-[var(--bg-hover)] border border-[var(--border-hairline)] text-[var(--text-primary)] text-[1rem] font-medium transition-colors disabled:opacity-50`}
                 >
                   {installDone ? <IconCheck /> : <IconImport />}
                   <span className="inline-grid items-center justify-items-start">
@@ -223,7 +214,7 @@ After adding it to mcp.servers (or mcp), connect to VectorFlow and confirm with 
           </div>
 
           {/* Remember my choice */}
-          <div className="py-3.5 flex items-center justify-between gap-2">
+          <div className="pt-0.5 flex items-center justify-between gap-2">
             <CustomCheckbox
               checked={remember}
               onChange={setRemember}
@@ -246,23 +237,17 @@ After adding it to mcp.servers (or mcp), connect to VectorFlow and confirm with 
 
         {/* Footer */}
         <div className="px-5 py-3 border-t border-[var(--border-hairline)] flex items-center justify-end gap-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={handleSecondary}
-            className="h-8 px-3 rounded-[0.5em] inline-flex items-center justify-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] text-[1rem] font-medium transition-colors disabled:opacity-50"
-          >
-            <span className="[text-box:trim-both_cap_alphabetic]">{mcpEnabled ? 'Stop MCP' : 'Not Now'}</span>
-          </button>
-          <button
-            type="button"
+          <Button variant="ghost" disabled={busy} onClick={handleSecondary}>
+            {mcpEnabled ? 'Stop MCP' : 'Not Now'}
+          </Button>
+          <Button
+            variant="primary"
             disabled={busy}
             onClick={handlePrimary}
-            className={`h-8 ${mcpEnabled ? 'pl-[11px]' : 'pl-[9px]'} pr-3.5 rounded-[0.5em] inline-flex items-center justify-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[1rem] font-medium transition-colors disabled:opacity-50`}
+            icon={mcpEnabled ? <IconCheck /> : <IconPlay />}
           >
-            {mcpEnabled ? <IconCheck /> : <IconPlay />}
-            <span className="[text-box:trim-both_cap_alphabetic]">{mcpEnabled ? 'Keep Running' : 'Start MCP'}</span>
-          </button>
+            {mcpEnabled ? 'Keep Running' : 'Start MCP'}
+          </Button>
         </div>
       </div>
     </div>

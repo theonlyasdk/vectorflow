@@ -3,9 +3,10 @@ import { getPolygonVertices, getSelectionBounds, getStarVertices, getWorldBounds
 import { renderNodeTree, serializeRasterCanvas } from './renderer';
 import { createUid, DesignStore } from './store';
 import { buildSvgDocument } from './svgExporter';
+import { buildHtmlDocument } from './htmlExporter';
 
 export interface ExportOptions {
-  format: 'png' | 'jpg' | 'svg' | 'json';
+  format: 'png' | 'jpg' | 'svg' | 'html' | 'json';
   scale: number;
   scope: 'selection' | 'page';
   transparentBg: boolean;
@@ -52,6 +53,13 @@ export function exportProject(
     const svgText = buildSvgDocument(page, ids, bounds, options.transparentBg, serializeRasterCanvas);
     const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
     triggerDownload(blob, `${safeName}.svg`);
+    return true;
+  }
+
+  if (options.format === 'html') {
+    const htmlText = buildHtmlDocument(doc, page, ids, bounds, options.transparentBg, serializeRasterCanvas);
+    const blob = new Blob([htmlText], { type: 'text/html;charset=utf-8' });
+    triggerDownload(blob, `${safeName}.html`);
     return true;
   }
 

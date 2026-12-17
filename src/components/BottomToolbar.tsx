@@ -103,10 +103,17 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
   const [lastSelect, setLastSelect] = useState<ToolType>('select');
   const [lastShape, setLastShape] = useState<ToolType>('rect');
   const [pillStyle, setPillStyle] = useState<{ left: number; width: number } | null>(null);
+  const [dragPillLeft, setDragPillLeft] = useState<number | null>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const btnRefs = useRef<Map<PillSlot, HTMLButtonElement>>(new Map());
   const timerRef = useRef<number | null>(null);
+  const dragRef = useRef<{
+    active: boolean;
+    dragging: boolean;
+    pointerId: number;
+    startX: number;
+  } | null>(null);
 
   const activeTool = store.state.activeTool;
   const activeSlot = slotForTool(activeTool);
@@ -242,13 +249,103 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
     }
   };
 
+  const toolForSlot = (slot: PillSlot): ToolType => {
+    if (slot === 'selectGroup') return lastSelect;
+    if (slot === 'shapeGroup') return lastShape;
+    return slot;
+  };
+
+  const handleToolbarPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (e.button !== 0) return;
+    // Don't hijack clicks on flyout chevron buttons or open flyout menus
+    const target = e.target as HTMLElement;
+    if (target.closest('[data-toolbar-chevron="true"]') || target.closest('[data-toolbar-menu="true"]')) {
+      return;
+    }
+    dragRef.current = {
+      active: true,
+      dragging: false,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+    };
+  };
+
+  const handleToolbarPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    const root = rootRef.current;
+    if (!drag || !drag.active || !root) return;
+
+    if (!drag.dragging) {
+      if (Math.abs(e.clientX - drag.startX) < 5) return;
+      drag.dragging = true;
+      closeMenu();
+      try {
+        root.setPointerCapture(drag.pointerId);
+      } catch {
+        // ignore if pointer capture is unavailable
+      }
+    }
+
+    const rootRect = root.getBoundingClientRect();
+    const localX = e.clientX - rootRect.left - root.clientLeft;
+
+    let closestSlot: PillSlot | null = null;
+    let closestDist = Infinity;
+    let minLeft = Infinity;
+    let maxLeft = -Infinity;
+    let activeWidth = 44;
+
+    btnRefs.current.forEach((btn, slot) => {
+      const r = btn.getBoundingClientRect();
+      const left = r.left - rootRect.left - root.clientLeft;
+      const center = left + r.width / 2;
+      if (left < minLeft) minLeft = left;
+      if (left > maxLeft) maxLeft = left;
+      const dist = Math.abs(localX - center);
+      if (dist < closestDist) {
+        closestDist = dist;
+        closestSlot = slot;
+        activeWidth = r.width;
+      }
+    });
+
+    if (minLeft !== Infinity && maxLeft !== -Infinity) {
+      const clampedLeft = Math.max(minLeft, Math.min(maxLeft, localX - activeWidth / 2));
+      setDragPillLeft(clampedLeft);
+    }
+
+    if (closestSlot && closestSlot !== activeSlot) {
+      store.setTool(toolForSlot(closestSlot));
+    }
+  };
+
+  const handleToolbarPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    if (drag.dragging && rootRef.current) {
+      try {
+        if (rootRef.current.hasPointerCapture(e.pointerId)) {
+          rootRef.current.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore
+      }
+    }
+    dragRef.current = null;
+    setDragPillLeft(null);
+  };
+
   return (
     <div className="fixed bottom-4 inset-x-0 z-30 flex justify-center pointer-events-none px-3">
       <div
         ref={assignRootRefs}
-        onPointerDown={(e) => e.stopPropagation()}
+        onPointerDown={handleToolbarPointerDown}
+        onPointerMove={handleToolbarPointerMove}
+        onPointerUp={handleToolbarPointerUp}
+        onPointerCancel={handleToolbarPointerUp}
         /* Concentric radius formula: inner items are 44px circles (r_inner = 22px) + padding 8px (p-2) => outer radius = 30px */
-        className={`relative pointer-events-auto flex items-center border border-[var(--border-hairline)] shadow-[var(--shadow-float)] p-2 rounded-[1.875rem] gap-1 max-w-full transition-[background-color,backdrop-filter] duration-150 ${
+        className={`relative pointer-events-auto flex items-center border border-[var(--border-hairline)] shadow-[var(--shadow-float)] p-2 rounded-[1.875rem] gap-1 max-w-full select-none touch-none transition-[background-color,backdrop-filter] duration-150 ${
           isLayerUnderToolbar
             ? 'bg-[var(--bg-panel)]/72 backdrop-blur-md'
             : 'bg-[var(--bg-panel)]'
@@ -260,9 +357,13 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
             aria-hidden="true"
             style={{
               width: pillStyle.width,
-              transform: `translateX(${pillStyle.left}px)`,
+              transform: `translate3d(${dragPillLeft !== null ? dragPillLeft : pillStyle.left}px, 0, 0)`,
             }}
-            className="absolute top-2 left-0 h-11 rounded-full bg-[var(--accent)] pointer-events-none transition-[transform,width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className={`absolute top-2 left-0 h-11 rounded-full bg-[var(--accent)] pointer-events-none will-change-transform ${
+              dragPillLeft !== null
+                ? 'transition-none'
+                : 'transition-[transform,width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]'
+            }`}
           />
         )}
 
@@ -281,6 +382,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
           </ToolBtn>
           <button
             type="button"
+            data-toolbar-chevron="true"
             title="Selection Tools"
             onPointerDown={(e) => {
               if (e.button !== 0) return;
@@ -339,6 +441,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
           </ToolBtn>
           <button
             type="button"
+            data-toolbar-chevron="true"
             title="Frame Presets"
             onPointerDown={(e) => {
               if (e.button !== 0) return;
@@ -393,6 +496,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
           </ToolBtn>
           <button
             type="button"
+            data-toolbar-chevron="true"
             title="Shapes"
             onPointerDown={(e) => {
               if (e.button !== 0) return;
@@ -579,7 +683,7 @@ const ToolBtn: React.FC<{
       e.preventDefault();
       onSelect();
     }}
-    className={`relative z-10 w-11 h-11 rounded-full flex items-center justify-center shrink-0 transition-colors duration-150 ${
+    className={`relative z-10 w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${
       active
         ? 'text-white'
         : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'

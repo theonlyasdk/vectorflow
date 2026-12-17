@@ -84,6 +84,7 @@ export function useEditorCommands(opts: {
   shortcutsOpen: boolean;
   commandOpen: boolean;
   exportOpen: boolean;
+  documentsOpen: boolean;
   prototypeOpen: boolean;
   prefsCategory: PreferencesCategory | null;
   schemaModalTab: 'prompt' | 'project' | 'kit' | 'import' | null;
@@ -93,6 +94,7 @@ export function useEditorCommands(opts: {
   setPanelsHidden: React.Dispatch<React.SetStateAction<boolean>>;
   setCommandOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setExportOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  setDocumentsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setPrefsCategory: React.Dispatch<React.SetStateAction<PreferencesCategory | null>>;
   setShortcutsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setSchemaModalTab: React.Dispatch<React.SetStateAction<'prompt' | 'project' | 'kit' | 'import' | null>>;
@@ -120,6 +122,7 @@ export function useEditorCommands(opts: {
     shortcutsOpen,
     commandOpen,
     exportOpen,
+    documentsOpen,
     prototypeOpen,
     prefsCategory,
     schemaModalTab,
@@ -129,6 +132,7 @@ export function useEditorCommands(opts: {
     setPanelsHidden,
     setCommandOpen,
     setExportOpen,
+    setDocumentsOpen,
     setPrefsCategory,
     setShortcutsOpen,
     setSchemaModalTab,
@@ -184,8 +188,8 @@ export function useEditorCommands(opts: {
         case 'view.fitAll': fitAll(); break;
         case 'view.fitSelection': fitSelection(); break;
         case 'view.zoom100': zoomToPercent(1); break;
-        case 'view.zoomIn': zoomToPercent(store.getActivePage().camera.zoom * 1.5); break;
-        case 'view.zoomOut': zoomToPercent(store.getActivePage().camera.zoom / 1.5); break;
+        case 'view.zoomIn': zoomToPercent(store.getTargetCamera().zoom * 1.5); break;
+        case 'view.zoomOut': zoomToPercent(store.getTargetCamera().zoom / 1.5); break;
         case 'view.toggleUI': setPanelsHidden((h) => !h); break;
         case 'view.commandPalette': setCommandOpen((o) => !o); break;
         case 'file.saveJson': saveJson(); break;
@@ -257,7 +261,7 @@ export function useEditorCommands(opts: {
               ]
             : []),
           { divider: true },
-          { label: 'Preferences...', icon: <IconSliders />, shortcut: 'Ctrl+,', action: () => setPrefsCategory('appearance') },
+          { label: 'Preferences', icon: <IconSliders />, shortcut: 'Ctrl+,', action: () => setPrefsCategory('appearance') },
           { label: 'Command Palette', icon: <IconCommand />, shortcut: keyFor('view.commandPalette'), action: () => setCommandOpen(true) },
           { label: 'Keyboard Shortcuts', icon: <IconKeyboard />, action: () => setShortcutsOpen(true) },
           {
@@ -293,6 +297,7 @@ export function useEditorCommands(opts: {
         !shortcutsOpen &&
         !commandOpen &&
         !exportOpen &&
+        !documentsOpen &&
         !prototypeOpen &&
         schemaModalTab === null &&
         aiModalMode === null &&
@@ -308,6 +313,7 @@ export function useEditorCommands(opts: {
         shortcutsOpen ||
         commandOpen ||
         exportOpen ||
+        documentsOpen ||
         prototypeOpen ||
         prefsCategory !== null ||
         schemaModalTab !== null ||
@@ -504,6 +510,16 @@ export function useEditorCommands(opts: {
             { id: 'ai.pasteJson', label: 'Paste & Import AI JSON', icon: <IconImport />, run: () => setSchemaModalTab('import') },
           ]
         : []),
+      { id: 'file.documents', label: 'Documents & Templates', icon: <IconFolderOpen />, run: () => setDocumentsOpen(true) },
+      {
+        id: 'view.fullscreen',
+        label: 'Toggle Fullscreen',
+        icon: <IconFit />,
+        run: () => {
+          if (document.fullscreenElement) void document.exitFullscreen?.();
+          else void document.documentElement.requestFullscreen?.();
+        },
+      },
       { id: 'file.open', label: 'Open Project JSON', icon: <IconFolderOpen />, run: () => fileInputRef.current?.click() },
       { id: 'file.importImg', label: 'Import Image or SVG', icon: <IconImage />, run: () => imageInputRef.current?.click() },
       { id: 'file.importKit', label: 'Import Kit JSON', icon: <IconImport />, run: () => kitImportInputRef.current?.click() },
@@ -512,7 +528,7 @@ export function useEditorCommands(opts: {
     return base;
   }, [
     shortcuts, runActionById, isDark, store, prefs.aiEnabled, fileInputRef, imageInputRef, kitImportInputRef,
-    setPrefsCategory, setShortcutsOpen, setPrefs, setAiDesignerInitialPrompt, setAiModalMode,
+    setPrefsCategory, setShortcutsOpen, setDocumentsOpen, setPrefs, setAiDesignerInitialPrompt, setAiModalMode,
     setAiImageModalMode, setAiSearchOpen, setSchemaModalTab,
   ]);
 

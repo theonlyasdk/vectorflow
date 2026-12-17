@@ -3,7 +3,7 @@ import { Layers } from 'lucide-react';
 import { DesignStore } from '../engine/store';
 import { NodeType } from '../engine/types';
 import { KitColorToken, KitDefinition, KitItemDefinition } from '../engine/kits';
-import { CustomSelect } from './Controls';
+import { CustomSelect, DraggableTabs } from './Controls';
 import { KitsSidebarTab } from './left/KitsSidebarTab';
 import {
   IconBrush,
@@ -132,6 +132,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
     if (!selectedSet.has(id)) {
       store.setSelection([id]);
     }
+    const isGroup = node.type === 'group';
+    const hasChildren = node.children.length > 0;
     onOpenContextMenu(e.clientX, e.clientY, [
       {
         label: 'Rename',
@@ -141,13 +143,31 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
           setRenameDraft(node.name);
         },
       },
-      { label: 'Duplicate', icon: <IconLayers />, action: () => store.duplicateSelection() },
+      { label: 'Duplicate', icon: <IconLayers />, shortcut: 'Ctrl+D', action: () => store.duplicateSelection() },
+      { label: 'Copy', shortcut: 'Ctrl+C', action: () => store.copySelection() },
+      { label: 'Paste', shortcut: 'Ctrl+V', action: () => store.pasteClipboard() },
       ...(onModifySelectionWithAi
         ? [{ label: 'Modify with AI...', icon: <IconSparkles />, action: onModifySelectionWithAi }]
         : []),
       { divider: true },
-      { label: 'Group', icon: <IconGroup />, action: () => store.groupSelection() },
+      { label: 'Bring to Front', shortcut: ']', action: () => store.reorderZ('front') },
+      { label: 'Bring Forward', action: () => store.reorderZ('forward') },
+      { label: 'Send Backward', action: () => store.reorderZ('backward') },
+      { label: 'Send to Back', shortcut: '[', action: () => store.reorderZ('back') },
+      { divider: true },
+      ...(isGroup
+        ? [{ label: 'Ungroup', icon: <IconGroup />, action: () => store.ungroupSelection() }]
+        : [{ label: 'Group', icon: <IconGroup />, action: () => store.groupSelection() }]),
       { label: 'Create Component', icon: <IconComponent />, action: () => store.createComponentFromSelection() },
+      ...(hasChildren
+        ? [
+            {
+              label: 'Select Children',
+              action: () => store.setSelection([...node.children]),
+            },
+          ]
+        : []),
+      { divider: true },
       {
         label: node.locked ? 'Unlock' : 'Lock',
         icon: node.locked ? <IconUnlock /> : <IconLock />,
@@ -160,6 +180,36 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
       },
       { divider: true },
       { label: 'Delete', icon: <IconTrash />, danger: true, action: () => store.deleteNodes([id]) },
+    ]);
+  };
+
+  const openLayersAreaContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onOpenContextMenu(e.clientX, e.clientY, [
+      { label: 'Paste', shortcut: 'Ctrl+V', action: () => store.pasteClipboard() },
+      {
+        label: 'Select All Layers',
+        shortcut: 'Ctrl+A',
+        disabled: page.rootIds.length === 0,
+        action: () => store.setSelection([...page.rootIds]),
+      },
+      { divider: true },
+      {
+        label: 'Expand All',
+        disabled: page.rootIds.length === 0,
+        action: () => setCollapsedIds(new Set()),
+      },
+      {
+        label: 'Collapse All',
+        disabled: page.rootIds.length === 0,
+        action: () => {
+          const allParents = Object.values(page.nodes)
+            .filter((n) => n.children.length > 0)
+            .map((n) => n.id);
+          setCollapsedIds(new Set(allParents));
+        },
+      },
     ]);
   };
 
@@ -267,7 +317,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
 
           <button
             type="button"
-            onClick={(e) => {
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
               e.stopPropagation();
               if (hasChildren) toggleCollapse(id);
             }}
@@ -372,38 +423,15 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
       }`}
     >
 
-      {/* Top slim tab switch: Layers | Kits (sliding bottom indicator, zero content shift) */}
-      <div className="relative flex items-center h-9 border-b border-[var(--border-hairline)] shrink-0">
-        <span
-          aria-hidden="true"
-          style={{ transform: tab === 'layers' ? 'translateX(0%)' : 'translateX(100%)' }}
-          className="absolute bottom-0 left-0 w-1/2 h-[2px] bg-[var(--accent)] pointer-events-none transition-transform duration-180 ease-[cubic-bezier(0.22,1,0.36,1)]"
-        />
-        <button
-          type="button"
-          onClick={() => setTab('layers')}
-          className={`flex-1 h-full flex items-center justify-center gap-1.5 text-[0.9167rem] font-medium transition-colors duration-100 ${
-            tab === 'layers'
-              ? 'text-[var(--text-primary)]'
-              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <IconLayers />
-          <span className="[text-box:trim-both_cap_alphabetic]">Layers</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('kits')}
-          className={`flex-1 h-full flex items-center justify-center gap-1.5 text-[0.9167rem] font-medium transition-colors duration-100 ${
-            tab === 'kits'
-              ? 'text-[var(--text-primary)]'
-              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <IconM3Kit />
-          <span className="[text-box:trim-both_cap_alphabetic]">Kits</span>
-        </button>
-      </div>
+      {/* Top slim tab switch: Layers | Kits (draggable & sliding bottom indicator) */}
+      <DraggableTabs<'layers' | 'kits'>
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'layers', label: 'Layers', icon: <IconLayers /> },
+          { value: 'kits', label: 'Kits', icon: <IconM3Kit /> },
+        ]}
+      />
 
       {tab === 'layers' ? (
         <>
@@ -477,7 +505,10 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
           <hr className="border-0 border-t border-[var(--border-hairline)] m-0 shrink-0" />
 
           {/* Layer Tree or Empty State */}
-          <div className="flex-1 overflow-y-auto py-1.5 panel-scroll">
+          <div
+            onContextMenu={openLayersAreaContextMenu}
+            className="flex-1 overflow-y-auto py-1.5 panel-scroll"
+          >
             {page.rootIds.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center px-5 py-8 text-center">
                 <Layers size={32} strokeWidth={1.5} className="text-[var(--accent)] mb-2.5" />

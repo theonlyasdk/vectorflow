@@ -72,14 +72,16 @@ export const IconBtn: React.FC<{
   title: string;
   active?: boolean;
   disabled?: boolean;
-  onClick: () => void;
+  onClick?: () => void;
+  onPointerDown?: (e: React.PointerEvent<HTMLButtonElement>) => void;
   children: React.ReactNode;
-}> = ({ title, active, disabled, onClick, children }) => (
+}> = ({ title, active, disabled, onClick, onPointerDown, children }) => (
   <button
     type="button"
     title={title}
     disabled={disabled}
     onClick={onClick}
+    onPointerDown={onPointerDown}
     className={`h-7 w-7 rounded-[0.3333em] flex items-center justify-center transition-colors duration-100 ${
       disabled
         ? 'opacity-35 cursor-not-allowed text-[var(--text-muted)]'

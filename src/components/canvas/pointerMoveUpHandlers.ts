@@ -219,6 +219,11 @@ export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
 
       let dx = worldPt.x - drag.startWorld.x;
       let dy = worldPt.y - drag.startWorld.y;
+      const didStartMove = !drag.moved && Math.hypot(dx, dy) * cam.zoom > 3;
+      if (didStartMove) {
+        drag.moved = true;
+      }
+      if (!drag.moved) return;
       if (e.shiftKey) {
         if (Math.abs(dx) > Math.abs(dy)) dy = 0;
         else dx = 0;
@@ -254,7 +259,7 @@ export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
         ctx.store.state.guides = [];
       }
 
-      ctx.store.emit(false);
+      ctx.store.emit(didStartMove);
       return;
     }
 
@@ -280,13 +285,46 @@ export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
       const dy = worldPt.y - drag.startWorld.y;
 
       // Special parametric handles (single node)
-      if (drag.handle.nodeId && (hType === 'radius' || hType === 'star-inner' || hType === 'polygon-sides' || hType === 'al-gap' || hType === 'al-pad-x' || hType === 'al-pad-y')) {
+      const isCornerRadiusHandle =
+        hType === 'radius' ||
+        hType === 'radius-nw' ||
+        hType === 'radius-ne' ||
+        hType === 'radius-se' ||
+        hType === 'radius-sw';
+      if (drag.handle.nodeId && (isCornerRadiusHandle || hType === 'star-inner' || hType === 'polygon-sides' || hType === 'al-gap' || hType === 'al-pad-x' || hType === 'al-pad-y')) {
         const n = page.nodes[drag.handle.nodeId];
         const init = drag.initNodes.get(drag.handle.nodeId);
         if (!n || !init) return;
-        if (hType === 'radius') {
+        if (isCornerRadiusHandle) {
           const maxR = Math.min(n.width, n.height) / 2;
-          n.cornerRadius = Math.max(0, Math.min(maxR, Math.round(init.cornerRadius + (dx + dy) * 0.5)));
+          const cornerIdx: 0 | 1 | 2 | 3 =
+            hType === 'radius-ne' ? 1 : hType === 'radius-se' ? 2 : hType === 'radius-sw' ? 3 : 0;
+          const delta =
+            hType === 'radius-ne'
+              ? (-dx + dy) * 0.5
+              : hType === 'radius-se'
+                ? (-dx - dy) * 0.5
+                : hType === 'radius-sw'
+                  ? (dx - dy) * 0.5
+                  : (dx + dy) * 0.5;
+          const baseRadius = init.cornerRadii ? init.cornerRadii[cornerIdx] : init.cornerRadius;
+          const nextR = Math.max(0, Math.min(maxR, Math.round(baseRadius + delta)));
+
+          if (e.shiftKey || hType === 'radius') {
+            n.cornerRadius = nextR;
+            n.cornerRadii = undefined;
+          } else {
+            const radii: [number, number, number, number] = init.cornerRadii
+              ? [...init.cornerRadii]
+              : [init.cornerRadius, init.cornerRadius, init.cornerRadius, init.cornerRadius];
+            radii[cornerIdx] = nextR;
+            if (radii[0] === radii[1] && radii[1] === radii[2] && radii[2] === radii[3]) {
+              n.cornerRadius = radii[0];
+              n.cornerRadii = undefined;
+            } else {
+              n.cornerRadii = radii;
+            }
+          }
         } else if (hType === 'star-inner') {
           const ratio = (init.innerRadius ?? 0.42) + (dx - dy) / Math.max(40, n.width);
           n.innerRadius = Number(Math.max(0.1, Math.min(0.92, ratio)).toFixed(2));
@@ -681,5 +719,6 @@ export function runPointerUp(ctx: CanvasPointerCtx, e: React.PointerEvent<HTMLDi
       }
       parents.forEach((pid) => ctx.store.reflowAutoLayout(page, pid));
       ctx.store.commitBatch();
+      ctx.store.emit(true);
     }
 }

@@ -1,7 +1,9 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Box, RotateCcw, Search } from 'lucide-react';
 import { DesignStore } from '../engine/store';
 import { ExportOptions, exportProject, getExportBounds } from '../engine/exporter';
-import { renderNodeTree } from '../engine/renderer';
+import { buildHtmlDocument } from '../engine/htmlExporter';
+import { renderNodeTree, serializeRasterCanvas } from '../engine/renderer';
 import {
   DEFAULT_SHORTCUTS,
   eventToShortcutString,
@@ -11,6 +13,7 @@ import { ShortcutBinding } from '../engine/types';
 import { KitDefinition } from '../engine/kits';
 import { ContextMenuItemDef } from './LeftPanel';
 import { CustomCheckbox, LerpHeightBox, SlidingSegmentedControl } from './Controls';
+import { Button, IconButton, PanelDivider, SearchInput } from './ui';
 import {
   IconClose,
   IconEmptyBox,
@@ -222,17 +225,11 @@ export const CommandPalette: React.FC<{
         <LerpHeightBox maxHeight={320}>
           {allItems.length === 0 ? (
             <div className="py-10 px-4 flex flex-col items-center justify-center text-center">
-              <div className="w-9 h-9 rounded-[0.5em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-muted)] mb-2">
-                <IconSearch />
-              </div>
+              <Search size={30} strokeWidth={2} className="text-[var(--text-muted)] mb-2.5" />
               <div className="text-[1rem] font-medium text-[var(--text-primary)]">No commands found</div>
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                className="mt-2 h-6 px-2.5 rounded-[0.3333em] inline-flex items-center justify-center bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.9167rem]"
-              >
-                <span className="[text-box:trim-both_cap_alphabetic]">Clear search</span>
-              </button>
+              <Button size="sm" variant="secondary" onClick={() => setQuery('')} className="mt-2.5">
+                Clear search
+              </Button>
             </div>
           ) : (
             <div className="py-1">
@@ -320,12 +317,254 @@ export const ShortcutsModal: React.FC<{
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [recordingId, shortcuts, onChangeShortcuts, onClose]);
 
-  const filtered = shortcuts.filter(
-    (s) =>
-      !query.trim() ||
-      s.label.toLowerCase().includes(query.toLowerCase()) ||
-      s.category.toLowerCase().includes(query.toLowerCase())
-  );
+  const [activeMod, setActiveMod] = useState<'ctrl' | 'shift' | 'alt' | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+
+  const clearFilters = () => {
+    setActiveMod(null);
+    setSelectedKey(null);
+    setQuery('');
+  };
+
+  const parseShortcut = (keys: string) => {
+    const parts = keys.toLowerCase().split('+').map((p) => p.trim());
+    const hasCtrl =
+      parts.includes('mod') ||
+      parts.includes('ctrl') ||
+      parts.includes('cmd') ||
+      parts.includes('meta');
+    const hasShift = parts.includes('shift');
+    const hasAlt = parts.includes('alt');
+    const mainKey =
+      parts.find((p) => !['mod', 'ctrl', 'cmd', 'meta', 'shift', 'alt'].includes(p)) || '';
+    return { hasCtrl, hasShift, hasAlt, mainKey };
+  };
+
+  const normalizeKeyId = (k: string) => {
+    const lower = k.toLowerCase();
+    if (lower === 'backspace' || lower === 'delete' || lower === 'del') return 'backspace';
+    if (lower === 'escape' || lower === 'esc') return 'esc';
+    if (lower === ' ' || lower === 'space') return 'space';
+    if (lower === 'arrowleft') return '←';
+    if (lower === 'arrowright') return '→';
+    if (lower === 'arrowup') return '↑';
+    if (lower === 'arrowdown') return '↓';
+    return lower;
+  };
+
+  const filtered = shortcuts.filter((s) => {
+    const q = query.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      s.label.toLowerCase().includes(q) ||
+      s.category.toLowerCase().includes(q) ||
+      s.keys.toLowerCase().includes(q);
+    if (!matchesQuery) return false;
+
+    const parsed = parseShortcut(s.keys);
+    if (activeMod === 'ctrl' && !parsed.hasCtrl) return false;
+    if (activeMod === 'shift' && !parsed.hasShift) return false;
+    if (activeMod === 'alt' && !parsed.hasAlt) return false;
+    if (selectedKey && normalizeKeyId(parsed.mainKey) !== selectedKey) return false;
+    return true;
+  });
+
+  // Map each keycap to matching shortcuts for the current modifier/query
+  const keyMap = new Map<string, ShortcutBinding[]>();
+  for (const s of shortcuts) {
+    const q = query.trim().toLowerCase();
+    if (
+      q &&
+      !s.label.toLowerCase().includes(q) &&
+      !s.category.toLowerCase().includes(q) &&
+      !s.keys.toLowerCase().includes(q)
+    ) {
+      continue;
+    }
+    const parsed = parseShortcut(s.keys);
+    if (activeMod === 'ctrl' && !parsed.hasCtrl) continue;
+    if (activeMod === 'shift' && !parsed.hasShift) continue;
+    if (activeMod === 'alt' && !parsed.hasAlt) continue;
+    const keyId = normalizeKeyId(parsed.mainKey);
+    if (!keyId) continue;
+    const list = keyMap.get(keyId) || [];
+    list.push(s);
+    keyMap.set(keyId, list);
+  }
+
+  type KeyDef = {
+    id: string;
+    label: string;
+    units: number;
+    mod?: 'ctrl' | 'shift' | 'alt';
+    unmappable?: boolean;
+    arrows?: boolean;
+  };
+
+  // 15-unit ANSI 65%-style keyboard: every row sums to 15.0 units so edges align flush
+  const KEYBOARD_ROWS: KeyDef[][] = [
+    [
+      { id: 'esc', label: 'Esc', units: 1, unmappable: true },
+      { id: '1', label: '1', units: 1 },
+      { id: '2', label: '2', units: 1 },
+      { id: '3', label: '3', units: 1 },
+      { id: '4', label: '4', units: 1 },
+      { id: '5', label: '5', units: 1 },
+      { id: '6', label: '6', units: 1 },
+      { id: '7', label: '7', units: 1 },
+      { id: '8', label: '8', units: 1 },
+      { id: '9', label: '9', units: 1 },
+      { id: '0', label: '0', units: 1 },
+      { id: '-', label: '-', units: 1 },
+      { id: '=', label: '=', units: 1 },
+      { id: 'backspace', label: '⌫', units: 2 },
+    ],
+    [
+      { id: 'tab', label: 'Tab', units: 1.5, unmappable: true },
+      { id: 'q', label: 'Q', units: 1 },
+      { id: 'w', label: 'W', units: 1 },
+      { id: 'e', label: 'E', units: 1 },
+      { id: 'r', label: 'R', units: 1 },
+      { id: 't', label: 'T', units: 1 },
+      { id: 'y', label: 'Y', units: 1 },
+      { id: 'u', label: 'U', units: 1 },
+      { id: 'i', label: 'I', units: 1 },
+      { id: 'o', label: 'O', units: 1 },
+      { id: 'p', label: 'P', units: 1 },
+      { id: '[', label: '[', units: 1 },
+      { id: ']', label: ']', units: 1 },
+      { id: '\\', label: '\\', units: 1.5 },
+    ],
+    [
+      { id: 'caps', label: 'Caps', units: 1.75, unmappable: true },
+      { id: 'a', label: 'A', units: 1 },
+      { id: 's', label: 'S', units: 1 },
+      { id: 'd', label: 'D', units: 1 },
+      { id: 'f', label: 'F', units: 1 },
+      { id: 'g', label: 'G', units: 1 },
+      { id: 'h', label: 'H', units: 1 },
+      { id: 'j', label: 'J', units: 1 },
+      { id: 'k', label: 'K', units: 1 },
+      { id: 'l', label: 'L', units: 1 },
+      { id: ';', label: ';', units: 1 },
+      { id: "'", label: "'", units: 1 },
+      { id: 'enter', label: 'Return', units: 2.25 },
+    ],
+    [
+      { id: 'shift', label: 'Shift', units: 2.25, mod: 'shift' },
+      { id: 'z', label: 'Z', units: 1 },
+      { id: 'x', label: 'X', units: 1 },
+      { id: 'c', label: 'C', units: 1 },
+      { id: 'v', label: 'V', units: 1 },
+      { id: 'b', label: 'B', units: 1 },
+      { id: 'n', label: 'N', units: 1 },
+      { id: 'm', label: 'M', units: 1 },
+      { id: ',', label: ',', units: 1 },
+      { id: '.', label: '.', units: 1 },
+      { id: '/', label: '/', units: 1 },
+      { id: 'shift-r', label: 'Shift', units: 2.75, mod: 'shift' },
+    ],
+    [
+      { id: 'fn', label: 'Fn', units: 1, unmappable: true },
+      { id: 'ctrl', label: 'Ctrl', units: 1.25, mod: 'ctrl' },
+      { id: 'alt', label: 'Alt', units: 1.25, mod: 'alt' },
+      { id: 'meta', label: '⌘', units: 1.25, unmappable: true },
+      { id: 'space', label: '', units: 6.25 },
+      { id: 'alt-r', label: 'Alt', units: 1, mod: 'alt' },
+      { id: '←', label: '←', units: 1 },
+      { id: 'arrows-ud', label: '↑↓', units: 1, arrows: true },
+      { id: '→', label: '→', units: 1 },
+    ],
+  ];
+
+  const renderKeycap = (key: KeyDef, compactHeight?: boolean) => {
+    const isModActive = key.mod ? activeMod === key.mod : false;
+    const bound = !key.mod && !key.unmappable ? keyMap.get(key.id) || [] : [];
+    const hasBound = bound.length > 0;
+    const isSelected = !key.mod && !key.unmappable && selectedKey === key.id;
+    const primaryLabel = bound[0]?.label;
+
+    if (key.unmappable) {
+      return (
+        <button
+          key={key.id}
+          type="button"
+          disabled
+          style={{ flex: `${key.units} 1 0%` }}
+          title={`${key.label} (cannot be mapped)`}
+          className={`${compactHeight ? 'h-[1.25rem]' : 'h-11'} min-w-0 rounded-[0.4167em] px-1.5 py-1 flex flex-col justify-between text-left border border-[var(--border-hairline)] bg-[var(--bg-panel)]/40 text-[var(--text-muted)] opacity-35 cursor-not-allowed shadow-[inset_0_1px_0_rgba(255,255,255,0.03),0_1px_0_rgba(0,0,0,0.35)]`}
+        >
+          <span
+            className={`font-sans font-light leading-none truncate w-full ${
+              key.label.length > 1 ? 'text-[0.8125rem]' : 'text-[0.9375rem]'
+            }`}
+          >
+            {key.label}
+          </span>
+        </button>
+      );
+    }
+
+    const active = isModActive || isSelected;
+    // Crisp, zero-blur embossed keycap bevels
+    const activeEmboss =
+      'shadow-[inset_0_1px_0_rgba(255,255,255,0.32),inset_0_-1px_0_rgba(0,0,0,0.28),0_2px_0_rgba(0,0,0,0.65)]';
+    const keyEmboss =
+      'shadow-[inset_0_1px_0_rgba(255,255,255,0.16),inset_0_-1px_0_rgba(0,0,0,0.3),0_2px_0_rgba(0,0,0,0.65)] active:translate-y-[1px] active:shadow-[inset_0_1px_0_rgba(0,0,0,0.28),0_1px_0_rgba(0,0,0,0.65)]';
+
+    return (
+      <button
+        key={key.id}
+        type="button"
+        style={compactHeight ? undefined : { flex: `${key.units} 1 0%` }}
+        onClick={() => {
+          if (key.mod) {
+            setActiveMod((prev) => (prev === key.mod ? null : key.mod!));
+            setSelectedKey(null);
+          } else {
+            setSelectedKey((prev) => (prev === key.id ? null : key.id));
+          }
+        }}
+        title={
+          key.mod
+            ? `Filter ${key.label} shortcuts`
+            : hasBound
+              ? bound.map((b) => `${b.label} (${formatShortcutDisplay(b.keys)})`).join(', ')
+              : key.label || 'Space'
+        }
+        className={`${
+          compactHeight ? 'h-[1.3125rem] w-full items-center justify-center' : 'h-11 px-1.5 py-1.5 flex-col justify-between text-left'
+        } min-w-0 rounded-[0.4167em] flex border ${
+          active
+            ? `bg-gradient-to-b from-white/[0.14] to-black/[0.14] bg-[var(--accent)] text-white border-[var(--accent)] ${activeEmboss}`
+            : hasBound
+              ? `bg-gradient-to-b from-white/[0.08] to-black/[0.1] bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-hairline)] hover:bg-none hover:bg-[var(--accent)] hover:text-white hover:border-[var(--accent)] hover:[&_.key-sub]:text-white/90 ${keyEmboss}`
+              : `bg-gradient-to-b from-white/[0.04] to-black/[0.12] bg-[var(--bg-panel)] text-[var(--text-secondary)] border-[var(--border-hairline)] hover:bg-none hover:bg-[var(--accent)] hover:text-white hover:border-[var(--accent)] ${keyEmboss}`
+        }`}
+      >
+        <span
+          className={`font-sans font-light leading-none truncate ${
+            compactHeight
+              ? 'text-[0.75rem]'
+              : key.label.length > 1
+                ? 'text-[0.8125rem]'
+                : 'text-[0.9375rem]'
+          }`}
+        >
+          {key.label}
+        </span>
+        {!compactHeight && primaryLabel && (
+          <span
+            className={`key-sub text-[0.6875rem] leading-none truncate w-full ${
+              active ? 'text-white/90' : 'text-[var(--text-secondary)]'
+            }`}
+          >
+            {primaryLabel}
+          </span>
+        )}
+      </button>
+    );
+  };
 
   return (
     <div
@@ -334,58 +573,82 @@ export const ShortcutsModal: React.FC<{
     >
       <div
         onPointerDown={(e) => e.stopPropagation()}
-        className="w-[43.3333rem] max-w-full rounded-[1.25rem] bg-[var(--bg-panel)] bg-clip-padding border border-[var(--border-hairline)] shadow-[var(--shadow-float)] overflow-hidden flex flex-col"
+        className="w-[54rem] max-w-[95vw] rounded-[1.25rem] bg-[var(--bg-panel)] bg-clip-padding border border-[var(--border-hairline)] shadow-[var(--shadow-float)] overflow-hidden flex flex-col"
       >
-        <div className="flex items-center justify-between h-10 px-3 shrink-0">
+        <div className="flex items-center justify-between h-11 px-4 shrink-0">
           <span className="text-[1rem] font-medium">Keyboard Shortcuts</span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
+          <div className="flex items-center gap-1">
+            <IconButton
+              size="sm"
               onClick={() => onChangeShortcuts(DEFAULT_SHORTCUTS.map((s) => ({ ...s })))}
-              className="h-6 px-2 rounded-[0.3333em] inline-flex items-center justify-center text-[0.9167rem] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)]"
+              title="Reset All Shortcuts"
+              aria-label="Reset All Shortcuts"
             >
-              <span className="[text-box:trim-both_cap_alphabetic]">Reset All</span>
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-6 h-6 rounded-[0.3333em] flex items-center justify-center hover:bg-[var(--bg-hover)]"
+              <RotateCcw size={14} />
+            </IconButton>
+            <IconButton size="sm" onClick={onClose} title="Close" aria-label="Close">
+              <IconClose />
+            </IconButton>
+          </div>
+        </div>
+
+        <PanelDivider />
+
+        <div className="px-3 py-2 shrink-0 flex items-center gap-2">
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="Filter shortcuts by name, category, or key..."
+            className="flex-1"
+          />
+          {(activeMod || selectedKey || query) && (
+            <IconButton
+              size="md"
+              onClick={clearFilters}
+              title="Clear filters"
+              aria-label="Clear filters"
+              className="border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
             >
               <IconClose />
-            </button>
+            </IconButton>
+          )}
+        </div>
+
+        {/* Visual Keyboard Chassis */}
+        <div className="px-3 pb-3 shrink-0">
+          <div className="rounded-[0.875rem] bg-[var(--bg-input)] border border-[var(--border-hairline)] p-2.5 pb-3 space-y-1.5 select-none shadow-[inset_0_1px_0_rgba(0,0,0,0.45)]">
+            {KEYBOARD_ROWS.map((row, rIdx) => (
+              <div key={rIdx} className="flex items-stretch gap-1.5 w-full">
+                {row.map((key) => {
+                  if (key.arrows) {
+                    return (
+                      <div
+                        key={key.id}
+                        style={{ flex: `${key.units} 1 0%` }}
+                        className="flex flex-col justify-between gap-[2px] h-11 min-w-0"
+                      >
+                        {renderKeycap({ id: '↑', label: '↑', units: 1 }, true)}
+                        {renderKeycap({ id: '↓', label: '↓', units: 1 }, true)}
+                      </div>
+                    );
+                  }
+                  return renderKeycap(key);
+                })}
+              </div>
+            ))}
           </div>
         </div>
 
         <hr className="border-0 border-t border-[var(--border-hairline)] m-0 shrink-0" />
 
-        <div className="p-2 shrink-0">
-          <div className="flex items-center h-7 px-2 rounded-[0.3333em] bg-[var(--bg-input)] border border-[var(--border-hairline)] focus-within:border-[var(--accent)]">
-            <IconSearch className="text-[var(--text-muted)] mr-1.5" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter shortcuts"
-              className="w-full bg-transparent outline-none text-[0.9167rem]"
-            />
-          </div>
-        </div>
-
-        <hr className="border-0 border-t border-[var(--border-hairline)] m-0 shrink-0" />
-
-        <LerpHeightBox maxHeight={420}>
+        <LerpHeightBox maxHeight={240}>
           {filtered.length === 0 ? (
             <div className="py-12 px-4 flex flex-col items-center justify-center text-center">
-              <div className="w-9 h-9 rounded-[0.5em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-muted)] mb-2">
-                <IconSearch />
-              </div>
+              <Search size={30} strokeWidth={2} className="text-[var(--text-muted)] mb-2.5" />
               <div className="text-[1rem] font-medium">No matching shortcuts</div>
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                className="mt-2 h-6 px-2.5 rounded-[0.3333em] inline-flex items-center justify-center bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[0.9167rem]"
-              >
-                <span className="[text-box:trim-both_cap_alphabetic]">Clear filter</span>
-              </button>
+              <Button size="sm" variant="secondary" onClick={clearFilters} className="mt-2.5">
+                Clear filter
+              </Button>
             </div>
           ) : (
             <div className="divide-y divide-[var(--border-hairline)]">
@@ -470,9 +733,28 @@ export const ExportModal: React.FC<{
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  // Formatted JSON preview string & byte size
-  const jsonMeta = useMemo(() => {
-    if (format !== 'json') return null;
+  // Formatted code preview string & byte size for JSON and HTML
+  const codeMeta = useMemo(() => {
+    if (format !== 'json' && format !== 'html') return null;
+    if (format === 'html') {
+      if (!target) return null;
+      const raw = buildHtmlDocument(
+        store.state.doc,
+        page,
+        target.ids,
+        target.bounds,
+        transparentBg,
+        serializeRasterCanvas
+      );
+      const kb = (new Blob([raw]).size / 1024).toFixed(1);
+      const snippet = raw.length > 2200 ? `${raw.slice(0, 2200)}\n  …` : raw;
+      return {
+        snippet,
+        kb,
+        pages: store.state.doc.pages.length,
+        totalNodes: Object.keys(page.nodes).length,
+      };
+    }
     const raw = JSON.stringify(store.state.doc, null, 2);
     const kb = (new Blob([raw]).size / 1024).toFixed(1);
     const totalNodes = store.state.doc.pages.reduce(
@@ -481,12 +763,12 @@ export const ExportModal: React.FC<{
     );
     const snippet = raw.length > 1800 ? `${raw.slice(0, 1800)}\n  …` : raw;
     return { snippet, kb, pages: store.state.doc.pages.length, totalNodes };
-  }, [format, store.state.doc]);
+  }, [format, store.state.doc, page, target, transparentBg]);
 
   // Render live visual export preview onto HiDPI canvas
   useEffect(() => {
     const canvas = previewCanvasRef.current;
-    if (!canvas || format === 'json' || !target) return;
+    if (!canvas || format === 'json' || format === 'html' || !target) return;
     const dpr = window.devicePixelRatio || 1;
     const cssW = 324;
     const cssH = 160;
@@ -566,11 +848,11 @@ export const ExportModal: React.FC<{
 
         <LerpHeightBox maxHeight={560}>
           <div className="p-3 space-y-3">
-            {/* Live Export Preview (Canvas for PNG/JPG/SVG, formatted JSON preview for JSON) */}
+            {/* Live Export Preview (Canvas for PNG/JPG/SVG, formatted source preview for HTML/JSON) */}
             <div className="rounded-[0.5em] border border-[var(--border-hairline)] overflow-hidden bg-[var(--bg-surface)] h-[13.3333rem] flex items-center justify-center">
-              {format === 'json' && jsonMeta ? (
+              {(format === 'json' || format === 'html') && codeMeta ? (
                 <pre className="w-full h-full p-2.5 m-0 overflow-auto panel-scroll bg-[var(--bg-input)] font-mono-num text-[0.8333rem] leading-[1.45] text-[var(--text-secondary)] select-text whitespace-pre">
-                  {jsonMeta.snippet}
+                  {codeMeta.snippet}
                 </pre>
               ) : target ? (
                 <canvas
@@ -580,9 +862,7 @@ export const ExportModal: React.FC<{
                 />
               ) : (
                 <div className="flex flex-col items-center justify-center text-center px-4">
-                  <div className="w-10 h-10 rounded-[0.8333em] bg-[var(--bg-panel)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-secondary)] mb-2">
-                    <IconEmptyBox />
-                  </div>
+                  <Box size={34} strokeWidth={2} className="text-[var(--text-muted)] mb-2.5" />
                   <span className="text-[1rem] font-medium text-[var(--text-primary)]">
                     Nothing to export
                   </span>
@@ -601,6 +881,7 @@ export const ExportModal: React.FC<{
                 { value: 'png', label: 'PNG' },
                 { value: 'jpg', label: 'JPG' },
                 { value: 'svg', label: 'SVG' },
+                { value: 'html', label: 'HTML' },
                 { value: 'json', label: 'JSON' },
               ]}
               onChange={(val) => setFormat(val)}
@@ -642,7 +923,7 @@ export const ExportModal: React.FC<{
             )}
 
             {/* Custom Apple HIG circular checkbox */}
-            {(format === 'png' || format === 'svg') && (
+            {(format === 'png' || format === 'svg' || format === 'html') && (
               <CustomCheckbox
                 checked={transparentBg}
                 onChange={setTransparentBg}
@@ -651,11 +932,18 @@ export const ExportModal: React.FC<{
             )}
 
             {/* Clean unboxed output summary line (no card box) */}
-            {format === 'json' && jsonMeta ? (
+            {format === 'json' && codeMeta ? (
               <div className="flex items-center justify-between text-[0.9167rem] text-[var(--text-secondary)] pt-0.5">
                 <span>Project JSON</span>
                 <span className="font-mono-num text-[var(--text-primary)]">
-                  {jsonMeta.pages} {jsonMeta.pages === 1 ? 'page' : 'pages'} · {jsonMeta.totalNodes} nodes · {jsonMeta.kb} KB
+                  {codeMeta.pages} {codeMeta.pages === 1 ? 'page' : 'pages'} · {codeMeta.totalNodes} nodes · {codeMeta.kb} KB
+                </span>
+              </div>
+            ) : format === 'html' && codeMeta && target ? (
+              <div className="flex items-center justify-between text-[0.9167rem] text-[var(--text-secondary)] pt-0.5">
+                <span>Standalone HTML</span>
+                <span className="font-mono-num text-[var(--text-primary)]">
+                  {Math.ceil(target.bounds.width)} × {Math.ceil(target.bounds.height)} px · {codeMeta.kb} KB
                 </span>
               </div>
             ) : target ? (

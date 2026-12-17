@@ -11,6 +11,7 @@ import {
   worldToScreen,
 } from '../math';
 import { hexToRgba } from '../colorUtils';
+import { getCornerRadiusHandles } from '../geom';
 
 export interface OverlayRenderState {
   page: Page;
@@ -147,22 +148,16 @@ export function renderOverlayCanvas(
           ctx.strokeRect(Math.round(p.x - hs / 2), Math.round(p.y - hs / 2), hs, hs);
         }
 
-        // Corner radius handle
+        // Corner radius handles
         if (
           (node.type === 'rect' || node.type === 'frame' || node.type === 'component') &&
           node.width * camera.zoom >= 44 &&
           node.height * camera.zoom >= 44
         ) {
-          const rOffset = Math.max(
-            12,
-            Math.min(node.cornerRadius, Math.min(node.width, node.height) / 2) * camera.zoom
-          );
-          const rWorld = Math.max(
-            12 / camera.zoom,
-            Math.min(node.width / 2 - 4 / camera.zoom, rOffset / camera.zoom)
-          );
-          const rp = toScreen(rWorld, rWorld);
-          drawRoundHandle(ctx, rp.x, rp.y, selColor);
+          for (const ch of getCornerRadiusHandles(node, camera.zoom)) {
+            const rp = toScreen(ch.x, ch.y);
+            drawRoundHandle(ctx, rp.x, rp.y, selColor);
+          }
         }
 
         // Star inner radius handle

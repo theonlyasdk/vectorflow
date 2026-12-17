@@ -412,6 +412,29 @@ export function hitTestPage(
   return testSubtree(page.rootIds);
 }
 
+/** Hit-test only top-level frame/component name labels just above their top-left corner. */
+export function hitTestFrameLabel(page: Page, worldPt: Point2D, zoom: number): string | null {
+  for (let i = page.rootIds.length - 1; i >= 0; i--) {
+    const id = page.rootIds[i];
+    const node = page.nodes[id];
+    if (!node || !node.visible || node.locked) continue;
+    if ((node.type !== 'frame' && node.type !== 'component') || node.parentId) continue;
+    const invMat = invertMatrix(getLocalMatrix(node));
+    const localPt = applyMatrix(invMat, worldPt);
+    const labelH = 18 / zoom;
+    const labelW = Math.min(node.width, Math.max(80 / zoom, node.name.length * 7 / zoom));
+    if (
+      localPt.x >= 0 &&
+      localPt.x <= labelW &&
+      localPt.y >= -labelH - 4 / zoom &&
+      localPt.y <= 0
+    ) {
+      return id;
+    }
+  }
+  return null;
+}
+
 export type HandleType =
   | 'nw'
   | 'n'
@@ -426,6 +449,10 @@ export type HandleType =
   | 'rotate-se'
   | 'rotate-sw'
   | 'radius'
+  | 'radius-nw'
+  | 'radius-ne'
+  | 'radius-se'
+  | 'radius-sw'
   | 'star-inner'
   | 'polygon-sides'
   | 'al-gap'
@@ -435,6 +462,35 @@ export type HandleType =
 export interface HandleHit {
   type: HandleType;
   nodeId?: string;
+}
+
+export type CornerRadiusHandleType = 'radius-nw' | 'radius-ne' | 'radius-se' | 'radius-sw';
+
+export function getCornerRadiusHandles(
+  node: SceneNode,
+  zoom: number
+): Array<{ type: CornerRadiusHandleType; index: 0 | 1 | 2 | 3; x: number; y: number }> {
+  const maxHalf = Math.min(node.width, node.height) / 2;
+  const radii: [number, number, number, number] = node.cornerRadii
+    ? node.cornerRadii
+    : [node.cornerRadius || 0, node.cornerRadius || 0, node.cornerRadius || 0, node.cornerRadius || 0];
+
+  const offsetFor = (r: number) => {
+    const rOffset = Math.max(12, Math.min(r, maxHalf) * zoom);
+    return Math.max(12 / zoom, Math.min(maxHalf - 4 / zoom, rOffset / zoom));
+  };
+
+  const rNW = offsetFor(radii[0]);
+  const rNE = offsetFor(radii[1]);
+  const rSE = offsetFor(radii[2]);
+  const rSW = offsetFor(radii[3]);
+
+  return [
+    { type: 'radius-nw', index: 0, x: rNW, y: rNW },
+    { type: 'radius-ne', index: 1, x: node.width - rNE, y: rNE },
+    { type: 'radius-se', index: 2, x: node.width - rSE, y: node.height - rSE },
+    { type: 'radius-sw', index: 3, x: rSW, y: node.height - rSW },
+  ];
 }
 
 export function hitTestHandles(
@@ -456,17 +512,17 @@ export function hitTestHandles(
       return worldToScreen(w.x, w.y, camera);
     };
 
-    // Corner radius dot for rect / frame
+    // Corner radius dots for rect / frame
     if (
       (node.type === 'rect' || node.type === 'frame' || node.type === 'component') &&
       node.width * camera.zoom >= 44 &&
       node.height * camera.zoom >= 44
     ) {
-      const rOffset = Math.max(12, Math.min(node.cornerRadius, Math.min(node.width, node.height) / 2) * camera.zoom);
-      const rWorld = Math.max(12 / camera.zoom, Math.min(node.width / 2 - 4 / camera.zoom, rOffset / camera.zoom));
-      const p = toScreen(rWorld, rWorld);
-      if (Math.hypot(screenPt.x - p.x, screenPt.y - p.y) <= hitR) {
-        return { type: 'radius', nodeId: node.id };
+      for (const ch of getCornerRadiusHandles(node, camera.zoom)) {
+        const p = toScreen(ch.x, ch.y);
+        if (Math.hypot(screenPt.x - p.x, screenPt.y - p.y) <= hitR) {
+          return { type: ch.type, nodeId: node.id };
+        }
       }
     }
 

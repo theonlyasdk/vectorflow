@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { Slider } from '../ui';
 import { IconEye, IconEyeOff } from '../Icons';
 
 export const SectionHeading: React.FC<{ title: string }> = ({ title }) => (
-  <h3 className="text-[1.1667rem] font-semibold text-[var(--text-primary)] m-0 pb-2">
+  <h3 className="text-[1.1667rem] font-semibold text-[var(--text-primary)] m-0 px-8 pb-2">
     {title}
   </h3>
 );
@@ -11,9 +12,15 @@ export const SettingRow: React.FC<{
   label: string;
   description?: string;
   monoDescription?: boolean;
+  onRowClick?: () => void;
   children: React.ReactNode;
-}> = ({ label, description, monoDescription, children }) => (
-  <div className="py-3.5 flex items-center justify-between gap-6">
+}> = ({ label, description, monoDescription, onRowClick, children }) => (
+  <div
+    onClick={onRowClick}
+    className={`px-8 py-3.5 flex items-center justify-between gap-6 ${
+      onRowClick ? 'cursor-pointer hover:bg-[var(--bg-hover)]/45 transition-colors' : ''
+    }`}
+  >
     <div className="min-w-0">
       <div className="text-[1rem] font-medium text-[var(--text-primary)]">{label}</div>
       {description && (
@@ -26,7 +33,12 @@ export const SettingRow: React.FC<{
         </div>
       )}
     </div>
-    <div className="shrink-0">{children}</div>
+    <div
+      className="shrink-0"
+      onClick={onRowClick ? (e) => e.stopPropagation() : undefined}
+    >
+      {children}
+    </div>
   </div>
 );
 
@@ -66,88 +78,40 @@ export const SliderField: React.FC<{
   disabled?: boolean;
   className?: string;
   onChange: (val: number) => void;
-}> = ({ label, kbdHint, value, min, max, step = 1, unit, disabled, className, onChange }) => {
-  const [isDragging, setIsDragging] = useState(false);
-  const span = Math.max(1, max - min);
-  const pct = Math.max(0, Math.min(100, ((value - min) / span) * 100));
-
-  useEffect(() => {
-    if (!isDragging) return;
-    const stop = () => setIsDragging(false);
-    window.addEventListener('pointerup', stop);
-    window.addEventListener('pointercancel', stop);
-    return () => {
-      window.removeEventListener('pointerup', stop);
-      window.removeEventListener('pointercancel', stop);
-    };
-  }, [isDragging]);
-
-  return (
-    <div className={`${label ? 'space-y-2' : 'flex items-center gap-3'} ${disabled ? 'opacity-45 pointer-events-none' : ''} ${className ?? ''}`}>
-      {label ? (
-        <div className="flex items-center justify-between gap-2 text-[0.9167rem]">
-          <span className="text-[var(--text-secondary)] font-medium truncate">
-            {label}
-            {kbdHint && (
-              <span className="text-[var(--text-muted)] font-normal ml-1.5">· {kbdHint}</span>
-            )}
-          </span>
-          <span className="text-[0.9167rem] font-mono-num font-medium text-[var(--text-primary)] shrink-0">
-            {value} {unit}
-          </span>
-        </div>
-      ) : null}
-
-      {/* Custom visual track + accessible native range input */}
-      <div className={`relative h-7 flex items-center group ${label ? '' : 'flex-1 min-w-0'}`}>
-        <div
-          className={`relative w-full rounded-full bg-[var(--bg-input)] border border-[var(--border-hairline)] overflow-hidden transition-[height] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            isDragging ? 'h-6' : 'h-1.5 group-active:h-6'
-          }`}
-        >
-          <div
-            style={{
-              width: isDragging ? `clamp(1.5rem, ${pct}%, 100%)` : `${pct}%`,
-            }}
-            className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-75 ease-out"
-          />
-        </div>
-
-        {/* Visual thumb */}
-        <div
-          aria-hidden="true"
-          style={{
-            left: isDragging ? `clamp(0.75rem, ${pct}%, calc(100% - 0.75rem))` : `${pct}%`,
-          }}
-          className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-xs pointer-events-none transition-[width,height,transform,box-shadow] duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            isDragging
-              ? 'w-4 h-4 ring-2 ring-black/15'
-              : 'w-3.5 h-3.5 ring-2 ring-[var(--accent)] group-hover:scale-110 group-active:w-4 group-active:h-4 group-active:ring-black/15 group-focus-within:scale-115 group-focus-within:ring-[var(--accent)]'
-          }`}
-        />
-
-        <input
-          type="range"
-          aria-label={kbdHint ? `${label} (${kbdHint})` : label}
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          disabled={disabled}
-          onPointerDown={() => setIsDragging(true)}
-          onChange={(e) => onChange(Number(e.target.value))}
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer m-0"
-        />
-      </div>
-
-      {!label && (
-        <span className="text-[0.9167rem] font-mono-num font-medium text-[var(--text-primary)] shrink-0 min-w-[3.5rem] text-right">
+}> = ({ label, kbdHint, value, min, max, step = 1, unit, disabled, className, onChange }) => (
+  <div className={`${label ? 'space-y-2' : 'flex items-center gap-3'} ${disabled ? 'opacity-45 pointer-events-none' : ''} ${className ?? ''}`}>
+    {label ? (
+      <div className="flex items-center justify-between gap-2 text-[0.9167rem]">
+        <span className="text-[var(--text-secondary)] font-medium truncate">
+          {label}
+          {kbdHint && (
+            <span className="text-[var(--text-muted)] font-normal ml-1.5">· {kbdHint}</span>
+          )}
+        </span>
+        <span className="text-[0.9167rem] font-mono-num font-medium text-[var(--text-primary)] shrink-0">
           {value} {unit}
         </span>
-      )}
-    </div>
-  );
-};
+      </div>
+    ) : null}
+
+    <Slider
+      value={value}
+      min={min}
+      max={max}
+      step={step}
+      disabled={disabled}
+      ariaLabel={kbdHint ? `${label} (${kbdHint})` : label}
+      onChange={onChange}
+      className={label ? '' : 'flex-1 min-w-0'}
+    />
+
+    {!label && (
+      <span className="text-[0.9167rem] font-mono-num font-medium text-[var(--text-primary)] shrink-0 min-w-[3.5rem] text-right">
+        {value} {unit}
+      </span>
+    )}
+  </div>
+);
 
 export const NudgeVisualPreview: React.FC<{
   nudgeSmall: number;

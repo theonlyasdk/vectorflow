@@ -13,6 +13,9 @@ High-performance local vector illustration and UI design workspace with custom k
 ### Multi-Format Export
 ![VectorFlow Export Modal](docs/screenshots/export-modal.png)
 
+### Documents & Templates Gallery
+![VectorFlow Templates Gallery](docs/screenshots/templates-gallery.png)
+
 ## Features
 
 - **Vector & UI Design Canvas**:
@@ -28,8 +31,8 @@ High-performance local vector illustration and UI design workspace with custom k
   - **AI Image & Search**: Generate images directly onto the canvas and run grounded AI web searches.
   - Supports built-in Gemini API (`GEMINI_API_KEY`) as well as NVIDIA NIM, OpenRouter, OpenAI-compatible endpoints, and custom Gemini keys.
 - **Multi-Format Export & Local Persistence**:
-  - Export full pages or current selections to **PNG**, **JPG**, **SVG**, or **JSON** with live preview, `1x`–`4x` resolution scaling, and transparent background support.
-  - Automatic local project persistence via IndexedDB.
+  - Export full pages or current selections to **PNG**, **JPG**, **SVG**, **HTML**, or **JSON** with live preview, `1x`–`4x` resolution scaling, and transparent background support.
+  - Save documents and reusable templates locally in `localStorage` via the **Documents & Templates** gallery (`Large Icon`, `List`, and sortable `Detail` views) alongside an **Adobe-style New Document** creator and automatic IndexedDB persistence.
 - **Customizable Workspace**:
   - Command Palette, customizable keyboard shortcuts, Light/Dark theme toggle, and accent/UI contrast preferences (`Ctrl+,`).
 

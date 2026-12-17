@@ -531,13 +531,51 @@ export const TransformAndComponentSection: React.FC<TransformSectionProps> = ({
                 primary.type === 'image') && (() => {
                 const base = primary.cornerRadius || 0;
                 const radii = primary.cornerRadii || [base, base, base, base];
-                const labels = ['TL', 'TR', 'BR', 'BL'] as const;
+                const corners = [
+                  {
+                    key: 'TL',
+                    title: 'Top Left Radius',
+                    icon: (
+                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+                        <path d="M1.5 8.5V4.5A3 3 0 0 1 4.5 1.5H8.5" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    key: 'TR',
+                    title: 'Top Right Radius',
+                    icon: (
+                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+                        <path d="M1.5 1.5H5.5A3 3 0 0 1 8.5 4.5V8.5" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    key: 'BR',
+                    title: 'Bottom Right Radius',
+                    icon: (
+                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+                        <path d="M8.5 1.5V5.5A3 3 0 0 1 5.5 8.5H1.5" />
+                      </svg>
+                    ),
+                  },
+                  {
+                    key: 'BL',
+                    title: 'Bottom Left Radius',
+                    icon: (
+                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+                        <path d="M8.5 8.5H4.5A3 3 0 0 1 1.5 5.5V1.5" />
+                      </svg>
+                    ),
+                  },
+                ] as const;
                 return (
                   <div className="grid grid-cols-4 gap-1 pt-0.5">
-                    {labels.map((lbl, idx) => (
+                    {corners.map((c, idx) => (
                       <NumberField
-                        key={lbl}
-                        prefix={lbl}
+                        key={c.key}
+                        prefix={c.icon}
+                        title={c.title}
                         min={0}
                         max={500}
                         value={radii[idx]}
@@ -708,18 +746,6 @@ export const TransformAndComponentSection: React.FC<TransformSectionProps> = ({
                   </div>
                 )}
 
-                <div className="flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => setShowMinMax((v) => !v)}
-                    className="h-5 px-1.5 rounded-[0.25em] inline-flex items-center text-[0.75rem] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-                  >
-                    <span className="[text-box:trim-both_cap_alphabetic]">
-                      {showMinMax ? 'Hide Min/Max' : '+ Min/Max Size'}
-                    </span>
-                  </button>
-                </div>
-
                 {(showMinMax || primary.minWidth !== undefined || primary.maxWidth !== undefined || primary.minHeight !== undefined || primary.maxHeight !== undefined) && (
                   <div className="grid grid-cols-2 gap-1.5">
                     <NumberField
@@ -760,17 +786,6 @@ export const TransformAndComponentSection: React.FC<TransformSectionProps> = ({
                     />
                   </div>
                 )}
-              </div>
-            )}
-            {!(inAutoLayoutParent || isSelfAutoLayout || showMinMax || primary.minWidth || primary.maxWidth || primary.minHeight || primary.maxHeight) && (
-              <div className="pt-0.5">
-                <button
-                  type="button"
-                  onClick={() => setShowMinMax(true)}
-                  className="h-5 px-1.5 rounded-[0.25em] inline-flex items-center text-[0.75rem] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-                >
-                  <span className="[text-box:trim-both_cap_alphabetic]">+ Min/Max Size</span>
-                </button>
               </div>
             )}
           </div>

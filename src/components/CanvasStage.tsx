@@ -5,6 +5,7 @@ import {
   getSelectionBounds,
   getWorldBounds,
   getWorldMatrix,
+  hitTestFrameLabel,
   hitTestPage,
   rectsIntersect,
   screenToWorld,
@@ -28,6 +29,7 @@ import {
 } from './Icons';
 
 import { KitItemDefinition } from '../engine/kits';
+import { RadialBrushMenu } from './RadialBrushMenu';
 import { KitItemThumbnail } from './KitPreview';
 import { PathPoint } from '../engine/types';
 import { BrushSlider, CanvasPointerCtx, cursorForTool, DragMode, handleCanvasDrop, isTypingInInput } from './canvas/canvasHelpers';
@@ -102,6 +104,11 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
 
   const [cursorStyle, setCursorStyle] = useState<string>('default');
   const [textDraft, setTextDraft] = useState<string>('');
+  const [renamingFrameId, setRenamingFrameId] = useState<string | null>(null);
+  const [frameNameDraft, setFrameNameDraft] = useState('');
+  const frameLabelInputRef = useRef<HTMLInputElement>(null);
+  const frameLabelDownRef = useRef<{ id: string; x: number; y: number } | null>(null);
+  const [radialBrushMenu, setRadialBrushMenu] = useState<{ x: number; y: number } | null>(null);
   const [dragGhostScreen, setDragGhostScreen] = useState<Point2D | null>(null);
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -230,7 +237,30 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
     const unsub = store.subscribeRender(schedule);
     rafId = requestAnimationFrame(flush);
 
-    return () => {
+    const commitFrameRename = () => {
+    if (!renamingFrameId) return;
+    const trimmed = frameNameDraft.trim();
+    if (trimmed) {
+      store.updateNodes([renamingFrameId], (n) => {
+        n.name = trimmed;
+      });
+    }
+    setRenamingFrameId(null);
+  };
+
+  let frameRenameStyle: React.CSSProperties | null = null;
+  if (renamingFrameId && page.nodes[renamingFrameId]) {
+    const fn = page.nodes[renamingFrameId];
+    const wm = getWorldMatrix(page, fn.id);
+    const topLeft = applyMatrix(wm, { x: 0, y: 0 });
+    const sp = worldToScreen(topLeft.x, topLeft.y, page.camera);
+    frameRenameStyle = {
+      left: Math.round(sp.x),
+      top: Math.round(sp.y - 20),
+    };
+  }
+
+  return () => {
       ro.disconnect();
       unsub();
       cancelAnimationFrame(rafId);
@@ -289,7 +319,30 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
-    return () => {
+    const commitFrameRename = () => {
+    if (!renamingFrameId) return;
+    const trimmed = frameNameDraft.trim();
+    if (trimmed) {
+      store.updateNodes([renamingFrameId], (n) => {
+        n.name = trimmed;
+      });
+    }
+    setRenamingFrameId(null);
+  };
+
+  let frameRenameStyle: React.CSSProperties | null = null;
+  if (renamingFrameId && page.nodes[renamingFrameId]) {
+    const fn = page.nodes[renamingFrameId];
+    const wm = getWorldMatrix(page, fn.id);
+    const topLeft = applyMatrix(wm, { x: 0, y: 0 });
+    const sp = worldToScreen(topLeft.x, topLeft.y, page.camera);
+    frameRenameStyle = {
+      left: Math.round(sp.x),
+      top: Math.round(sp.y - 20),
+    };
+  }
+
+  return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
@@ -431,7 +484,30 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
       }
     };
     el.addEventListener('wheel', onWheel, { passive: false });
-    return () => {
+    const commitFrameRename = () => {
+    if (!renamingFrameId) return;
+    const trimmed = frameNameDraft.trim();
+    if (trimmed) {
+      store.updateNodes([renamingFrameId], (n) => {
+        n.name = trimmed;
+      });
+    }
+    setRenamingFrameId(null);
+  };
+
+  let frameRenameStyle: React.CSSProperties | null = null;
+  if (renamingFrameId && page.nodes[renamingFrameId]) {
+    const fn = page.nodes[renamingFrameId];
+    const wm = getWorldMatrix(page, fn.id);
+    const topLeft = applyMatrix(wm, { x: 0, y: 0 });
+    const sp = worldToScreen(topLeft.x, topLeft.y, page.camera);
+    frameRenameStyle = {
+      left: Math.round(sp.x),
+      top: Math.round(sp.y - 20),
+    };
+  }
+
+  return () => {
       el.removeEventListener('wheel', onWheel);
       if (wheelRafRef.current !== null) {
         window.cancelAnimationFrame(wheelRafRef.current);
@@ -512,9 +588,37 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
     updateAltMeasure,
     onSampledColor,
   };
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => runPointerDown(pointerCtx, e);
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button === 0 && store.state.activeTool === 'select' && !store.state.editingTextId) {
+      const screenPt = getLocalScreenPt(e.clientX, e.clientY);
+      const page = store.getActivePage();
+      const worldPt = screenToWorld(screenPt.x, screenPt.y, page.camera);
+      const labelHitId = hitTestFrameLabel(page, worldPt, page.camera.zoom);
+      frameLabelDownRef.current = labelHitId
+        ? { id: labelHitId, x: e.clientX, y: e.clientY }
+        : null;
+    } else {
+      frameLabelDownRef.current = null;
+    }
+    runPointerDown(pointerCtx, e);
+  };
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => runPointerMove(pointerCtx, e);
-  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => runPointerUp(pointerCtx, e);
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const down = frameLabelDownRef.current;
+    frameLabelDownRef.current = null;
+    runPointerUp(pointerCtx, e);
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 4) {
+      const node = store.getActivePage().nodes[down.id];
+      if (node) {
+        setRenamingFrameId(down.id);
+        setFrameNameDraft(node.name);
+        window.requestAnimationFrame(() => {
+          frameLabelInputRef.current?.focus();
+          frameLabelInputRef.current?.select();
+        });
+      }
+    }
+  };
   const handleDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const screenPt = getLocalScreenPt(e.clientX, e.clientY);
     const page = store.getActivePage();
@@ -579,7 +683,10 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   const [ctxBarW, setCtxBarW] = useState(208);
 
   let floatBarPos: { centerX: number; top: number } | null = null;
-  if (selBounds && !store.state.editingTextId && dragRef.current.kind === 'none') {
+  const isShowingBarDragState =
+    dragRef.current.kind === 'none' ||
+    (dragRef.current.kind === 'move' && !dragRef.current.moved);
+  if (selBounds && !store.state.editingTextId && isShowingBarDragState) {
     const topCenter = worldToScreen(selBounds.x + selBounds.width / 2, selBounds.y, page.camera);
     floatBarPos = {
       centerX: Math.round(topCenter.x),
@@ -638,6 +745,29 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
 
   const isBrushActive = store.state.activeTool === 'brush' || store.state.activeTool === 'eraser';
 
+  const commitFrameRename = () => {
+    if (!renamingFrameId) return;
+    const trimmed = frameNameDraft.trim();
+    if (trimmed) {
+      store.updateNodes([renamingFrameId], (n) => {
+        n.name = trimmed;
+      });
+    }
+    setRenamingFrameId(null);
+  };
+
+  let frameRenameStyle: React.CSSProperties | null = null;
+  if (renamingFrameId && page.nodes[renamingFrameId]) {
+    const fn = page.nodes[renamingFrameId];
+    const wm = getWorldMatrix(page, fn.id);
+    const topLeft = applyMatrix(wm, { x: 0, y: 0 });
+    const sp = worldToScreen(topLeft.x, topLeft.y, page.camera);
+    frameRenameStyle = {
+      left: Math.round(sp.x),
+      top: Math.round(sp.y - 20),
+    };
+  }
+
   return (
     <div
       ref={containerRef}
@@ -653,6 +783,10 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
       onDrop={handleDrop}
       onContextMenu={(e) => {
         e.preventDefault();
+        if (store.state.activeTool === 'brush' || store.state.activeTool === 'eraser') {
+          setRadialBrushMenu({ x: e.clientX, y: e.clientY });
+          return;
+        }
         const sp = getLocalScreenPt(e.clientX, e.clientY);
         const wp = screenToWorld(sp.x, sp.y, store.getActivePage().camera);
         onContextMenu(e, wp);
@@ -664,7 +798,30 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
       {/* Live on-canvas Virtual Agent Cursor (Computer-Use style) */}
       {agentCursor?.visible && (() => {
         const sp = worldToScreen(agentCursor.x, agentCursor.y, page.camera);
-        return (
+        const commitFrameRename = () => {
+    if (!renamingFrameId) return;
+    const trimmed = frameNameDraft.trim();
+    if (trimmed) {
+      store.updateNodes([renamingFrameId], (n) => {
+        n.name = trimmed;
+      });
+    }
+    setRenamingFrameId(null);
+  };
+
+  let frameRenameStyle: React.CSSProperties | null = null;
+  if (renamingFrameId && page.nodes[renamingFrameId]) {
+    const fn = page.nodes[renamingFrameId];
+    const wm = getWorldMatrix(page, fn.id);
+    const topLeft = applyMatrix(wm, { x: 0, y: 0 });
+    const sp = worldToScreen(topLeft.x, topLeft.y, page.camera);
+    frameRenameStyle = {
+      left: Math.round(sp.x),
+      top: Math.round(sp.y - 20),
+    };
+  }
+
+  return (
           <div
             style={{
               transform: `translate3d(${sp.x}px, ${sp.y}px, 0)`,
@@ -724,6 +881,29 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
             colorMap={activeColorMap}
           />
         </div>
+      )}
+
+      {/* In-Place Frame Name Editor */}
+      {renamingFrameId && frameRenameStyle && (
+        <input
+          ref={frameLabelInputRef}
+          value={frameNameDraft}
+          onChange={(e) => setFrameNameDraft(e.target.value)}
+          onBlur={commitFrameRename}
+          onPointerDown={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commitFrameRename();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              setRenamingFrameId(null);
+            }
+            e.stopPropagation();
+          }}
+          style={frameRenameStyle}
+          className="absolute z-30 h-[18px] min-w-[72px] max-w-[220px] px-1 rounded-[0.25em] bg-[var(--bg-panel)] border border-[var(--accent)] text-[11px] font-medium text-[var(--text-primary)] outline-none shadow-xs"
+        />
       )}
 
       {/* In-Place Text Editor (flex-aligned vertically inside exact textbox bounds) */}
@@ -857,7 +1037,9 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
         <div className="absolute bottom-[5.5rem] inset-x-0 z-20 flex justify-center pointer-events-none px-3">
           <div
             onPointerDown={(e) => e.stopPropagation()}
-            className="pointer-events-auto flex items-center gap-3.5 h-11 px-4 rounded-full bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)]"
+            className={`pointer-events-auto flex items-center gap-3.5 h-11 ${
+              store.state.activeTool === 'brush' ? 'pl-2.5 pr-4' : 'px-4'
+            } rounded-full bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)]`}
           >
             {store.state.activeTool === 'brush' && (
               <>
@@ -924,6 +1106,14 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
             />
           </div>
         </div>
+      )}
+      {radialBrushMenu && (
+        <RadialBrushMenu
+          x={radialBrushMenu.x}
+          y={radialBrushMenu.y}
+          store={store}
+          onClose={() => setRadialBrushMenu(null)}
+        />
       )}
     </div>
   );
