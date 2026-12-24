@@ -414,6 +414,7 @@ export interface TabOption<T extends string | number> {
   icon?: React.ReactNode;
   title?: string;
   disabled?: boolean;
+  testId?: string;
 }
 
 export function DraggableTabs<T extends string | number>({
@@ -522,6 +523,7 @@ export function DraggableTabs<T extends string | number>({
               key={String(opt.value)}
               type="button"
               data-tab-idx={idx}
+              data-testid={opt.testId}
               title={opt.title}
               disabled={opt.disabled}
               onClick={() => !opt.disabled && onChange(opt.value)}
@@ -572,6 +574,7 @@ export function DraggableTabs<T extends string | number>({
             key={String(opt.value)}
             type="button"
             data-tab-idx={idx}
+            data-testid={opt.testId}
             title={opt.title}
             disabled={opt.disabled}
             onClick={() => !opt.disabled && onChange(opt.value)}

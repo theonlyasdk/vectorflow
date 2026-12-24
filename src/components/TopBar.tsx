@@ -155,6 +155,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <div className="relative">
             <button
               type="button"
+              data-testid="main-menu"
               title="Main Menu"
               aria-label="Main Menu"
               onPointerDown={(e) => {
@@ -199,12 +200,13 @@ export const TopBar: React.FC<TopBarProps> = ({
                     <MenuSubRow
                       icon={<IconFolderOpen />}
                       label="File"
+                      testId="main-menu-file"
                       active={activeSubmenu === 'file'}
                       onClick={() => setActiveSubmenu((s) => (s === 'file' ? null : 'file'))}
                     />
                     {activeSubmenu === 'file' && (
                       <div className="absolute left-[calc(100%+4px)] -top-1.5 w-[17.5rem] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.6667em] py-1.5 z-50">
-                        <MenuRow icon={<IconFolderOpen />} label="Documents..." onClick={() => { setDocumentsOpen(true); closeFileMenu(); }} />
+                        <MenuRow icon={<IconFolderOpen />} label="Documents..." testId="main-menu-documents" onClick={() => { setDocumentsOpen(true); closeFileMenu(); }} />
                         {onSaveCheckpoint && (
                           <MenuRow icon={<IconSave />} label="Save Snapshot..." onClick={() => { onSaveCheckpoint(); closeFileMenu(); }} />
                         )}
@@ -405,6 +407,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           <input
             type="text"
+            data-testid="project-name-input"
             aria-label="Project Name"
             value={store.state.doc.name}
             onChange={(e) => {
@@ -675,6 +678,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           <button
             type="button"
+            data-testid="topbar-export"
             onPointerDown={(e) => {
               if (e.button !== 0) return;
               e.preventDefault();
@@ -708,11 +712,13 @@ const MenuRow: React.FC<{
   label: string;
   shortcut?: string;
   disabled?: boolean;
+  testId?: string;
   onMouseEnter?: () => void;
   onClick: () => void;
-}> = ({ icon, label, shortcut, disabled, onMouseEnter, onClick }) => (
+}> = ({ icon, label, shortcut, disabled, testId, onMouseEnter, onClick }) => (
   <button
     type="button"
+    data-testid={testId}
     disabled={disabled}
     onMouseEnter={onMouseEnter}
     onClick={onClick}
@@ -734,10 +740,12 @@ const MenuSubRow: React.FC<{
   icon: React.ReactNode;
   label: string;
   active: boolean;
+  testId?: string;
   onClick: () => void;
-}> = ({ icon, label, active, onClick }) => (
+}> = ({ icon, label, active, testId, onClick }) => (
   <button
     type="button"
+    data-testid={testId}
     onClick={onClick}
     className={`w-full h-8 pl-2.5 pr-2.5 flex items-center justify-between gap-3 text-[1rem] ${
       active

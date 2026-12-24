@@ -380,6 +380,7 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
     >
       <div
         role="dialog"
+        data-testid="documents-dialog"
         aria-modal="true"
         aria-labelledby="documents-modal-title"
         onPointerDown={(e) => e.stopPropagation()}
@@ -414,7 +415,7 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
           }}
           options={[
             { value: 'gallery', label: 'Documents', icon: <IconFolderOpen /> },
-            { value: 'templates', label: 'Templates', icon: <LayoutTemplate size={15} strokeWidth={1.6} /> },
+            { value: 'templates', label: 'Templates', icon: <LayoutTemplate size={15} strokeWidth={1.6} />, testId: 'documents-tab-templates' },
             { value: 'history', label: 'Snapshots', icon: <History size={15} strokeWidth={1.6} /> },
             { value: 'new', label: 'New Document', icon: <IconFileNew /> },
           ]}
@@ -741,6 +742,7 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
                     <div
                       key={tpl.id}
                       role="button"
+                      data-testid={`template-card-${tpl.id}`}
                       tabIndex={0}
                       onClick={() => handleUseTemplate(tpl)}
                       onContextMenu={(e) => openTemplateMenu(e, tpl)}
@@ -792,6 +794,7 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
                     <div
                       key={tpl.id}
                       role="button"
+                      data-testid={`template-card-${tpl.id}`}
                       tabIndex={0}
                       onClick={() => handleUseTemplate(tpl)}
                       onContextMenu={(e) => openTemplateMenu(e, tpl)}
@@ -847,6 +850,7 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
                       <div
                         key={tpl.id}
                         role="button"
+                        data-testid={`template-card-${tpl.id}`}
                         tabIndex={0}
                         onClick={() => handleUseTemplate(tpl)}
                         onContextMenu={(e) => openTemplateMenu(e, tpl)}

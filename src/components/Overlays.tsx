@@ -838,6 +838,7 @@ export const ExportModal: React.FC<{
       onPointerDown={onClose}
     >
       <div
+        data-testid="export-modal"
         onPointerDown={(e) => e.stopPropagation()}
         className="w-[29.6667rem] max-w-full rounded-[1.25rem] bg-[var(--bg-panel)] bg-clip-padding border border-[var(--border-hairline)] shadow-[var(--shadow-float)] overflow-hidden"
       >
@@ -966,6 +967,7 @@ export const ExportModal: React.FC<{
 
             <button
               type="button"
+              data-testid="export-download"
               disabled={format !== 'json' && !target}
               onClick={handleExport}
               className="w-full h-8 rounded-[0.5em] flex items-center justify-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-[1rem] font-medium disabled:opacity-40 transition-colors"

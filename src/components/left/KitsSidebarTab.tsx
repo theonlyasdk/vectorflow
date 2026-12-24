@@ -282,6 +282,7 @@ export const KitsSidebarTab: React.FC<KitsSidebarTabProps> = ({
             <IconSearch className="text-[var(--text-muted)] mr-1.5" />
             <input
               type="text"
+              data-testid="kits-search"
               value={kitQuery}
               onChange={(e) => setKitQuery(e.target.value)}
               placeholder={isAllKits ? 'Search all kits' : 'Search kit items'}

@@ -484,8 +484,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'layers', label: 'Layers', icon: <IconLayers /> },
-          { value: 'kits', label: 'Kits', icon: <IconM3Kit /> },
+          { value: 'layers', label: 'Layers', icon: <IconLayers />, testId: 'left-tab-layers' },
+          { value: 'kits', label: 'Kits', icon: <IconM3Kit />, testId: 'left-tab-kits' },
         ]}
       />
 

@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
-import { mkdir } from 'node:fs/promises';
+import sharp from 'sharp';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,6 +37,7 @@ await context.addInitScript(() => {
 
 const page = await context.newPage();
 page.setDefaultTimeout(30000);
+const tid = (id) => page.locator(`[data-testid="${id}"]`);
 
 async function settle(ms = 700) {
   await page.evaluate(
@@ -50,53 +52,53 @@ async function settle(ms = 700) {
 
 async function capture(name) {
   const file = path.join(outDir, name);
-  await page.screenshot({ path: file });
-  console.log(`captured docs/screenshots/${name}`);
+  const raw = await page.screenshot();
+  const compressed = await sharp(raw)
+    .png({ compressionLevel: 9, effort: 10, palette: true, quality: 90 })
+    .toBuffer();
+  await writeFile(file, compressed);
+  console.log(`captured docs/screenshots/${name} (${Math.round(compressed.length / 1024)} KB)`);
 }
 
 try {
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Layers' }).waitFor();
-  await page.getByLabel('Project Name').waitFor();
+  await tid('left-tab-layers').waitFor();
+  await tid('project-name-input').waitFor();
   await settle();
 
   // Templates gallery first, before a template is loaded into the workspace.
-  await page.getByRole('button', { name: 'Main Menu' }).click();
-  await page.getByRole('button', { name: 'File', exact: true }).hover();
-  await page.getByRole('button', { name: /Documents/ }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Templates' }).click();
-  await dialog.getByText('Usage & Billing Analytics').waitFor();
+  await tid('main-menu').click();
+  await tid('main-menu-file').hover();
+  await tid('main-menu-documents').click();
+  const dialog = tid('documents-dialog');
+  await dialog.waitFor();
+  await tid('documents-tab-templates').click();
+  await tid('template-card-tpl_builtin_analytics').waitFor();
   await settle(900);
   await capture('templates-gallery.png');
 
   // Load the analytics template used by the remaining README shots; opening a
   // template also zooms the canvas to fit.
-  await dialog
-    .locator('[role="button"]')
-    .filter({ hasText: 'Usage & Billing Analytics' })
-    .first()
-    .click();
+  await tid('template-card-tpl_builtin_analytics').click();
   await dialog.waitFor({ state: 'hidden' });
-  await page.waitForFunction(() =>
-    document
-      .querySelector('input[aria-label="Project Name"]')
-      ?.value.includes('Usage & Billing')
+  await page.waitForFunction(
+    () => Boolean(document.querySelector('[data-testid="project-name-input"]')?.value)
   );
   await settle(900);
   await capture('workspace.png');
 
-  await page.getByRole('button', { name: 'Kits' }).click();
-  await page.waitForFunction(() => document.body.innerText.includes('Filled Button'));
+  await tid('left-tab-kits').click();
+  await tid('kits-search').waitFor();
   await settle();
   await capture('design-kits.png');
 
-  await page.getByRole('button', { name: 'Layers' }).click();
-  await page.getByText('Billing Analytics').first().waitFor();
+  await tid('left-tab-layers').click();
+  await tid('kits-search').waitFor({ state: 'hidden' });
   await settle();
 
-  await page.getByRole('button', { name: 'Export', exact: true }).click();
-  await page.getByRole('button', { name: /Download PNG/ }).waitFor();
+  await tid('topbar-export').click();
+  await tid('export-modal').waitFor();
+  await tid('export-download').waitFor();
   await settle(900);
   await capture('export-modal.png');
 } finally {
