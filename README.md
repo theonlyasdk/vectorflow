@@ -4,6 +4,8 @@ High-performance local vector illustration and UI design workspace with custom k
 
 ## Screenshots
 
+These images are recaptured automatically by the [Screenshots workflow](.github/workflows/screenshots.yml) on every push to `main` that touches the app. To refresh them locally, start the dev server (`npm run dev`) and run `node scripts/capture-screenshots.mjs`.
+
 ### Main Workspace
 ![VectorFlow Main Workspace](docs/screenshots/workspace.png)
 
