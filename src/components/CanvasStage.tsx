@@ -54,6 +54,7 @@ interface CanvasStageProps {
   snapThresholdPx?: number;
   smoothScroll?: boolean;
   smoothZoom?: boolean;
+  zoomStepPercent?: number;
   draggedKitItem: KitItemDefinition | null;
   activeColorMap?: Record<string, string>;
   onDragKitItemEnd: () => void;
@@ -77,6 +78,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   snapThresholdPx = ENGINE_CONSTANTS.SNAP_THRESHOLD_PX,
   smoothScroll = true,
   smoothZoom = true,
+  zoomStepPercent = 50,
   draggedKitItem,
   activeColorMap,
   onDragKitItemEnd,
@@ -437,7 +439,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
         const baseZoom = target.active ? target.zoom : cam.zoom;
         const baseX = target.active ? target.x : cam.x;
         const baseY = target.active ? target.y : cam.y;
-        const factor = Math.exp(-e.deltaY * 0.008);
+        const factor = Math.exp(-e.deltaY * 0.008 * (zoomStepPercent / 50));
         const nextZoom = Math.max(
           ENGINE_CONSTANTS.MIN_ZOOM,
           Math.min(ENGINE_CONSTANTS.MAX_ZOOM, baseZoom * factor)
@@ -515,7 +517,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
         wheelRafRef.current = null;
       }
     };
-  }, [store, smoothScroll, smoothZoom]);
+  }, [store, smoothScroll, smoothZoom, zoomStepPercent]);
 
   // Update cursor and clear measure ruler when switching away from measure tool
   useEffect(() => {
@@ -575,6 +577,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
     store,
     snapToGuides,
     snapThresholdPx,
+    zoomStepPercent,
     mainRef,
     dragRef,
     pointerScreenRef,

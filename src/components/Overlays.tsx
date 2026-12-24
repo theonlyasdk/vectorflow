@@ -13,7 +13,7 @@ import { ShortcutBinding } from '../engine/types';
 import { KitDefinition } from '../engine/kits';
 import { ContextMenuItemDef } from './LeftPanel';
 import { CustomCheckbox, LerpHeightBox, SlidingSegmentedControl } from './Controls';
-import { Button, IconButton, PanelDivider, SearchInput } from './ui';
+import { Button, EmptyState, IconButton, PanelDivider, SearchInput } from './ui';
 import {
   IconClose,
   IconEmptyBox,
@@ -224,13 +224,17 @@ export const CommandPalette: React.FC<{
 
         <LerpHeightBox maxHeight={320}>
           {allItems.length === 0 ? (
-            <div className="py-10 px-4 flex flex-col items-center justify-center text-center">
-              <Search size={30} strokeWidth={2} className="text-[var(--text-muted)] mb-2.5" />
-              <div className="text-[1rem] font-medium text-[var(--text-primary)]">No commands found</div>
-              <Button size="sm" variant="secondary" onClick={() => setQuery('')} className="mt-2.5">
-                Clear search
-              </Button>
-            </div>
+            <EmptyState
+              icon={<Search size={30} strokeWidth={1.6} />}
+              title="No commands found"
+              description="No commands or kit items match your query"
+              action={
+                <Button size="sm" variant="secondary" onClick={() => setQuery('')}>
+                  Clear search
+                </Button>
+              }
+              className="py-10 px-4"
+            />
           ) : (
             <div className="py-1">
               {allItems.map((item, idx) => (
@@ -643,13 +647,17 @@ export const ShortcutsModal: React.FC<{
 
         <LerpHeightBox maxHeight={240}>
           {filtered.length === 0 ? (
-            <div className="py-12 px-4 flex flex-col items-center justify-center text-center">
-              <Search size={30} strokeWidth={2} className="text-[var(--text-muted)] mb-2.5" />
-              <div className="text-[1rem] font-medium">No matching shortcuts</div>
-              <Button size="sm" variant="secondary" onClick={clearFilters} className="mt-2.5">
-                Clear filter
-              </Button>
-            </div>
+            <EmptyState
+              icon={<Search size={30} strokeWidth={1.6} />}
+              title="No matching shortcuts"
+              description="No shortcuts match your current filter"
+              action={
+                <Button size="sm" variant="secondary" onClick={clearFilters}>
+                  Clear filter
+                </Button>
+              }
+              className="py-12 px-4"
+            />
           ) : (
             <div className="divide-y divide-[var(--border-hairline)]">
               {filtered.map((s) => {

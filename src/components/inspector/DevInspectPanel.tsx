@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
+import { Code2 } from 'lucide-react';
 import { DesignStore } from '../../engine/store';
+import { EmptyState } from '../ui';
 import { CodeExportFormat, generateCodeForSelection } from '../../engine/codeGen';
 import {
   ColorStyle,
@@ -50,9 +52,12 @@ export const DevInspectPanel: React.FC<{
 
   if (!primary) {
     return (
-      <div className="p-3 text-[0.875rem] text-[var(--text-muted)]">
-        Select any layer to inspect box metrics, styles, and generated code.
-      </div>
+      <EmptyState
+        icon={<Code2 size={32} strokeWidth={1.5} />}
+        title="No layer selected"
+        description="Select any layer to inspect box metrics, styles, and generated code."
+        className="flex-1"
+      />
     );
   }
 

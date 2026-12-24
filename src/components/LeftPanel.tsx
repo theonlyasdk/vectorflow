@@ -4,6 +4,7 @@ import { DesignStore } from '../engine/store';
 import { NodeType } from '../engine/types';
 import { KitColorToken, KitDefinition, KitItemDefinition } from '../engine/kits';
 import { CustomSelect, DraggableTabs } from './Controls';
+import { EmptyState, PanelSplitter } from './ui';
 import { KitsSidebarTab } from './left/KitsSidebarTab';
 import {
   IconBrush,
@@ -565,15 +566,11 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             className="flex-1 overflow-y-auto py-1.5 panel-scroll"
           >
             {page.rootIds.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center px-5 py-8 text-center">
-                <Layers size={32} strokeWidth={1.5} className="text-[var(--accent)] mb-2.5" />
-                <div className="text-[1.0417rem] font-semibold text-[var(--text-primary)] tracking-[-0.01em]">
-                  No layers yet
-                </div>
-                <div className="text-[0.9583rem] font-normal text-[var(--text-secondary)] mt-1 leading-[1.45] max-w-[15.8333rem]">
-                  Draw on the canvas or drag a component from Kits
-                </div>
-              </div>
+              <EmptyState
+                icon={<Layers size={32} strokeWidth={1.5} />}
+                title="No layers yet"
+                description="Draw on the canvas or drag a component from Kits"
+              />
             ) : (
               [...page.rootIds].reverse().map((id) => renderNodeRow(id, 0))
             )}
@@ -598,12 +595,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
         />
       )}
 
-      {!isOverlay && (
-        <div
-          onPointerDown={handleEdgeResize}
-          className="absolute top-0 right-0 w-1.5 h-full cursor-col-resize hover:bg-[var(--accent)] transition-colors duration-100 z-20"
-        />
-      )}
+      {!isOverlay && <PanelSplitter side="right" onResizeStart={handleEdgeResize} />}
     </aside>
   );
 };

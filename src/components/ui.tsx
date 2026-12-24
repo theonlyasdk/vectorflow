@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { IconSearch } from './Icons';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -173,5 +173,120 @@ export const Slider: React.FC<SliderProps> = ({
         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer m-0"
       />
     </div>
+  );
+};
+
+interface EmptyStateProps {
+  icon: React.ReactNode;
+  title: string;
+  description?: React.ReactNode;
+  action?: React.ReactNode;
+  compact?: boolean;
+  className?: string;
+}
+
+/** Consistent empty-state block with accent icon, bold title, and muted description. */
+export const EmptyState: React.FC<EmptyStateProps> = ({
+  icon,
+  title,
+  description,
+  action,
+  compact = false,
+  className = '',
+}) => (
+  <div
+    className={`flex flex-col items-center justify-center text-center ${
+      compact ? 'px-3 py-4' : 'h-full px-5 py-8'
+    } ${className}`}
+  >
+    <div
+      className={`text-[var(--accent)] flex items-center justify-center shrink-0 ${
+        compact ? 'mb-1.5' : 'mb-2.5'
+      }`}
+    >
+      {icon}
+    </div>
+    <div
+      className={`font-semibold text-[var(--text-primary)] tracking-[-0.01em] ${
+        compact ? 'text-[0.9167rem]' : 'text-[1.0417rem]'
+      }`}
+    >
+      {title}
+    </div>
+    {description && (
+      <div
+        className={`font-normal text-[var(--text-secondary)] leading-[1.45] ${
+          compact ? 'text-[0.8333rem] mt-0.5 max-w-[14.5rem]' : 'text-[0.9583rem] mt-1 max-w-[16rem]'
+        }`}
+      >
+        {description}
+      </div>
+    )}
+    {action && <div className={compact ? 'mt-2' : 'mt-3'}>{action}</div>}
+  </div>
+);
+
+interface PanelSplitterProps {
+  side: 'left' | 'right';
+  onResizeStart: (e: React.PointerEvent<HTMLDivElement>) => void;
+  hoverDelayMs?: number;
+}
+
+/** Vertical panel resize handle that reveals its accent highlight after sustained hover. */
+export const PanelSplitter: React.FC<PanelSplitterProps> = ({
+  side,
+  onResizeStart,
+  hoverDelayMs = 1000,
+}) => {
+  const [revealed, setRevealed] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  const clearHoverTimer = () => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  useEffect(() => () => clearHoverTimer(), []);
+
+  const handlePointerEnter = () => {
+    clearHoverTimer();
+    timerRef.current = window.setTimeout(() => {
+      setRevealed(true);
+      timerRef.current = null;
+    }, hoverDelayMs);
+  };
+
+  const handlePointerLeave = () => {
+    clearHoverTimer();
+    setRevealed(false);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    clearHoverTimer();
+    setDragging(true);
+    const onUp = () => {
+      setDragging(false);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    onResizeStart(e);
+  };
+
+  return (
+    <div
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
+      onPointerDown={handlePointerDown}
+      className={`absolute top-0 ${
+        side === 'left' ? 'left-0' : 'right-0'
+      } w-1.5 h-full cursor-col-resize transition-colors duration-150 z-20 ${
+        revealed || dragging ? 'bg-[var(--accent)]' : 'bg-transparent'
+      }`}
+    />
   );
 };

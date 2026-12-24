@@ -147,6 +147,61 @@ export const LayoutAndTextSection: React.FC<LayoutAndTextProps> = ({
                 )}
               </div>
             </div>
+            {(!primary.autoLayout || primary.autoLayout.mode === 'none') && primary.children.length > 0 && (
+              <div className="space-y-1 pt-0.5">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[0.8333rem] text-[var(--text-muted)]">
+                    Child Resize
+                  </span>
+                  <span className="text-[0.75rem] text-[var(--text-muted)]">
+                    Apply to {primary.children.length} items
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-1">
+                  <button
+                    type="button"
+                    title="Keep item sizes fixed and space them evenly horizontally when resizing"
+                    onClick={() => {
+                      const childIds = primary.children;
+                      store.updateNodes(childIds, (child) => {
+                        const prev = child.constraints || { horizontal: 'left', vertical: 'top' };
+                        child.constraints = { ...prev, horizontal: 'distribute' };
+                      });
+                    }}
+                    className="h-6.5 px-1.5 rounded-[0.3333em] bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.7917rem] text-[var(--text-primary)] truncate"
+                  >
+                    <span className="[text-box:trim-both_cap_alphabetic]">Space H</span>
+                  </button>
+                  <button
+                    type="button"
+                    title="Keep item sizes fixed and space them evenly vertically when resizing"
+                    onClick={() => {
+                      const childIds = primary.children;
+                      store.updateNodes(childIds, (child) => {
+                        const prev = child.constraints || { horizontal: 'left', vertical: 'top' };
+                        child.constraints = { ...prev, vertical: 'distribute' };
+                      });
+                    }}
+                    className="h-6.5 px-1.5 rounded-[0.3333em] bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.7917rem] text-[var(--text-primary)] truncate"
+                  >
+                    <span className="[text-box:trim-both_cap_alphabetic]">Space V</span>
+                  </button>
+                  <button
+                    type="button"
+                    title="Scale child items proportionally with container"
+                    onClick={() => {
+                      const childIds = primary.children;
+                      store.updateNodes(childIds, (child) => {
+                        child.constraints = { horizontal: 'scale', vertical: 'scale' };
+                      });
+                    }}
+                    className="h-6.5 px-1.5 rounded-[0.3333em] bg-[var(--bg-input)] border border-[var(--border-hairline)] hover:border-[var(--accent)] text-[0.7917rem] text-[var(--text-primary)] truncate"
+                  >
+                    <span className="[text-box:trim-both_cap_alphabetic]">Scale All</span>
+                  </button>
+                </div>
+              </div>
+            )}
             {primary.autoLayout && primary.autoLayout.mode !== 'none' && (() => {
               const al = primary.autoLayout;
               const isRow = al.mode === 'horizontal';

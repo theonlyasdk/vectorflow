@@ -181,7 +181,7 @@ export function buildHtmlDocument(
             : 'center';
       decls.push(`justify-content: ${justify};`);
       decls.push(`align-items: ${align};`);
-      if (al.gap > 0 && al.primaryAlign !== 'space-between') decls.push(`gap: ${al.gap}px;`);
+      if (al.gap > 0 && al.primaryAlign !== 'space-between' && al.primaryAlign !== 'space-around' && al.primaryAlign !== 'space-evenly') decls.push(`gap: ${al.gap}px;`);
       if (al.paddingTop || al.paddingRight || al.paddingBottom || al.paddingLeft) {
         decls.push(
           `padding: ${al.paddingTop}px ${al.paddingRight}px ${al.paddingBottom}px ${al.paddingLeft}px;`

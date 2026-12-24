@@ -570,13 +570,13 @@ export const TopBar: React.FC<TopBarProps> = ({
                       icon={<IconZoomIn />}
                       label="Zoom In"
                       shortcut={keyFor('view.zoomIn')}
-                      onClick={() => zoomToPercent(store.getTargetCamera().zoom * 1.5)}
+                      onClick={() => zoomToPercent(store.getTargetCamera().zoom * (1 + prefs.zoomStepPercent / 100))}
                     />
                     <MenuRow
                       icon={<IconZoomOut />}
                       label="Zoom Out"
                       shortcut={keyFor('view.zoomOut')}
-                      onClick={() => zoomToPercent(store.getTargetCamera().zoom / 1.5)}
+                      onClick={() => zoomToPercent(store.getTargetCamera().zoom / (1 + prefs.zoomStepPercent / 100))}
                     />
                   </div>
                   <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />

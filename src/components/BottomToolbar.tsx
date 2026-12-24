@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   ChevronDown,
@@ -20,10 +20,12 @@ import {
   Square,
   Star,
   Type,
+  X,
 } from 'lucide-react';
 import { DesignStore } from '../engine/store';
 import { FRAME_PRESETS, ShortcutBinding, ToolType } from '../engine/types';
 import { formatShortcutDisplay } from '../engine/shortcuts';
+import { EmptyState } from './ui';
 
 interface BottomToolbarProps {
   store: DesignStore;
@@ -109,9 +111,11 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
   const [lastShape, setLastShape] = useState<ToolType>('rect');
   const [pillStyle, setPillStyle] = useState<{ left: number; width: number } | null>(null);
   const [dragPillLeft, setDragPillLeft] = useState<number | null>(null);
+  const [frameSearch, setFrameSearch] = useState('');
 
   const rootRef = useRef<HTMLDivElement>(null);
   const btnRefs = useRef<Map<PillSlot, HTMLButtonElement>>(new Map());
+  const frameSearchRef = useRef<HTMLInputElement>(null);
   const timerRef = useRef<number | null>(null);
   const dragRef = useRef<{
     active: boolean;
@@ -206,6 +210,34 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
   }, [openMenu]);
 
   useEffect(() => () => { if (timerRef.current) window.clearTimeout(timerRef.current); }, []);
+
+  useEffect(() => {
+    if (openMenu === 'frame') {
+      const id = window.requestAnimationFrame(() => frameSearchRef.current?.focus());
+      return () => window.cancelAnimationFrame(id);
+    }
+    setFrameSearch('');
+  }, [openMenu]);
+
+  const sortedFramePresets = useMemo(
+    () =>
+      [...FRAME_PRESETS].sort(
+        (a, b) => a.width * a.height - b.width * b.height || a.width - b.width || a.height - b.height
+      ),
+    []
+  );
+
+  const filteredFramePresets = useMemo(() => {
+    const q = frameSearch.trim().toLowerCase();
+    if (!q) return sortedFramePresets;
+    return sortedFramePresets.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        `${p.width}x${p.height}`.includes(q) ||
+        `${p.width}×${p.height}`.includes(q)
+    );
+  }, [frameSearch, sortedFramePresets]);
 
   const getKey = (id?: string) => {
     if (!id) return '';
@@ -401,6 +433,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
 
           {visibleMenu === 'select' && (
             <div
+              data-toolbar-menu="true"
               className={`absolute bottom-[calc(100%+12px)] left-0 w-48 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.8333em] py-1.5 z-40 ${
                 isClosing ? 'menu-closing' : 'menu-open'
               }`}
@@ -460,28 +493,78 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
 
           {visibleMenu === 'frame' && (
             <div
-              className={`absolute bottom-[calc(100%+12px)] left-0 w-56 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.8333em] py-1.5 z-40 ${
+              data-toolbar-menu="true"
+              className={`absolute bottom-[calc(100%+12px)] left-0 w-60 max-h-[min(26rem,calc(100dvh-6.5rem))] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.8333em] flex flex-col overflow-hidden z-40 ${
                 isClosing ? 'menu-closing' : 'menu-open'
               }`}
             >
-              {FRAME_PRESETS.map((p) => (
-                <button
-                  key={p.name}
-                  type="button"
-                  onClick={() => insertPresetFrame(p.name, p.width, p.height)}
-                  className="w-full h-8 pl-2.5 pr-3 flex items-center justify-between gap-2 text-[1rem] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white text-[var(--text-primary)]"
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <Frame {...MENU_ICON_PROPS} className="text-[var(--text-secondary)] shrink-0" />
-                    <span className="min-w-0 truncate py-1 [text-box:trim-both_cap_alphabetic]">
-                      {p.name}
-                    </span>
-                  </span>
-                  <span className="font-mono-num text-[0.875rem] text-[var(--text-muted)] shrink-0 [text-box:trim-both_cap_alphabetic]">
-                    {p.width}×{p.height}
-                  </span>
-                </button>
-              ))}
+              <div className="flex-1 min-h-0 overflow-y-auto panel-scroll py-1.5">
+                {filteredFramePresets.length === 0 ? (
+                  <EmptyState
+                    compact
+                    icon={<Frame size={22} strokeWidth={1.5} />}
+                    title="No matching presets"
+                    description="Try a device name or size"
+                    className="py-5 px-3"
+                  />
+                ) : (
+                  filteredFramePresets.map((p) => (
+                    <button
+                      key={p.name}
+                      type="button"
+                      onClick={() => insertPresetFrame(p.name, p.width, p.height)}
+                      className="w-full h-8 pl-2.5 pr-3 flex items-center justify-between gap-2 text-[1rem] hover:bg-[var(--bg-hover)] active:bg-[var(--accent)] active:text-white active:[&_*]:!text-white text-[var(--text-primary)]"
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Frame {...MENU_ICON_PROPS} className="text-[var(--text-secondary)] shrink-0" />
+                        <span className="min-w-0 truncate py-1 [text-box:trim-both_cap_alphabetic]">
+                          {p.name}
+                        </span>
+                      </span>
+                      <span className="font-mono-num text-[0.875rem] text-[var(--text-muted)] shrink-0 [text-box:trim-both_cap_alphabetic]">
+                        {p.width}×{p.height}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+              <div className="p-1.5 border-t border-[var(--border-hairline)] bg-[var(--bg-panel)] shrink-0">
+                <div className="flex items-center h-7 px-2 rounded-[0.4167em] bg-[var(--bg-input)] border border-[var(--border-hairline)] focus-within:border-[var(--accent)]">
+                  <Search size={13} strokeWidth={1.85} className="text-[var(--text-muted)] mr-1.5 shrink-0" />
+                  <input
+                    ref={frameSearchRef}
+                    type="text"
+                    value={frameSearch}
+                    onChange={(e) => setFrameSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        closeMenu();
+                      } else if (e.key === 'Enter' && filteredFramePresets.length > 0) {
+                        e.preventDefault();
+                        const first = filteredFramePresets[0];
+                        insertPresetFrame(first.name, first.width, first.height);
+                      }
+                    }}
+                    placeholder="Search frame presets..."
+                    className="w-full min-w-0 bg-transparent outline-none text-[0.9167rem] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] select-text"
+                  />
+                  {frameSearch && (
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      onClick={() => {
+                        setFrameSearch('');
+                        frameSearchRef.current?.focus();
+                      }}
+                      className="ml-1 w-4 h-4 rounded-full flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] shrink-0"
+                    >
+                      <X size={11} strokeWidth={2} />
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -515,6 +598,7 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
 
           {visibleMenu === 'shape' && (
             <div
+              data-toolbar-menu="true"
               className={`absolute bottom-[calc(100%+12px)] left-0 w-48 bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.8333em] py-1.5 z-40 ${
                 isClosing ? 'menu-closing' : 'menu-open'
               }`}

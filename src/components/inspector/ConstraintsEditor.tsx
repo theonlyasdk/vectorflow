@@ -33,6 +33,7 @@ const H_CONSTRAINTS: { value: HorizontalConstraint; label: string }[] = [
   { value: 'right', label: 'Right' },
   { value: 'left-right', label: 'Left & Right' },
   { value: 'center', label: 'Center' },
+  { value: 'distribute', label: 'Space Evenly' },
   { value: 'scale', label: 'Scale' },
 ];
 
@@ -41,6 +42,7 @@ const V_CONSTRAINTS: { value: VerticalConstraint; label: string }[] = [
   { value: 'bottom', label: 'Bottom' },
   { value: 'top-bottom', label: 'Top & Bottom' },
   { value: 'center', label: 'Center' },
+  { value: 'distribute', label: 'Space Evenly' },
   { value: 'scale', label: 'Scale' },
 ];
 

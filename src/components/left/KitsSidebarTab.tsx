@@ -12,7 +12,7 @@ import {
   KitItemDefinition,
 } from '../../engine/kits';
 import { ColorPickerPopover, CustomSelect } from '../Controls';
-import { Button } from '../ui';
+import { Button, EmptyState } from '../ui';
 import { KitItemThumbnail, renderKitItemToCanvas } from '../KitPreview';
 import type { ContextMenuItemDef } from '../LeftPanel';
 import {
@@ -294,13 +294,17 @@ export const KitsSidebarTab: React.FC<KitsSidebarTabProps> = ({
 
         <div className="flex-1 overflow-y-auto panel-scroll">
           {filteredEntries.length === 0 ? (
-            <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
-              <Search size={30} strokeWidth={2} className="text-[var(--text-muted)] mb-2.5" />
-              <div className="text-[1rem] font-medium text-[var(--text-primary)]">No matching items</div>
-              <Button size="sm" variant="secondary" onClick={() => setKitQuery('')} className="mt-2.5">
-                Clear filter
-              </Button>
-            </div>
+            <EmptyState
+              icon={<Search size={30} strokeWidth={1.6} />}
+              title="No matching items"
+              description="Try another keyword or clear your filter"
+              action={
+                <Button size="sm" variant="secondary" onClick={() => setKitQuery('')}>
+                  Clear filter
+                </Button>
+              }
+              className="px-4 py-10"
+            />
           ) : (
             <div className="p-2 grid grid-cols-1 gap-2">
               {filteredEntries.map(({ kit, item, colorMap }) => (

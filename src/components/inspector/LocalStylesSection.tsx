@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
+import { Palette, Type, Variable } from 'lucide-react';
 import { DesignStore } from '../../engine/store';
+import { EmptyState } from '../ui';
 import { CodeExportFormat, generateCodeForSelection } from '../../engine/codeGen';
 import {
   ColorStyle,
@@ -66,7 +68,13 @@ export const LocalStylesSection: React.FC<{ store: DesignStore }> = ({ store }) 
         </div>
 
         {colorStyles.length === 0 ? (
-          <div className="text-[0.9167rem] text-[var(--text-muted)] py-1">No color styles yet.</div>
+          <EmptyState
+            compact
+            icon={<Palette size={22} strokeWidth={1.5} />}
+            title="No color styles yet"
+            description="Create reusable light and dark fills"
+            className="py-3 px-2"
+          />
         ) : (
           <div className="space-y-0.5">
             {colorStyles.map((cs: ColorStyle) => {
@@ -173,7 +181,13 @@ export const LocalStylesSection: React.FC<{ store: DesignStore }> = ({ store }) 
         </div>
 
         {textStyles.length === 0 ? (
-          <div className="text-[0.9167rem] text-[var(--text-muted)] py-1">No text styles yet.</div>
+          <EmptyState
+            compact
+            icon={<Type size={22} strokeWidth={1.5} />}
+            title="No text styles yet"
+            description="Save typography presets for reuse"
+            className="py-3 px-2"
+          />
         ) : (
           <div className="space-y-0.5">
             {textStyles.map((ts: TextStyle) => {
@@ -287,7 +301,13 @@ export const LocalStylesSection: React.FC<{ store: DesignStore }> = ({ store }) 
         </div>
 
         {variables.length === 0 ? (
-          <div className="text-[0.9167rem] text-[var(--text-muted)] py-1">No variables yet.</div>
+          <EmptyState
+            compact
+            icon={<Variable size={22} strokeWidth={1.5} />}
+            title="No variables yet"
+            description="Add tokens for reusable numbers or colors"
+            className="py-3 px-2"
+          />
         ) : (
           <div className="space-y-0.5">
             {variables.map((v: DesignVariable) => {

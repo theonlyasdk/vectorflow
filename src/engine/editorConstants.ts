@@ -34,5 +34,7 @@ export const AL_ALIGN_OPTIONS = [
   { value: 'start', label: 'Start' },
   { value: 'center', label: 'Center' },
   { value: 'end', label: 'End' },
-  { value: 'space-between', label: 'Space' },
+  { value: 'space-between', label: 'Space Between' },
+  { value: 'space-around', label: 'Space Around' },
+  { value: 'space-evenly', label: 'Space Evenly' },
 ];

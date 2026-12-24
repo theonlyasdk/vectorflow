@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Smile } from 'lucide-react';
 import { ColorPickerPopover } from './Controls';
+import { EmptyState } from './ui';
 import { IconClose, IconSearch } from './Icons';
 
 export interface IconifyDragPayload {
@@ -468,9 +470,15 @@ export const IconifyModal: React.FC<{
             </div>
           </div>
         ) : visibleIcons.length === 0 ? (
-          <div className="h-full flex items-center justify-center text-[0.9583rem] text-[var(--text-muted)]">
-            No icons found{query ? ` for "${query}"` : ''}
-          </div>
+          <EmptyState
+            icon={<Smile size={32} strokeWidth={1.5} />}
+            title="No icons found"
+            description={
+              query
+                ? `No icons matched "${query}". Try a different keyword.`
+                : 'No icons available in this collection.'
+            }
+          />
         ) : (
           <>
             <div className={`grid ${gridColsClass} gap-1.5`}>

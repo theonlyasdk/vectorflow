@@ -168,7 +168,7 @@ interface AutoLayoutConfig {
   paddingRight: number;
   paddingBottom: number;
   paddingLeft: number;
-  primaryAlign: "start" | "center" | "end" | "space-between";
+  primaryAlign: "start" | "center" | "end" | "space-between" | "space-around" | "space-evenly";
   counterAlign: "start" | "center" | "end";
 }`;
 

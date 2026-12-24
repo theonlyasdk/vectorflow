@@ -178,6 +178,8 @@ function tailwindAutoLayoutClasses(al: AutoLayoutConfig): string[] {
     center: 'justify-center',
     end: 'justify-end',
     'space-between': 'justify-between',
+    'space-around': 'justify-around',
+    'space-evenly': 'justify-evenly',
   } as const;
   classes.push(justifyMap[al.primaryAlign]);
 
@@ -191,7 +193,7 @@ function tailwindAutoLayoutClasses(al: AutoLayoutConfig): string[] {
   if (al.wrap && al.counterGap !== undefined && al.counterGap !== al.gap) {
     classes.push(`gap-x-[${al.mode === 'horizontal' ? al.gap : al.counterGap}px]`);
     classes.push(`gap-y-[${al.mode === 'horizontal' ? al.counterGap : al.gap}px]`);
-  } else if (al.gap > 0 && al.primaryAlign !== 'space-between') {
+  } else if (al.gap > 0 && al.primaryAlign !== 'space-between' && al.primaryAlign !== 'space-around' && al.primaryAlign !== 'space-evenly') {
     classes.push(`gap-[${al.gap}px]`);
   }
 
@@ -223,6 +225,9 @@ function tailwindConstraintClasses(node: SceneNode, parent: SceneNode): string[]
     classes.push(`left-[${Math.round(node.x)}px]`, `right-[${right}px]`);
   } else if (c.horizontal === 'center') {
     classes.push('left-1/2', '-translate-x-1/2');
+  } else if (c.horizontal === 'distribute') {
+    const pct = Number((((node.x + node.width / 2) / Math.max(1, parent.width)) * 100).toFixed(2));
+    classes.push(`left-[${pct}%]`, '-translate-x-1/2');
   } else {
     classes.push(`left-[${Math.round(node.x)}px]`);
   }
@@ -233,6 +238,9 @@ function tailwindConstraintClasses(node: SceneNode, parent: SceneNode): string[]
     classes.push(`top-[${Math.round(node.y)}px]`, `bottom-[${bottom}px]`);
   } else if (c.vertical === 'center') {
     classes.push('top-1/2', '-translate-y-1/2');
+  } else if (c.vertical === 'distribute') {
+    const pct = Number((((node.y + node.height / 2) / Math.max(1, parent.height)) * 100).toFixed(2));
+    classes.push(`top-[${pct}%]`, '-translate-y-1/2');
   } else {
     classes.push(`top-[${Math.round(node.y)}px]`);
   }
@@ -464,6 +472,9 @@ function buildCssOutput(
         decls.push(`right: ${right}px;`);
       } else if (c.horizontal === 'center') {
         decls.push('left: 50%;');
+      } else if (c.horizontal === 'distribute') {
+        const pct = Number((((node.x + node.width / 2) / Math.max(1, parent.width)) * 100).toFixed(2));
+        decls.push(`left: calc(${pct}% - ${Math.round(node.width / 2)}px);`);
       } else {
         decls.push(`left: ${Math.round(node.x)}px;`);
       }
@@ -473,6 +484,9 @@ function buildCssOutput(
         decls.push(`bottom: ${bottom}px;`);
       } else if (c.vertical === 'center') {
         decls.push('top: 50%;');
+      } else if (c.vertical === 'distribute') {
+        const pct = Number((((node.y + node.height / 2) / Math.max(1, parent.height)) * 100).toFixed(2));
+        decls.push(`top: calc(${pct}% - ${Math.round(node.height / 2)}px);`);
       } else {
         decls.push(`top: ${Math.round(node.y)}px;`);
       }

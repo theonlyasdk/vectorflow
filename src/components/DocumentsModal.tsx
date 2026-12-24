@@ -30,7 +30,7 @@ import {
   TemplateEntry,
 } from '../engine/templates';
 import { DraggableTabs, SlidingSegmentedControl } from './Controls';
-import { Button, IconButton, PanelDivider, SearchInput } from './ui';
+import { Button, EmptyState, IconButton, PanelDivider, SearchInput } from './ui';
 import {
   IconClose,
   IconFileNew,
@@ -486,32 +486,25 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
             <div className="flex-1 min-h-0 overflow-y-auto panel-scroll">
               {mode === 'gallery' ? (
                 filteredEntries.length === 0 ? (
-                  <div className="h-full min-h-[18rem] flex flex-col items-center justify-center text-center px-6 py-10">
-                    {query.trim() ? (
-                      <>
-                        <Search size={36} strokeWidth={2} className="text-[var(--text-muted)] mb-3" />
-                        <div className="text-[1.0667rem] font-medium text-[var(--text-primary)]">
-                          No matching documents
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => setQuery('')}
-                          className="mt-3"
-                        >
+                  query.trim() ? (
+                    <EmptyState
+                      icon={<Search size={34} strokeWidth={1.6} />}
+                      title="No matching documents"
+                      description="Try another document name or clear your search filter"
+                      action={
+                        <Button size="sm" variant="secondary" onClick={() => setQuery('')}>
                           Clear search
                         </Button>
-                      </>
-                    ) : (
-                      <>
-                        <FolderOpen size={40} strokeWidth={1.85} className="text-[var(--text-muted)] mb-3" />
-                        <div className="text-[1.0667rem] font-medium text-[var(--text-primary)]">
-                          No saved documents yet
-                        </div>
-                        <p className="text-[0.9167rem] text-[var(--text-secondary)] mt-1 max-w-sm">
-                          Save your active workspace to local storage, pick a template, or create a blank document.
-                        </p>
-                        <div className="flex items-center gap-2 mt-4">
+                      }
+                      className="min-h-[18rem] px-6 py-10"
+                    />
+                  ) : (
+                    <EmptyState
+                      icon={<FolderOpen size={36} strokeWidth={1.5} />}
+                      title="No saved documents yet"
+                      description="Save your active workspace to local storage, pick a template, or create a blank document"
+                      action={
+                        <div className="flex items-center gap-2">
                           <Button size="sm" variant="secondary" icon={<IconSave />} onClick={handleSaveCurrent}>
                             Save Current
                           </Button>
@@ -519,9 +512,10 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
                             New Document
                           </Button>
                         </div>
-                      </>
-                    )}
-                  </div>
+                      }
+                      className="min-h-[18rem] px-6 py-10"
+                    />
+                  )
                 ) : view === 'large' ? (
                   <div className="p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
                     {filteredEntries.map((entry) => {
@@ -703,20 +697,17 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
                   </div>
                 )
               ) : filteredTemplates.length === 0 ? (
-                <div className="h-full min-h-[18rem] flex flex-col items-center justify-center text-center px-6 py-10">
-                  <Search size={36} strokeWidth={2} className="text-[var(--text-muted)] mb-3" />
-                  <div className="text-[1.0667rem] font-medium text-[var(--text-primary)]">
-                    No matching templates
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setQuery('')}
-                    className="mt-3"
-                  >
-                    Clear search
-                  </Button>
-                </div>
+                <EmptyState
+                  icon={<Search size={34} strokeWidth={1.6} />}
+                  title="No matching templates"
+                  description="Try another search query to find a starter template"
+                  action={
+                    <Button size="sm" variant="secondary" onClick={() => setQuery('')}>
+                      Clear search
+                    </Button>
+                  }
+                  className="min-h-[18rem] px-6 py-10"
+                />
               ) : view === 'large' ? (
                 <div className="p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
                   {filteredTemplates.map((tpl) => (

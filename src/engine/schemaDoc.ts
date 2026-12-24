@@ -260,7 +260,11 @@ function normalizeAutoLayout(raw: unknown): AutoLayoutConfig | undefined {
     paddingBottom: Math.max(0, asNum(a.paddingBottom, 16)),
     paddingLeft: Math.max(0, asNum(a.paddingLeft, 16)),
     primaryAlign:
-      a.primaryAlign === 'center' || a.primaryAlign === 'end' || a.primaryAlign === 'space-between'
+      a.primaryAlign === 'center' ||
+      a.primaryAlign === 'end' ||
+      a.primaryAlign === 'space-between' ||
+      a.primaryAlign === 'space-around' ||
+      a.primaryAlign === 'space-evenly'
         ? a.primaryAlign
         : 'start',
     counterAlign: a.counterAlign === 'center' || a.counterAlign === 'end' ? a.counterAlign : 'start',

@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
+import { MousePointerClick, Play, Zap } from 'lucide-react';
 import { DesignStore } from '../../engine/store';
+import { EmptyState } from '../ui';
 import { CodeExportFormat, generateCodeForSelection } from '../../engine/codeGen';
 import {
   ColorStyle,
@@ -106,9 +108,13 @@ export const PrototypeInspector: React.FC<{
             />
           </div>
         ) : (
-          <div className="text-[0.8333rem] text-[var(--text-muted)]">
-            Add a Frame on this page to preview a prototype flow.
-          </div>
+          <EmptyState
+            compact
+            icon={<Play size={24} strokeWidth={1.5} />}
+            title="No frames on page"
+            description="Add a Frame on this page to preview a prototype flow."
+            className="py-4 px-2"
+          />
         )}
       </div>
 
@@ -143,13 +149,26 @@ export const PrototypeInspector: React.FC<{
         </div>
 
         {!primary ? (
-          <div className="text-[0.8333rem] text-[var(--text-muted)]">
-            Select any layer to attach a click or hover trigger.
-          </div>
+          <EmptyState
+            compact
+            icon={<MousePointerClick size={24} strokeWidth={1.5} />}
+            title="No layer selected"
+            description="Select any layer to attach a click or hover trigger."
+            className="py-4 px-2"
+          />
         ) : interactions.length === 0 ? (
-          <div className="text-[0.8333rem] text-[var(--text-muted)]">
-            No interactions on <span className="text-[var(--text-primary)]">{primary.name}</span>.
-          </div>
+          <EmptyState
+            compact
+            icon={<Zap size={22} strokeWidth={1.5} />}
+            title="No interactions yet"
+            description={
+              <>
+                Click + above to attach a trigger to{' '}
+                <span className="text-[var(--text-primary)]">{primary.name}</span>.
+              </>
+            }
+            className="py-3 px-2"
+          />
         ) : (
           <div className="space-y-2">
             {interactions.map((inter: PrototypeInteraction) => {

@@ -121,6 +121,7 @@ export interface AppPreferences {
   snapToGuides: boolean;
   smoothScroll: boolean;
   smoothZoom: boolean;
+  zoomStepPercent: number;
   snapThresholdPx: number;
   nudgeSmall: number;
   nudgeLarge: number;
@@ -146,6 +147,7 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   snapToGuides: true,
   smoothScroll: true,
   smoothZoom: true,
+  zoomStepPercent: 50,
   snapThresholdPx: 6,
   nudgeSmall: 1,
   nudgeLarge: 10,
@@ -207,6 +209,7 @@ export function loadPreferences(): AppPreferences {
         snapToGuides: typeof p.snapToGuides === 'boolean' ? p.snapToGuides : DEFAULT_PREFERENCES.snapToGuides,
         smoothScroll: typeof p.smoothScroll === 'boolean' ? p.smoothScroll : DEFAULT_PREFERENCES.smoothScroll,
         smoothZoom: typeof p.smoothZoom === 'boolean' ? p.smoothZoom : DEFAULT_PREFERENCES.smoothZoom,
+        zoomStepPercent: clampNum(p.zoomStepPercent, 10, 100, DEFAULT_PREFERENCES.zoomStepPercent),
         snapThresholdPx: clampNum(p.snapThresholdPx, 2, 16, DEFAULT_PREFERENCES.snapThresholdPx),
         nudgeSmall: clampNum(p.nudgeSmall, 1, 5, DEFAULT_PREFERENCES.nudgeSmall),
         nudgeLarge: clampNum(p.nudgeLarge, 4, 25, DEFAULT_PREFERENCES.nudgeLarge),

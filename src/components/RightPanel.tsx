@@ -4,6 +4,7 @@ import { SceneNode } from '../engine/types';
 import { KitColorToken } from '../engine/kits';
 import { DevInspectPanel, LocalStylesSection, PrototypeInspector } from './InspectorTabs';
 import { DraggableTabs } from './Controls';
+import { PanelSplitter } from './ui';
 import { IconExport, IconGrid } from './Icons';
 import { ActivePopover, IconBtn } from './inspector/inspectorShared';
 import { TransformAndComponentSection } from './inspector/TransformAndComponentSection';
@@ -122,12 +123,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         isOverlay ? 'shadow-[var(--shadow-float)]' : ''
       }`}
     >
-      {!isOverlay && (
-        <div
-          onPointerDown={handleEdgeResize}
-          className="absolute top-0 left-0 w-1.5 h-full cursor-col-resize hover:bg-[var(--accent)] transition-colors duration-100 z-20"
-        />
-      )}
+      {!isOverlay && <PanelSplitter side="left" onResizeStart={handleEdgeResize} />}
 
       {/* Top Inspector Mode Tabs: Design | Prototype | Inspect */}
       <DraggableTabs<'design' | 'prototype' | 'inspect'>

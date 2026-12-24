@@ -207,18 +207,42 @@ function inferKitChildConstraints(
   const cy = bp.y + bp.height / 2;
   const isHorizontalDivider = bp.height <= 3 && bp.width >= safeW * 0.4;
   const isTinyIcon = bp.width <= 32 && bp.height <= 32 && bp.type !== 'text';
+  const isCircleOrSquare =
+    bp.type === 'ellipse'
+      ? Math.abs(bp.width - bp.height) <= 2
+      : (bp.type === 'rect' || bp.type === 'polygon' || bp.type === 'star') &&
+        bp.width <= 64 &&
+        Math.abs(bp.width - bp.height) <= 2;
+
+  // Compact multi-item horizontal strip (e.g. swatches / segmented pills / nav items): space evenly without stretching
+  const compactBand = siblings.filter((s) => {
+    if (s.width > 96 || s.width < 12) return false;
+    const yOverlap = Math.min(bp.y + bp.height, s.y + s.height) - Math.max(bp.y, s.y);
+    return yOverlap > 0;
+  });
+  const compactDistinctX = new Set(compactBand.map((s) => Math.round(s.x / 8))).size;
+  const compactMinLeft = compactBand.reduce((m, s) => Math.min(m, s.x), Infinity);
+  const compactMaxRight = compactBand.reduce((m, s) => Math.max(m, s.x + s.width), -Infinity);
+  const inCompactStrip =
+    bp.width <= 96 &&
+    compactDistinctX >= 3 &&
+    compactMinLeft <= 36 &&
+    compactMaxRight >= safeW - 40 &&
+    compactBand.some((s) => s === bp);
 
   let horizontal: HorizontalConstraint = 'left';
-  if (bp.type === 'text' && bp.textAlign === 'center' && Math.abs(cx - safeW / 2) <= 4 && wRatio >= 0.45) {
+  if (inCompactStrip) {
+    horizontal = 'distribute';
+  } else if (bp.type === 'text' && bp.textAlign === 'center' && Math.abs(cx - safeW / 2) <= 4 && wRatio >= 0.45) {
     horizontal = 'left-right';
   } else if (isHorizontalDivider) {
     horizontal = 'left-right';
-  } else if (!isTinyIcon && wRatio >= 0.55 && left <= safeW * 0.35 && right <= safeW * 0.35) {
+  } else if (!isTinyIcon && !isCircleOrSquare && wRatio >= 0.55 && left <= safeW * 0.35 && right <= safeW * 0.35) {
     horizontal = 'left-right';
-  } else if (!isTinyIcon && left <= 28 && right <= 28 && bp.width >= 36) {
+  } else if (!isTinyIcon && !isCircleOrSquare && left <= 28 && right <= 28 && bp.width >= 36) {
     horizontal = 'left-right';
   } else {
-    // Detect horizontal multi-column / segmented peers spanning across the container
+    // Detect horizontal multi-column panels vs compact items
     const minPeerW = Math.max(36, safeW * 0.14);
     const peerBand = siblings.filter((s) => {
       if (s.width < minPeerW) return false;
@@ -231,6 +255,8 @@ function inferKitChildConstraints(
 
     if (
       !isTinyIcon &&
+      !isCircleOrSquare &&
+      bp.type !== 'text' &&
       bp.width >= minPeerW &&
       distinctX >= 2 &&
       minPeerLeft <= 24 &&
@@ -242,21 +268,25 @@ function inferKitChildConstraints(
     } else if (right <= 48 && left > right * 1.5) {
       horizontal = 'right';
     } else if (left > 36 && right > 36) {
-      horizontal = 'scale';
+      // Keep fixed-aspect shapes, small items, and text labels evenly spaced instead of stretching them horizontally
+      horizontal =
+        isCircleOrSquare || isTinyIcon || bp.type === 'text' || bp.type === 'path' || bp.width <= 72
+          ? 'distribute'
+          : 'scale';
     }
   }
 
   let vertical: VerticalConstraint = 'top';
   if (isHorizontalDivider) {
     vertical = top <= safeH / 2 ? 'top' : 'bottom';
-  } else if (!isTinyIcon && hRatio >= 0.65 && top <= 24 && bottom <= 24) {
+  } else if (!isTinyIcon && !isCircleOrSquare && hRatio >= 0.65 && top <= 24 && bottom <= 24) {
     vertical = 'top-bottom';
   } else if (Math.abs(cy - safeH / 2) <= 3 && hRatio < 0.65 && safeH <= 84) {
     vertical = 'center';
   } else if (bottom <= 48 && top > bottom * 1.5 && safeH > 64) {
     vertical = 'bottom';
-  } else if (!isTinyIcon && top > 40 && bottom > 40 && hRatio >= 0.2) {
-    vertical = 'top-bottom';
+  } else if (!isTinyIcon && !isCircleOrSquare && top > 40 && bottom > 40 && hRatio >= 0.2) {
+    vertical = bp.type === 'text' || bp.height <= 48 ? 'distribute' : 'top-bottom';
   }
 
   return { horizontal, vertical };

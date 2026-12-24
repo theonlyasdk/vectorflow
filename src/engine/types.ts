@@ -58,10 +58,10 @@ export type TextDecoration = 'none' | 'underline' | 'strikethrough';
 export type TextCase = 'none' | 'uppercase' | 'lowercase' | 'capitalize';
 export type TextAutoResize = 'auto-width' | 'auto-height' | 'fixed';
 export type AutoLayoutMode = 'none' | 'horizontal' | 'vertical';
-export type AutoLayoutAlign = 'start' | 'center' | 'end' | 'space-between';
+export type AutoLayoutAlign = 'start' | 'center' | 'end' | 'space-between' | 'space-around' | 'space-evenly';
 export type LayoutSizing = 'fixed' | 'hug' | 'fill';
-export type HorizontalConstraint = 'left' | 'right' | 'left-right' | 'center' | 'scale';
-export type VerticalConstraint = 'top' | 'bottom' | 'top-bottom' | 'center' | 'scale';
+export type HorizontalConstraint = 'left' | 'right' | 'left-right' | 'center' | 'scale' | 'distribute';
+export type VerticalConstraint = 'top' | 'bottom' | 'top-bottom' | 'center' | 'scale' | 'distribute';
 export type BooleanOp = 'union' | 'subtract' | 'intersect' | 'exclude';
 
 export type VariableMode = 'light' | 'dark';

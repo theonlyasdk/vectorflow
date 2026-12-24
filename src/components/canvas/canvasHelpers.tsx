@@ -75,6 +75,7 @@ export interface CanvasPointerCtx {
   store: DesignStore;
   snapToGuides: boolean;
   snapThresholdPx: number;
+  zoomStepPercent: number;
   mainRef: React.RefObject<HTMLCanvasElement | null>;
   dragRef: React.MutableRefObject<DragMode>;
   pointerScreenRef: React.MutableRefObject<Point2D | null>;

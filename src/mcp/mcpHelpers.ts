@@ -172,8 +172,8 @@ export const pathPointSchema = z.object({
 });
 
 export const constraintsSchema = z.object({
-  horizontal: z.enum(['left', 'right', 'left-right', 'center', 'scale']),
-  vertical: z.enum(['top', 'bottom', 'top-bottom', 'center', 'scale']),
+  horizontal: z.enum(['left', 'right', 'left-right', 'center', 'scale', 'distribute']),
+  vertical: z.enum(['top', 'bottom', 'top-bottom', 'center', 'scale', 'distribute']),
 });
 
 export const strokeSchema = z.object({
@@ -206,7 +206,7 @@ export const autoLayoutSchema = z.object({
   paddingRight: z.number().default(16),
   paddingBottom: z.number().default(16),
   paddingLeft: z.number().default(16),
-  primaryAlign: z.enum(['start', 'center', 'end', 'space-between']).default('start'),
+  primaryAlign: z.enum(['start', 'center', 'end', 'space-between', 'space-around', 'space-evenly']).default('start'),
   counterAlign: z.enum(['start', 'center', 'end']).default('start'),
   wrap: z.boolean().optional(),
 });

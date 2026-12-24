@@ -351,11 +351,13 @@ export const TransformAndComponentSection: React.FC<TransformSectionProps> = ({
                 }
                 options={[
                   { value: '', label: `Frame Preset (${Math.round(primary.width)}×${Math.round(primary.height)})` },
-                  ...FRAME_PRESETS.map((fp) => ({
-                    value: fp.name,
-                    label: fp.name,
-                    meta: `${fp.width}×${fp.height}`,
-                  })),
+                  ...[...FRAME_PRESETS]
+                    .sort((a, b) => a.width * a.height - b.width * b.height || a.width - b.width || a.height - b.height)
+                    .map((fp) => ({
+                      value: fp.name,
+                      label: fp.name,
+                      meta: `${fp.width}×${fp.height}`,
+                    })),
                 ]}
                 onChange={(name) => {
                   const preset = FRAME_PRESETS.find((fp) => fp.name === name);

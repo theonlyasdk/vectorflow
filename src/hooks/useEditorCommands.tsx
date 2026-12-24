@@ -191,15 +191,15 @@ export function useEditorCommands(opts: {
         case 'view.fitAll': fitAll(); break;
         case 'view.fitSelection': fitSelection(); break;
         case 'view.zoom100': zoomToPercent(1); break;
-        case 'view.zoomIn': zoomToPercent(store.getTargetCamera().zoom * 1.5); break;
-        case 'view.zoomOut': zoomToPercent(store.getTargetCamera().zoom / 1.5); break;
+        case 'view.zoomIn': zoomToPercent(store.getTargetCamera().zoom * (1 + prefs.zoomStepPercent / 100)); break;
+        case 'view.zoomOut': zoomToPercent(store.getTargetCamera().zoom / (1 + prefs.zoomStepPercent / 100)); break;
         case 'view.toggleUI': setPanelsHidden((h) => !h); break;
         case 'view.commandPalette': setCommandOpen((o) => !o); break;
         case 'file.saveJson': saveJson(); break;
         case 'file.export': setExportOpen(true); break;
       }
     },
-    [store, fitAll, fitSelection, zoomToPercent, saveJson, setPanelsHidden, setCommandOpen, setExportOpen]
+    [store, prefs.zoomStepPercent, fitAll, fitSelection, zoomToPercent, saveJson, setPanelsHidden, setCommandOpen, setExportOpen]
   );
 
   const buildCanvasContextMenu = useCallback((): ContextMenuItemDef[] => {

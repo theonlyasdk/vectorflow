@@ -469,6 +469,7 @@ export default function App() {
           snapThresholdPx={prefs.snapThresholdPx}
           smoothScroll={prefs.smoothScroll}
           smoothZoom={prefs.smoothZoom}
+          zoomStepPercent={prefs.zoomStepPercent}
           draggedKitItem={draggedKitItem}
           activeColorMap={activeColorMap}
           onDragKitItemEnd={() => handleDragKitItemStart(null)}

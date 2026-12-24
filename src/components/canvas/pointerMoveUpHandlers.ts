@@ -514,17 +514,41 @@ export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
           const c = descInit.constraints || DEFAULT_CONSTRAINTS;
           const hRes = applyAxisConstraint(c.horizontal, descInit.x, descInit.width, pInitW, parentNow.width);
           const vRes = applyAxisConstraint(c.vertical, descInit.y, descInit.height, pInitH, parentNow.height);
-          desc.x = Math.round(hRes.pos);
-          desc.width = desc.type === 'line' && descInit.width === 0 ? 0 : Math.max(1, Math.round(hRes.size));
-          desc.y = Math.round(vRes.pos);
-          desc.height = desc.type === 'line' && descInit.height === 0 ? 0 : Math.max(1, Math.round(vRes.size));
+          let nextW = desc.type === 'line' && descInit.width === 0 ? 0 : Math.max(1, Math.round(hRes.size));
+          let nextH = desc.type === 'line' && descInit.height === 0 ? 0 : Math.max(1, Math.round(vRes.size));
+          let nextX = Math.round(hRes.pos);
+          let nextY = Math.round(vRes.pos);
+          if (desc.lockAspectRatio && descInit.width > 0 && descInit.height > 0 && (nextW !== descInit.width || nextH !== descInit.height)) {
+            const aspect = descInit.width / descInit.height;
+            const uniform = Math.min(nextW / descInit.width, nextH / descInit.height);
+            const fixedW = Math.max(1, Math.round(descInit.width * uniform));
+            const fixedH = Math.max(1, Math.round(fixedW / aspect));
+            nextX += Math.round((nextW - fixedW) / 2);
+            nextY += Math.round((nextH - fixedH) / 2);
+            nextW = fixedW;
+            nextH = fixedH;
+          }
+          desc.x = nextX;
+          desc.width = nextW;
+          desc.y = nextY;
+          desc.height = nextH;
         } else {
           const sx = parentNow.width / pInitW;
           const sy = parentNow.height / pInitH;
-          desc.x = Math.round(descInit.x * sx);
-          desc.y = Math.round(descInit.y * sy);
-          desc.width = desc.type === 'line' && descInit.width === 0 ? 0 : Math.max(1, Math.round(descInit.width * sx));
-          desc.height = desc.type === 'line' && descInit.height === 0 ? 0 : Math.max(1, Math.round(descInit.height * sy));
+          if (desc.lockAspectRatio && descInit.width > 0 && descInit.height > 0) {
+            const uniform = Math.min(sx, sy);
+            const fixedW = desc.type === 'line' && descInit.width === 0 ? 0 : Math.max(1, Math.round(descInit.width * uniform));
+            const fixedH = desc.type === 'line' && descInit.height === 0 ? 0 : Math.max(1, Math.round(descInit.height * uniform));
+            desc.x = Math.round((descInit.x + descInit.width / 2) * sx - fixedW / 2);
+            desc.y = Math.round((descInit.y + descInit.height / 2) * sy - fixedH / 2);
+            desc.width = fixedW;
+            desc.height = fixedH;
+          } else {
+            desc.x = Math.round(descInit.x * sx);
+            desc.y = Math.round(descInit.y * sy);
+            desc.width = desc.type === 'line' && descInit.width === 0 ? 0 : Math.max(1, Math.round(descInit.width * sx));
+            desc.height = desc.type === 'line' && descInit.height === 0 ? 0 : Math.max(1, Math.round(descInit.height * sy));
+          }
           if (desc.type === 'text' && descInit.fontSize && e.shiftKey) {
             desc.fontSize = Math.max(6, Math.round(descInit.fontSize * Math.min(sx, sy)));
           }

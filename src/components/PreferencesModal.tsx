@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Code2, Info, PenTool, RotateCcw } from 'lucide-react';
-import { IconButton } from './ui';
+import { Code2, Info, PenTool, RotateCcw, Search } from 'lucide-react';
+import { Button, EmptyState, IconButton } from './ui';
 import {
   ACCENT_PRESETS,
   AI_PROVIDER_PRESETS,
@@ -72,7 +72,7 @@ const CATEGORIES: CategoryItem[] = [
     label: 'Canvas & Snap',
     icon: <IconGrid />,
     group: 1,
-    keywords: ['grid', 'pixel', 'snap', 'guides', 'alignment', 'scroll', 'zoom', 'smooth', 'nudge', 'arrow', 'page', 'background'],
+    keywords: ['grid', 'pixel', 'snap', 'guides', 'alignment', 'scroll', 'zoom', 'step', 'smooth', 'nudge', 'arrow', 'page', 'background'],
   },
   {
     id: 'ai',
@@ -295,14 +295,21 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
           <div className="flex-1 min-w-0 overflow-y-auto panel-scroll flex flex-col">
             <div className={`flex-1 flex flex-col ${category === 'about' && !matchingCategories ? '' : 'py-6 space-y-8'}`}>
               {matchingCategories && matchingCategories.length === 0 && (
-                <div className="py-12 px-8 text-center space-y-2">
-                  <div className="text-[1rem] font-medium text-[var(--text-primary)]">
-                    No matching settings
-                  </div>
-                  <div className="text-[0.9167rem] text-[var(--text-muted)]">
-                    No settings matched &ldquo;{searchQuery}&rdquo;. Try another keyword.
-                  </div>
-                </div>
+                <EmptyState
+                  icon={<Search size={30} strokeWidth={1.6} />}
+                  title="No matching settings"
+                  description={
+                    <>
+                      No settings matched &ldquo;{searchQuery}&rdquo;. Try another keyword.
+                    </>
+                  }
+                  action={
+                    <Button size="sm" variant="secondary" onClick={() => setSearchQuery('')}>
+                      Clear search
+                    </Button>
+                  }
+                  className="py-12 px-8"
+                />
               )}
 
               {isCategoryVisible('appearance') && (
@@ -532,6 +539,21 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                           onChange={(checked) =>
                             onChangePrefs((p) => ({ ...p, smoothZoom: checked }))
                           }
+                        />
+                      </SettingRow>
+
+                      <SettingRow
+                        label="Zoom step amount"
+                        description="Increment percentage used when zooming in or out."
+                      >
+                        <SliderField
+                          value={prefs.zoomStepPercent}
+                          min={10}
+                          max={100}
+                          step={5}
+                          unit="%"
+                          onChange={(v) => onChangePrefs((p) => ({ ...p, zoomStepPercent: v }))}
+                          className="w-48"
                         />
                       </SettingRow>
 

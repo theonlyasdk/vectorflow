@@ -122,17 +122,29 @@ export function reflowAutoLayoutInPage(
         totalMain += isRow ? c.width : c.height;
       }
 
+      const nChildren = visibleChildren.length;
       let effectiveGap = gap;
-      if (al.primaryAlign === 'space-between' && visibleChildren.length > 1) {
-        effectiveGap = Math.max(0, (availMain - totalMain) / (visibleChildren.length - 1));
-      }
-
-      const totalWithGaps = totalMain + effectiveGap * Math.max(0, visibleChildren.length - 1);
       let cursor = isRow ? al.paddingLeft : al.paddingTop;
-      if (al.primaryAlign === 'center') {
-        cursor += (availMain - totalWithGaps) / 2;
-      } else if (al.primaryAlign === 'end') {
-        cursor += availMain - totalWithGaps;
+      if (al.primaryAlign === 'space-between') {
+        if (nChildren > 1) {
+          effectiveGap = Math.max(0, (availMain - totalMain) / (nChildren - 1));
+        } else {
+          cursor += (availMain - totalMain) / 2;
+        }
+      } else if (al.primaryAlign === 'space-around') {
+        const slot = Math.max(0, (availMain - totalMain) / nChildren);
+        effectiveGap = slot;
+        cursor += slot / 2;
+      } else if (al.primaryAlign === 'space-evenly') {
+        effectiveGap = Math.max(0, (availMain - totalMain) / (nChildren + 1));
+        cursor += effectiveGap;
+      } else {
+        const totalWithGaps = totalMain + effectiveGap * Math.max(0, nChildren - 1);
+        if (al.primaryAlign === 'center') {
+          cursor += (availMain - totalWithGaps) / 2;
+        } else if (al.primaryAlign === 'end') {
+          cursor += availMain - totalWithGaps;
+        }
       }
 
       for (const c of visibleChildren) {
@@ -231,17 +243,29 @@ export function reflowAutoLayoutInPage(
         let lineMain = 0;
         for (const c of line) lineMain += isRow ? c.width : c.height;
 
+        const nLine = line.length;
         let lineGap = gap;
-        if (al.primaryAlign === 'space-between' && line.length > 1) {
-          lineGap = Math.max(0, (availMain - lineMain) / (line.length - 1));
-        }
-
-        const totalWithGaps = lineMain + lineGap * Math.max(0, line.length - 1);
         let mainCursor = isRow ? al.paddingLeft : al.paddingTop;
-        if (al.primaryAlign === 'center') {
-          mainCursor += (availMain - totalWithGaps) / 2;
-        } else if (al.primaryAlign === 'end') {
-          mainCursor += availMain - totalWithGaps;
+        if (al.primaryAlign === 'space-between') {
+          if (nLine > 1) {
+            lineGap = Math.max(0, (availMain - lineMain) / (nLine - 1));
+          } else {
+            mainCursor += (availMain - lineMain) / 2;
+          }
+        } else if (al.primaryAlign === 'space-around') {
+          const slot = Math.max(0, (availMain - lineMain) / nLine);
+          lineGap = slot;
+          mainCursor += slot / 2;
+        } else if (al.primaryAlign === 'space-evenly') {
+          lineGap = Math.max(0, (availMain - lineMain) / (nLine + 1));
+          mainCursor += lineGap;
+        } else {
+          const totalWithGaps = lineMain + lineGap * Math.max(0, nLine - 1);
+          if (al.primaryAlign === 'center') {
+            mainCursor += (availMain - totalWithGaps) / 2;
+          } else if (al.primaryAlign === 'end') {
+            mainCursor += availMain - totalWithGaps;
+          }
         }
 
         for (const c of line) {
@@ -315,10 +339,24 @@ export function applyConstraintsToChildrenInPage(
 
       const hRes = applyAxisConstraint(c.horizontal, child.x, child.width, oldW, newW);
       const vRes = applyAxisConstraint(c.vertical, child.y, child.height, oldH, newH);
-      child.x = Math.round(hRes.pos);
-      child.width = child.type === 'line' && prevCW === 0 ? 0 : Math.max(1, Math.round(hRes.size));
-      child.y = Math.round(vRes.pos);
-      child.height = child.type === 'line' && prevCH === 0 ? 0 : Math.max(1, Math.round(vRes.size));
+      let nextW = child.type === 'line' && prevCW === 0 ? 0 : Math.max(1, Math.round(hRes.size));
+      let nextH = child.type === 'line' && prevCH === 0 ? 0 : Math.max(1, Math.round(vRes.size));
+      let nextX = Math.round(hRes.pos);
+      let nextY = Math.round(vRes.pos);
+      if (child.lockAspectRatio && prevCW > 0 && prevCH > 0 && (nextW !== prevCW || nextH !== prevCH)) {
+        const aspect = prevCW / prevCH;
+        const uniform = Math.min(nextW / prevCW, nextH / prevCH);
+        const fixedW = Math.max(1, Math.round(prevCW * uniform));
+        const fixedH = Math.max(1, Math.round(fixedW / aspect));
+        nextX += Math.round((nextW - fixedW) / 2);
+        nextY += Math.round((nextH - fixedH) / 2);
+        nextW = fixedW;
+        nextH = fixedH;
+      }
+      child.x = nextX;
+      child.width = nextW;
+      child.y = nextY;
+      child.height = nextH;
 
       if (child.type === 'path' && child.points && (child.width !== prevCW || child.height !== prevCH)) {
         const psx = child.width / Math.max(1, prevCW);
@@ -346,7 +384,7 @@ export function applyConstraintsToChildrenInPage(
 
 
 export function applyAxisConstraint(
-  mode: 'left' | 'right' | 'left-right' | 'top' | 'bottom' | 'top-bottom' | 'center' | 'scale',
+  mode: 'left' | 'right' | 'left-right' | 'top' | 'bottom' | 'top-bottom' | 'center' | 'scale' | 'distribute',
   origPos: number,
   origSize: number,
   oldParentSize: number,
@@ -367,6 +405,10 @@ export function applyAxisConstraint(
     case 'center': {
       const centerOffset = origPos + origSize / 2 - safeOld / 2;
       return { pos: newParentSize / 2 + centerOffset - origSize / 2, size: origSize };
+    }
+    case 'distribute': {
+      const centerRatio = (origPos + origSize / 2) / safeOld;
+      return { pos: newParentSize * centerRatio - origSize / 2, size: origSize };
     }
     case 'scale': {
       const ratio = newParentSize / safeOld;

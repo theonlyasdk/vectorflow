@@ -73,7 +73,8 @@ export function runPointerDown(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
 
     // Zoom tool click / Alt+click
     if (tool === 'zoom') {
-      const factor = e.altKey ? 0.5 : 2;
+      const stepFactor = 1 + ctx.zoomStepPercent / 100;
+      const factor = e.altKey ? 1 / stepFactor : stepFactor;
       const nextZoom = Math.max(
         ENGINE_CONSTANTS.MIN_ZOOM,
         Math.min(ENGINE_CONSTANTS.MAX_ZOOM, cam.zoom * factor)
