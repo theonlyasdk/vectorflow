@@ -118,6 +118,9 @@ export interface AppPreferences {
   uiScale: number;
   closePickerOnEyedropper: boolean;
   showGridDefault: boolean;
+  showRulers: boolean;
+  showMinimap: boolean;
+  showComments: boolean;
   snapToGuides: boolean;
   smoothScroll: boolean;
   smoothZoom: boolean;
@@ -144,6 +147,9 @@ export const DEFAULT_PREFERENCES: AppPreferences = {
   uiScale: 100,
   closePickerOnEyedropper: true,
   showGridDefault: false,
+  showRulers: true,
+  showMinimap: true,
+  showComments: true,
   snapToGuides: true,
   smoothScroll: true,
   smoothZoom: true,
@@ -206,6 +212,9 @@ export function loadPreferences(): AppPreferences {
             ? p.closePickerOnEyedropper
             : DEFAULT_PREFERENCES.closePickerOnEyedropper,
         showGridDefault: typeof p.showGridDefault === 'boolean' ? p.showGridDefault : DEFAULT_PREFERENCES.showGridDefault,
+        showRulers: typeof p.showRulers === 'boolean' ? p.showRulers : DEFAULT_PREFERENCES.showRulers,
+        showMinimap: typeof p.showMinimap === 'boolean' ? p.showMinimap : DEFAULT_PREFERENCES.showMinimap,
+        showComments: typeof p.showComments === 'boolean' ? p.showComments : DEFAULT_PREFERENCES.showComments,
         snapToGuides: typeof p.snapToGuides === 'boolean' ? p.snapToGuides : DEFAULT_PREFERENCES.snapToGuides,
         smoothScroll: typeof p.smoothScroll === 'boolean' ? p.smoothScroll : DEFAULT_PREFERENCES.smoothScroll,
         smoothZoom: typeof p.smoothZoom === 'boolean' ? p.smoothZoom : DEFAULT_PREFERENCES.smoothZoom,

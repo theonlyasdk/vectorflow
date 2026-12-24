@@ -72,7 +72,7 @@ const CATEGORIES: CategoryItem[] = [
     label: 'Canvas & Snap',
     icon: <IconGrid />,
     group: 1,
-    keywords: ['grid', 'pixel', 'snap', 'guides', 'alignment', 'scroll', 'zoom', 'step', 'smooth', 'nudge', 'arrow', 'page', 'background'],
+    keywords: ['grid', 'pixel', 'ruler', 'rulers', 'minimap', 'comments', 'snap', 'guides', 'alignment', 'scroll', 'zoom', 'step', 'smooth', 'nudge', 'arrow', 'page', 'background'],
   },
   {
     id: 'ai',
@@ -481,6 +481,54 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                             onToggleGrid(checked);
                             onChangePrefs((p) => ({ ...p, showGridDefault: checked }));
                           }}
+                        />
+                      </SettingRow>
+
+                      <SettingRow
+                        label="Show canvas rulers"
+                        description="Display pixel rulers with drag-to-create persistent guide lines."
+                        onRowClick={() =>
+                          onChangePrefs((p) => ({ ...p, showRulers: !p.showRulers }))
+                        }
+                      >
+                        <ToggleSwitch
+                          checked={prefs.showRulers}
+                          label="Show canvas rulers"
+                          onChange={(checked) =>
+                            onChangePrefs((p) => ({ ...p, showRulers: checked }))
+                          }
+                        />
+                      </SettingRow>
+
+                      <SettingRow
+                        label="Show minimap navigator"
+                        description="Display a corner bird's-eye overview for instant panning."
+                        onRowClick={() =>
+                          onChangePrefs((p) => ({ ...p, showMinimap: !p.showMinimap }))
+                        }
+                      >
+                        <ToggleSwitch
+                          checked={prefs.showMinimap}
+                          label="Show minimap navigator"
+                          onChange={(checked) =>
+                            onChangePrefs((p) => ({ ...p, showMinimap: checked }))
+                          }
+                        />
+                      </SettingRow>
+
+                      <SettingRow
+                        label="Show on-canvas comments"
+                        description="Display sticky review pins and threaded discussions."
+                        onRowClick={() =>
+                          onChangePrefs((p) => ({ ...p, showComments: !p.showComments }))
+                        }
+                      >
+                        <ToggleSwitch
+                          checked={prefs.showComments}
+                          label="Show on-canvas comments"
+                          onChange={(checked) =>
+                            onChangePrefs((p) => ({ ...p, showComments: checked }))
+                          }
                         />
                       </SettingRow>
 

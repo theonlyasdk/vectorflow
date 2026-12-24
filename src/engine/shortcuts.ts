@@ -20,6 +20,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   { id: 'tool.measure', label: 'Measure', category: 'Tool', keys: 'm', defaultKeys: 'm' },
   { id: 'tool.hand', label: 'Hand', category: 'Tool', keys: 'h', defaultKeys: 'h' },
   { id: 'tool.zoom', label: 'Zoom', category: 'Tool', keys: 'z', defaultKeys: 'z' },
+  { id: 'tool.comment', label: 'Comment', category: 'Tool', keys: 'c', defaultKeys: 'c' },
   // Edit
   { id: 'edit.undo', label: 'Undo', category: 'Edit', keys: 'mod+z', defaultKeys: 'mod+z' },
   { id: 'edit.redo', label: 'Redo', category: 'Edit', keys: 'mod+shift+z', defaultKeys: 'mod+shift+z' },
@@ -27,6 +28,9 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   { id: 'edit.selectAll', label: 'Select All', category: 'Edit', keys: 'mod+a', defaultKeys: 'mod+a' },
   { id: 'edit.copy', label: 'Copy', category: 'Edit', keys: 'mod+c', defaultKeys: 'mod+c' },
   { id: 'edit.paste', label: 'Paste', category: 'Edit', keys: 'mod+v', defaultKeys: 'mod+v' },
+  { id: 'edit.copyStyle', label: 'Copy Style', category: 'Edit', keys: 'mod+alt+c', defaultKeys: 'mod+alt+c' },
+  { id: 'edit.pasteStyle', label: 'Paste Style', category: 'Edit', keys: 'mod+alt+v', defaultKeys: 'mod+alt+v' },
+  { id: 'edit.findReplace', label: 'Find & Replace', category: 'Edit', keys: 'mod+f', defaultKeys: 'mod+f' },
   { id: 'edit.delete', label: 'Delete', category: 'Edit', keys: 'backspace', defaultKeys: 'backspace' },
   // Arrange
   { id: 'arrange.group', label: 'Group', category: 'Arrange', keys: 'mod+g', defaultKeys: 'mod+g' },
@@ -43,6 +47,8 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   { id: 'view.zoom100', label: 'Zoom 100%', category: 'View', keys: 'mod+0', defaultKeys: 'mod+0' },
   { id: 'view.zoomIn', label: 'Zoom In', category: 'View', keys: 'mod+=', defaultKeys: 'mod+=' },
   { id: 'view.zoomOut', label: 'Zoom Out', category: 'View', keys: 'mod+-', defaultKeys: 'mod+-' },
+  { id: 'view.toggleRulers', label: 'Toggle Rulers', category: 'View', keys: 'shift+r', defaultKeys: 'shift+r' },
+  { id: 'view.toggleMinimap', label: 'Toggle Minimap', category: 'View', keys: 'shift+m', defaultKeys: 'shift+m' },
   { id: 'view.toggleUI', label: 'Toggle Panels', category: 'View', keys: 'mod+\\', defaultKeys: 'mod+\\' },
   { id: 'view.commandPalette', label: 'Command Palette', category: 'View', keys: 'mod+/', defaultKeys: 'mod+/' },
   // File

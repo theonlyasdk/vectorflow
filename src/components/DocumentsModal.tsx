@@ -3,9 +3,11 @@ import {
   ArrowDown,
   ArrowUp,
   FolderOpen,
+  History,
   LayoutGrid,
   LayoutTemplate,
   List,
+  RotateCcw,
   Search,
   Table2,
 } from 'lucide-react';
@@ -13,11 +15,18 @@ import { DesignStore } from '../engine/store';
 import { FRAME_PRESETS, FramePreset, ProjectDocument } from '../engine/types';
 import {
   createBlankProjectDocument,
+  createDocumentSnapshot,
+  deleteDocumentSnapshot,
   deleteSavedDocument,
   DocumentGalleryView,
+  DocumentSnapshot,
   downloadDocumentAsJson,
+  getDocumentMetrics,
+  getDocumentSnapshotKey,
   loadDocumentGalleryView,
   loadSavedDocuments,
+  loadSnapshotsForDoc,
+  renderDocumentThumbnail,
   saveDocumentGalleryView,
   saveDocumentToLibrary,
   SavedDocumentEntry,
@@ -52,7 +61,7 @@ interface DocumentsModalProps {
   onClose: () => void;
 }
 
-type ModalTab = 'gallery' | 'templates' | 'new';
+type ModalTab = 'gallery' | 'templates' | 'history' | 'new';
 type PresetCategory = 'All' | 'Mobile' | 'Desktop' | 'Tablet' | 'Social' | 'Other';
 type SortKey = 'name' | 'layers' | 'size' | 'modified';
 type SortDir = 'asc' | 'desc';
@@ -152,6 +161,23 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
   const [newWidth, setNewWidth] = useState(1440);
   const [newHeight, setNewHeight] = useState(900);
   const [newBg, setNewBg] = useState<string | null>('#FFFFFF');
+
+  const snapshotDocKey = useMemo(
+    () => getDocumentSnapshotKey(store.state.doc, activeLibraryDocId),
+    [store.state.doc, activeLibraryDocId]
+  );
+  const [snapshots, setSnapshots] = useState<DocumentSnapshot[]>(() =>
+    loadSnapshotsForDoc(getDocumentSnapshotKey(store.state.doc, activeLibraryDocId))
+  );
+  const [selectedSnapshotId, setSelectedSnapshotId] = useState<string | null>(
+    () => loadSnapshotsForDoc(getDocumentSnapshotKey(store.state.doc, activeLibraryDocId))[0]?.id ?? null
+  );
+  const [snapshotNameDraft, setSnapshotNameDraft] = useState('');
+  const currentLiveSummary = useMemo(() => {
+    const metrics = getDocumentMetrics(store.state.doc);
+    const thumbnail = mode === 'history' ? renderDocumentThumbnail(store.state.doc) : null;
+    return { metrics, thumbnail };
+  }, [store.state.doc, mode]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -389,6 +415,7 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
           options={[
             { value: 'gallery', label: 'Documents', icon: <IconFolderOpen /> },
             { value: 'templates', label: 'Templates', icon: <LayoutTemplate size={15} strokeWidth={1.6} /> },
+            { value: 'history', label: 'Snapshots', icon: <History size={15} strokeWidth={1.6} /> },
             { value: 'new', label: 'New Document', icon: <IconFileNew /> },
           ]}
         />
@@ -870,6 +897,215 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({
                 </div>
               )}
             </div>
+          </>
+        ) : mode === 'history' ? (
+          <>
+            {/* Snapshot Creation Toolbar */}
+            <div className="px-4 py-2.5 flex items-center justify-between gap-2.5 bg-[var(--bg-panel)] shrink-0">
+              <div className="flex items-center gap-2 flex-1 min-w-0">
+                <input
+                  type="text"
+                  value={snapshotNameDraft}
+                  onChange={(e) => setSnapshotNameDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const res = createDocumentSnapshot(store.state.doc, snapshotNameDraft, activeLibraryDocId);
+                      setSnapshots(res.snapshots);
+                      setSelectedSnapshotId(res.created.id);
+                      setSnapshotNameDraft('');
+                      if (res.error) setStorageError(res.error);
+                    }
+                  }}
+                  placeholder={`Checkpoint ${snapshots.length + 1} (e.g. Before layout edit)`}
+                  className="flex-1 max-w-sm h-8 px-2.5 rounded-[0.4167em] bg-[var(--bg-input)] border border-[var(--border-hairline)] focus:border-[var(--accent)] outline-none text-[0.9167rem]"
+                />
+                <Button
+                  size="sm"
+                  variant="primary"
+                  icon={<IconSave />}
+                  onClick={() => {
+                    const res = createDocumentSnapshot(store.state.doc, snapshotNameDraft, activeLibraryDocId);
+                    setSnapshots(res.snapshots);
+                    setSelectedSnapshotId(res.created.id);
+                    setSnapshotNameDraft('');
+                    if (res.error) setStorageError(res.error);
+                  }}
+                >
+                  Save Snapshot
+                </Button>
+              </div>
+              <span className="text-[0.8333rem] text-[var(--text-muted)] shrink-0">
+                {snapshots.length} saved {snapshots.length === 1 ? 'version' : 'versions'}
+              </span>
+            </div>
+
+            <PanelDivider />
+
+            {snapshots.length === 0 ? (
+              <div className="flex-1 min-h-0 flex items-center justify-center">
+                <EmptyState
+                  icon={<History size={34} strokeWidth={1.5} />}
+                  title="No version snapshots yet"
+                  description="Save named checkpoints of your design and compare or restore them anytime."
+                  action={
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      icon={<IconSave />}
+                      onClick={() => {
+                        const res = createDocumentSnapshot(store.state.doc, 'Checkpoint 1', activeLibraryDocId);
+                        setSnapshots(res.snapshots);
+                        setSelectedSnapshotId(res.created.id);
+                      }}
+                    >
+                      Save First Snapshot
+                    </Button>
+                  }
+                />
+              </div>
+            ) : (
+              <div className="flex-1 min-h-0 flex overflow-hidden">
+                {/* Snapshot Timeline List */}
+                <div className="w-64 border-r border-[var(--border-hairline)] overflow-y-auto panel-scroll divide-y divide-[var(--border-hairline)] shrink-0">
+                  {snapshots.map((snap) => {
+                    const active = snap.id === (selectedSnapshotId || snapshots[0]?.id);
+                    return (
+                      <div
+                        key={snap.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setSelectedSnapshotId(snap.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedSnapshotId(snap.id);
+                          }
+                        }}
+                        className={`p-3 cursor-pointer flex items-start justify-between gap-2 transition-colors ${
+                          active ? 'bg-[var(--accent-soft)]' : 'hover:bg-[var(--bg-hover)]'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className={`text-[0.9583rem] font-medium truncate ${active ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'}`}>
+                            {snap.name}
+                          </div>
+                          <div className="text-[0.7917rem] text-[var(--text-muted)] mt-0.5">
+                            {formatRelativeDate(snap.createdAt)} · {snap.nodeCount} layers
+                          </div>
+                        </div>
+                        <IconButton
+                          size="sm"
+                          title="Delete Snapshot"
+                          aria-label={`Delete ${snap.name}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const next = deleteDocumentSnapshot(snapshotDocKey, snap.id);
+                            setSnapshots(next);
+                            if (selectedSnapshotId === snap.id) {
+                              setSelectedSnapshotId(next[0]?.id ?? null);
+                            }
+                          }}
+                        >
+                          <IconTrash />
+                        </IconButton>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Side-by-Side Comparison & Restore */}
+                {(() => {
+                  const activeSnap =
+                    snapshots.find((s) => s.id === selectedSnapshotId) || snapshots[0];
+                  if (!activeSnap) return null;
+                  const nodeDelta = activeSnap.nodeCount - currentLiveSummary.metrics.nodeCount;
+                  return (
+                    <div className="flex-1 min-w-0 overflow-y-auto panel-scroll p-4 flex flex-col justify-between gap-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        {/* Live Workspace */}
+                        <div className="rounded-[0.75em] border border-[var(--border-hairline)] bg-[var(--bg-surface)]/55 overflow-hidden">
+                          <div className="px-3 py-2 border-b border-[var(--border-hairline)] flex items-center justify-between">
+                            <span className="text-[0.875rem] font-semibold text-[var(--text-primary)]">
+                              Current Workspace
+                            </span>
+                            <span className="text-[0.7917rem] font-mono-num text-[var(--text-muted)]">
+                              {currentLiveSummary.metrics.nodeCount} layers
+                            </span>
+                          </div>
+                          <div className="aspect-[16/10] bg-[var(--bg-canvas)] flex items-center justify-center p-2">
+                            {currentLiveSummary.thumbnail ? (
+                              <img src={currentLiveSummary.thumbnail} alt="" className="max-w-full max-h-full object-contain rounded" />
+                            ) : (
+                              <FolderOpen size={24} className="text-[var(--text-muted)]" />
+                            )}
+                          </div>
+                          <div className="px-3 py-2 text-[0.8333rem] text-[var(--text-secondary)] border-t border-[var(--border-hairline)] flex items-center justify-between">
+                            <span>{currentLiveSummary.metrics.pageCount} pages</span>
+                            <span className="font-mono-num">
+                              {currentLiveSummary.metrics.width > 0
+                                ? `${currentLiveSummary.metrics.width}×${currentLiveSummary.metrics.height}`
+                                : '—'}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Selected Snapshot */}
+                        <div className="rounded-[0.75em] border border-[var(--accent)]/60 bg-[var(--accent-soft)]/25 overflow-hidden">
+                          <div className="px-3 py-2 border-b border-[var(--border-hairline)] flex items-center justify-between">
+                            <span className="text-[0.875rem] font-semibold text-[var(--accent)] truncate">
+                              {activeSnap.name}
+                            </span>
+                            <span className="text-[0.7917rem] font-mono-num text-[var(--text-secondary)] shrink-0">
+                              {activeSnap.nodeCount} layers
+                              {nodeDelta !== 0 ? ` (${nodeDelta > 0 ? '+' : ''}${nodeDelta})` : ''}
+                            </span>
+                          </div>
+                          <div className="aspect-[16/10] bg-[var(--bg-canvas)] flex items-center justify-center p-2">
+                            {activeSnap.thumbnail ? (
+                              <img src={activeSnap.thumbnail} alt="" className="max-w-full max-h-full object-contain rounded" />
+                            ) : (
+                              <History size={24} className="text-[var(--text-muted)]" />
+                            )}
+                          </div>
+                          <div className="px-3 py-2 text-[0.8333rem] text-[var(--text-secondary)] border-t border-[var(--border-hairline)] flex items-center justify-between">
+                            <span>{activeSnap.pageCount} pages · {formatRelativeDate(activeSnap.createdAt)}</span>
+                            <span className="font-mono-num">
+                              {activeSnap.width > 0
+                                ? `${activeSnap.width}×${activeSnap.height}`
+                                : '—'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--border-hairline)]">
+                        <span className="text-[0.8333rem] text-[var(--text-muted)]">
+                          Restoring replaces the active canvas with this snapshot (auto-saves a backup first).
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          icon={<RotateCcw size={13} />}
+                          onClick={() => {
+                            createDocumentSnapshot(
+                              store.state.doc,
+                              `Before restoring "${activeSnap.name}"`,
+                              activeLibraryDocId
+                            );
+                            store.loadProject(JSON.parse(JSON.stringify(activeSnap.doc)));
+                            onAfterLoadDocument(true);
+                            onClose();
+                          }}
+                        >
+                          Restore Snapshot
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
           </>
         ) : (
           /* New Document View — Adobe-inspired, minimal & direct */

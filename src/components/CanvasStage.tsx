@@ -33,6 +33,9 @@ import { RadialBrushMenu } from './RadialBrushMenu';
 import { KitItemThumbnail } from './KitPreview';
 import { PathPoint } from '../engine/types';
 import { BrushSlider, CanvasPointerCtx, cursorForTool, DragMode, handleCanvasDrop, isTypingInInput } from './canvas/canvasHelpers';
+import { CanvasRulers } from './canvas/CanvasRulers';
+import { CanvasMinimap } from './canvas/CanvasMinimap';
+import { CommentsOverlay } from './canvas/CommentsOverlay';
 import { runPointerDown } from './canvas/pointerDownHandler';
 import { runPointerMove, runPointerUp } from './canvas/pointerMoveUpHandlers';
 
@@ -55,6 +58,9 @@ interface CanvasStageProps {
   smoothScroll?: boolean;
   smoothZoom?: boolean;
   zoomStepPercent?: number;
+  showRulers?: boolean;
+  showMinimap?: boolean;
+  showComments?: boolean;
   draggedKitItem: KitItemDefinition | null;
   activeColorMap?: Record<string, string>;
   onDragKitItemEnd: () => void;
@@ -79,6 +85,9 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   smoothScroll = true,
   smoothZoom = true,
   zoomStepPercent = 50,
+  showRulers = true,
+  showMinimap = true,
+  showComments = true,
   draggedKitItem,
   activeColorMap,
   onDragKitItemEnd,
@@ -112,6 +121,9 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   const frameLabelDownRef = useRef<{ id: string; x: number; y: number } | null>(null);
   const [radialBrushMenu, setRadialBrushMenu] = useState<{ x: number; y: number } | null>(null);
   const [dragGhostScreen, setDragGhostScreen] = useState<Point2D | null>(null);
+  const [pendingComment, setPendingComment] = useState<{ x: number; y: number; nodeId: string | null } | null>(null);
+  const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
+  const activeGuideIdRef = useRef<string | null>(null);
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
   const shapeTextHadInitialRef = useRef<boolean>(false);
 
@@ -177,6 +189,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
         accentColor: accent,
         inspectorTab: store.state.inspectorTab,
         prototypeDraft: store.state.prototypeDraft,
+        activeGuideId: activeGuideIdRef.current,
       });
 
       // Detect whether any visible canvas layer lies underneath the floating bottom toolbar
@@ -591,6 +604,11 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
     commitTextEdit: () => commitTextEdit(),
     updateAltMeasure,
     onSampledColor,
+    activeGuideIdRef,
+    onRequestAddComment: (wx, wy, nodeId) => {
+      setActiveCommentId(null);
+      setPendingComment({ x: wx, y: wy, nodeId });
+    },
   };
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button === 0 && store.state.activeTool === 'select' && !store.state.editingTextId) {
@@ -829,6 +847,69 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
     >
       <canvas ref={mainRef} className="absolute inset-0 w-full h-full block" />
       <canvas ref={overlayRef} className="absolute inset-0 w-full h-full block pointer-events-none" />
+
+      {showRulers && (
+        <CanvasRulers
+          width={viewportRef.current.width || 800}
+          height={viewportRef.current.height || 600}
+          camera={page.camera}
+          isDark={isDark}
+          hasGuides={Boolean(page.guides && page.guides.length > 0)}
+          onClearAllGuides={() => store.clearPageGuides()}
+          onStartCreateGuide={(orientation, clientX, clientY) => {
+            const sp0 = getLocalScreenPt(clientX, clientY);
+            const wp0 = screenToWorld(sp0.x, sp0.y, store.getActivePage().camera);
+            const initPos = orientation === 'v' ? wp0.x : wp0.y;
+            const guideId = store.addPageGuide(orientation, initPos);
+            activeGuideIdRef.current = guideId;
+            const onMove = (ev: PointerEvent) => {
+              const sp = getLocalScreenPt(ev.clientX, ev.clientY);
+              const wp = screenToWorld(sp.x, sp.y, store.getActivePage().camera);
+              store.updatePageGuide(guideId, orientation === 'v' ? wp.x : wp.y, false);
+            };
+            const onUp = (ev: PointerEvent) => {
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', onUp);
+              const sp = getLocalScreenPt(ev.clientX, ev.clientY);
+              activeGuideIdRef.current = null;
+              if ((orientation === 'v' && sp.x < 18) || (orientation === 'h' && sp.y < 18)) {
+                store.removePageGuide(guideId);
+              } else {
+                const wp = screenToWorld(sp.x, sp.y, store.getActivePage().camera);
+                store.updatePageGuide(guideId, orientation === 'v' ? wp.x : wp.y, true);
+              }
+            };
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+          }}
+        />
+      )}
+
+      {(showComments || pendingComment !== null) && (
+        <CommentsOverlay
+          store={store}
+          page={page}
+          pendingPin={pendingComment}
+          onCancelPending={() => setPendingComment(null)}
+          activeCommentId={activeCommentId}
+          onSelectComment={setActiveCommentId}
+        />
+      )}
+
+      {showMinimap && (
+        <CanvasMinimap
+          page={page}
+          viewportWidth={viewportRef.current.width || 800}
+          viewportHeight={viewportRef.current.height || 600}
+          accentColor={accentColor || (isDark ? '#2979FF' : '#0B63F6')}
+          onPanToWorld={(wx, wy) => {
+            const cam = store.getActivePage().camera;
+            const vw = viewportRef.current.width || 800;
+            const vh = viewportRef.current.height || 600;
+            store.setCamera({ x: vw / 2 - wx * cam.zoom, y: vh / 2 - wy * cam.zoom }, false);
+          }}
+        />
+      )}
 
       {/* Live on-canvas Virtual Agent Cursor (Computer-Use style) */}
       {agentCursor?.visible && (() => {

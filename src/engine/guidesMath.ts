@@ -89,6 +89,28 @@ export function computeResizeSmartGuides(
     }
   }
 
+  for (const mg of page.guides || []) {
+    if (mg.orientation === 'v' && (edges.left || edges.right)) {
+      const mVal = edges.left ? mLeft : mRight;
+      const diff = mg.position - mVal;
+      const absDiff = Math.abs(diff);
+      if (absDiff <= threshold && absDiff < bestDxAbs) {
+        bestDxAbs = absDiff;
+        bestDx = diff;
+        bestXTarget = { pos: mg.position, rTop: mTop, rBottom: mBottom };
+      }
+    } else if (mg.orientation === 'h' && (edges.top || edges.bottom)) {
+      const mVal = edges.top ? mTop : mBottom;
+      const diff = mg.position - mVal;
+      const absDiff = Math.abs(diff);
+      if (absDiff <= threshold && absDiff < bestDyAbs) {
+        bestDyAbs = absDiff;
+        bestDy = diff;
+        bestYTarget = { pos: mg.position, rLeft: mLeft, rRight: mRight };
+      }
+    }
+  }
+
   const dxLeft = edges.left ? bestDx : 0;
   const dxRight = edges.right ? bestDx : 0;
   const dyTop = edges.top ? bestDy : 0;
@@ -202,6 +224,42 @@ export function computeSmartGuides(
           end: Math.max(mRight, rRight),
           kind: 'align',
         };
+      }
+    }
+  }
+
+  for (const mg of page.guides || []) {
+    if (mg.orientation === 'v') {
+      for (const mVal of [mLeft, mRight, mCx]) {
+        const diff = mg.position - mVal;
+        const absDiff = Math.abs(diff);
+        if (absDiff <= threshold && absDiff < bestDxAbs) {
+          bestDxAbs = absDiff;
+          bestDx = diff;
+          bestXGuide = {
+            orientation: 'v',
+            position: mg.position,
+            start: mTop,
+            end: mBottom,
+            kind: 'align',
+          };
+        }
+      }
+    } else {
+      for (const mVal of [mTop, mBottom, mCy]) {
+        const diff = mg.position - mVal;
+        const absDiff = Math.abs(diff);
+        if (absDiff <= threshold && absDiff < bestDyAbs) {
+          bestDyAbs = absDiff;
+          bestDy = diff;
+          bestYGuide = {
+            orientation: 'h',
+            position: mg.position,
+            start: mLeft,
+            end: mRight,
+            kind: 'align',
+          };
+        }
       }
     }
   }

@@ -2,6 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DesignStore } from '../engine/store';
 import { applyMatrix, hitTestNodeLocal, invertMatrix, getLocalMatrix, multiplyMatrices, identityMatrix, Matrix2D } from '../engine/math';
 import { renderNodeTree } from '../engine/renderer';
+import {
+  buildScrolledPage,
+  buildSmartAnimatePage,
+  findScrollableContainerAtPoint,
+  getScrollMaxBounds,
+} from '../engine/prototypeEngine';
 import { Page, Point2D, PrototypeInteraction, PrototypeTransition, SceneNode } from '../engine/types';
 import { CustomSelect } from './Controls';
 import { IconClose } from './Icons';
@@ -123,7 +129,15 @@ export const PrototypePlayer: React.FC<PrototypePlayerProps> = ({ store, onClose
     durationMs: number;
   }>({ kind: 'instant', phase: 'idle', durationMs: 0 });
   const [stageSize, setStageSize] = useState({ width: 800, height: 560 });
+  const [scrollOffsets, setScrollOffsets] = useState<Record<string, { x: number; y: number }>>({});
   const lastHoverTriggerIdRef = useRef<string | null>(null);
+  const smartAnimRef = useRef<{
+    fromId: string;
+    toId: string;
+    startTime: number;
+    durationMs: number;
+  } | null>(null);
+  const smartRafRef = useRef<number | null>(null);
 
   // Open native modal dialog cleanly
   useEffect(() => {
@@ -177,6 +191,11 @@ export const PrototypePlayer: React.FC<PrototypePlayerProps> = ({ store, onClose
   const currentFrame = currentFrameId ? page.nodes[currentFrameId] || null : null;
   const overlayFrame = overlayFrameId ? page.nodes[overlayFrameId] || null : null;
 
+  const scrolledPage = useMemo(
+    () => buildScrolledPage(page, scrollOffsets),
+    [page, scrollOffsets]
+  );
+
   const scale = useMemo(() => {
     if (!currentFrame) return 1;
     if (fitMode === 'actual') return 1;
@@ -186,26 +205,59 @@ export const PrototypePlayer: React.FC<PrototypePlayerProps> = ({ store, onClose
     return Math.min(2, Math.min(availW / Math.max(1, currentFrame.width), availH / Math.max(1, currentFrame.height)));
   }, [currentFrame, fitMode, stageSize]);
 
-  // Render active frame onto high-DPI canvas
+  // Render active frame (or Smart Animate interpolation) onto high-DPI canvas
   useEffect(() => {
     const canvas = frameCanvasRef.current;
     if (!canvas || !currentFrame) return;
-    const dpr = window.devicePixelRatio || 1;
-    const cssW = Math.max(1, Math.round(currentFrame.width * scale));
-    const cssH = Math.max(1, Math.round(currentFrame.height * scale));
-    canvas.width = Math.round(cssW * dpr);
-    canvas.height = Math.round(cssH * dpr);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
 
-    ctx.save();
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, cssW, cssH);
-    ctx.scale(scale, scale);
-    ctx.translate(-currentFrame.x, -currentFrame.y);
-    renderNodeTree(ctx, page, currentFrame.id, null, { forExport: true });
-    ctx.restore();
-  }, [page, currentFrame, scale]);
+    const paintFrame = (renderPage: Page, rootId: string) => {
+      const rootNode = renderPage.nodes[rootId];
+      if (!rootNode) return;
+      const dpr = window.devicePixelRatio || 1;
+      const cssW = Math.max(1, Math.round(rootNode.width * scale));
+      const cssH = Math.max(1, Math.round(rootNode.height * scale));
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cssW, cssH);
+      ctx.scale(scale, scale);
+      ctx.translate(-rootNode.x, -rootNode.y);
+      renderNodeTree(ctx, renderPage, rootId, null, { forExport: true });
+      ctx.restore();
+    };
+
+    const anim = smartAnimRef.current;
+    if (anim && anim.toId === currentFrame.id && anim.durationMs > 0) {
+      if (smartRafRef.current !== null) cancelAnimationFrame(smartRafRef.current);
+      const tick = (now: number) => {
+        const progress = Math.min(1, (now - anim.startTime) / anim.durationMs);
+        const built = buildSmartAnimatePage(scrolledPage, anim.fromId, anim.toId, progress);
+        if (built) {
+          paintFrame(built.page, built.rootId);
+        }
+        if (progress < 1) {
+          smartRafRef.current = requestAnimationFrame(tick);
+        } else {
+          smartAnimRef.current = null;
+          smartRafRef.current = null;
+          paintFrame(scrolledPage, currentFrame.id);
+        }
+      };
+      smartRafRef.current = requestAnimationFrame(tick);
+      return () => {
+        if (smartRafRef.current !== null) {
+          cancelAnimationFrame(smartRafRef.current);
+          smartRafRef.current = null;
+        }
+      };
+    }
+
+    paintFrame(scrolledPage, currentFrame.id);
+  }, [scrolledPage, currentFrame, scale]);
 
   // Render overlay frame if open
   useEffect(() => {
@@ -224,39 +276,60 @@ export const PrototypePlayer: React.FC<PrototypePlayerProps> = ({ store, onClose
     ctx.clearRect(0, 0, cssW, cssH);
     ctx.scale(scale, scale);
     ctx.translate(-overlayFrame.x, -overlayFrame.y);
-    renderNodeTree(ctx, page, overlayFrame.id, null, { forExport: true });
+    renderNodeTree(ctx, scrolledPage, overlayFrame.id, null, { forExport: true });
     ctx.restore();
-  }, [page, overlayFrame, scale]);
+  }, [scrolledPage, overlayFrame, scale]);
 
-  const triggerTransition = useCallback((kind: PrototypeTransition, durationMs: number) => {
-    if (kind === 'instant' || durationMs <= 0) {
-      setTransitionAnim({ kind: 'instant', phase: 'idle', durationMs: 0 });
-      return;
-    }
-    setTransitionAnim({ kind, phase: 'enter', durationMs });
-    requestAnimationFrame(() => {
+  const triggerTransition = useCallback(
+    (kind: PrototypeTransition, durationMs: number, fromFrameId?: string | null, toFrameId?: string | null) => {
+      if (kind === 'smart-animate' && fromFrameId && toFrameId && durationMs > 0) {
+        smartAnimRef.current = {
+          fromId: fromFrameId,
+          toId: toFrameId,
+          startTime: performance.now(),
+          durationMs,
+        };
+        setTransitionAnim({ kind: 'instant', phase: 'idle', durationMs: 0 });
+        return;
+      }
+      smartAnimRef.current = null;
+      if (kind === 'instant' || durationMs <= 0) {
+        setTransitionAnim({ kind: 'instant', phase: 'idle', durationMs: 0 });
+        return;
+      }
+      setTransitionAnim({ kind, phase: 'enter', durationMs });
       requestAnimationFrame(() => {
-        setTransitionAnim({ kind, phase: 'idle', durationMs });
+        requestAnimationFrame(() => {
+          setTransitionAnim({ kind, phase: 'idle', durationMs });
+        });
       });
-    });
-  }, []);
+    },
+    []
+  );
 
   const executeInteraction = useCallback(
     (inter: PrototypeInteraction) => {
       const duration = inter.durationMs ?? 240;
       if (inter.action === 'navigate' && inter.targetFrameId && page.nodes[inter.targetFrameId]) {
         setOverlayFrameId(null);
+        setScrollOffsets({});
         if (currentFrameId) setHistory((h) => [...h, currentFrameId]);
         setCurrentFrameId(inter.targetFrameId);
-        triggerTransition(inter.transition, duration);
+        triggerTransition(inter.transition, duration, currentFrameId, inter.targetFrameId);
       } else if (inter.action === 'back') {
         if (overlayFrameId) {
           setOverlayFrameId(null);
         } else if (history.length > 0) {
           const prev = history[history.length - 1];
           setHistory((h) => h.slice(0, -1));
+          setScrollOffsets({});
           setCurrentFrameId(prev);
-          triggerTransition(inter.transition === 'slide-left' ? 'slide-right' : inter.transition, duration);
+          triggerTransition(
+            inter.transition === 'slide-left' ? 'slide-right' : inter.transition,
+            duration,
+            currentFrameId,
+            prev
+          );
         }
       } else if (inter.action === 'overlay' && inter.targetFrameId && page.nodes[inter.targetFrameId]) {
         setOverlayFrameId(inter.targetFrameId);
@@ -362,10 +435,10 @@ export const PrototypePlayer: React.FC<PrototypePlayerProps> = ({ store, onClose
 
   const handleCanvasMove = (e: React.PointerEvent<HTMLCanvasElement>, frameId: string) => {
     const pt = toFramePt(e.currentTarget, e.clientX, e.clientY);
-    const clickHit = findInteractiveNodeAtPoint(page, frameId, pt, 'click');
+    const clickHit = findInteractiveNodeAtPoint(scrolledPage, frameId, pt, 'click');
     setHoveredInteractive(Boolean(clickHit));
 
-    const hoverHit = findInteractiveNodeAtPoint(page, frameId, pt, 'hover');
+    const hoverHit = findInteractiveNodeAtPoint(scrolledPage, frameId, pt, 'hover');
     if (hoverHit && hoverHit.node.id !== lastHoverTriggerIdRef.current) {
       lastHoverTriggerIdRef.current = hoverHit.node.id;
       executeInteraction(hoverHit.interaction);
@@ -376,7 +449,7 @@ export const PrototypePlayer: React.FC<PrototypePlayerProps> = ({ store, onClose
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>, frameId: string) => {
     const pt = toFramePt(e.currentTarget, e.clientX, e.clientY);
-    const hit = findInteractiveNodeAtPoint(page, frameId, pt, 'click');
+    const hit = findInteractiveNodeAtPoint(scrolledPage, frameId, pt, 'click');
     if (hit) {
       executeInteraction(hit.interaction);
     } else {
@@ -385,11 +458,36 @@ export const PrototypePlayer: React.FC<PrototypePlayerProps> = ({ store, onClose
     }
   };
 
+  const handleCanvasWheel = (e: React.WheelEvent<HTMLCanvasElement>, frameId: string) => {
+    const pt = toFramePt(e.currentTarget, e.clientX, e.clientY);
+    const scrollTargetId = findScrollableContainerAtPoint(scrolledPage, frameId, pt);
+    if (!scrollTargetId) return;
+    const targetNode = page.nodes[scrollTargetId];
+    if (!targetNode || !targetNode.scrollDirection || targetNode.scrollDirection === 'none') return;
+    e.preventDefault();
+    e.stopPropagation();
+    const { maxX, maxY } = getScrollMaxBounds(page, scrollTargetId);
+    const dir = targetNode.scrollDirection;
+    setScrollOffsets((prev) => {
+      const cur = prev[scrollTargetId] || { x: 0, y: 0 };
+      const nx =
+        dir === 'horizontal' || dir === 'both'
+          ? Math.max(0, Math.min(maxX, cur.x + e.deltaX))
+          : cur.x;
+      const ny =
+        dir === 'vertical' || dir === 'both'
+          ? Math.max(0, Math.min(maxY, cur.y + e.deltaY))
+          : cur.y;
+      if (nx === cur.x && ny === cur.y) return prev;
+      return { ...prev, [scrollTargetId]: { x: nx, y: ny } };
+    });
+  };
+
   const activeFrameForHotspots = overlayFrame || currentFrame;
   const hotspotRects = useMemo(() => {
     if (!activeFrameForHotspots || (!showHotspots && !hotspotFlash)) return [];
-    return collectHotspotRects(page, activeFrameForHotspots.id);
-  }, [page, activeFrameForHotspots, showHotspots, hotspotFlash]);
+    return collectHotspotRects(scrolledPage, activeFrameForHotspots.id);
+  }, [scrolledPage, activeFrameForHotspots, showHotspots, hotspotFlash]);
 
   const getTransitionStyle = (): React.CSSProperties => {
     if (transitionAnim.kind === 'instant' || transitionAnim.durationMs === 0) {
@@ -496,6 +594,7 @@ export const PrototypePlayer: React.FC<PrototypePlayerProps> = ({ store, onClose
               onPointerMove={(e) => handleCanvasMove(e, currentFrame.id)}
               onPointerLeave={() => setHoveredInteractive(false)}
               onClick={(e) => handleCanvasClick(e, currentFrame.id)}
+              onWheel={(e) => handleCanvasWheel(e, currentFrame.id)}
               style={{
                 width: Math.round(currentFrame.width * scale),
                 height: Math.round(currentFrame.height * scale),
@@ -533,6 +632,7 @@ export const PrototypePlayer: React.FC<PrototypePlayerProps> = ({ store, onClose
                     ref={overlayCanvasRef}
                     onPointerMove={(e) => handleCanvasMove(e, overlayFrame.id)}
                     onClick={(e) => handleCanvasClick(e, overlayFrame.id)}
+                    onWheel={(e) => handleCanvasWheel(e, overlayFrame.id)}
                     style={{
                       width: Math.round(overlayFrame.width * scale),
                       height: Math.round(overlayFrame.height * scale),

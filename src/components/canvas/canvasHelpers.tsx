@@ -69,6 +69,11 @@ export type DragMode =
       kind: 'pathPoint';
       nodeId: string;
       pointIdx: number;
+    }
+  | {
+      kind: 'guideDrag';
+      guideId: string;
+      orientation: 'h' | 'v';
     };
 
 export interface CanvasPointerCtx {
@@ -89,6 +94,8 @@ export interface CanvasPointerCtx {
   commitTextEdit: () => void;
   updateAltMeasure: () => void;
   onSampledColor?: (hex: string) => void;
+  onRequestAddComment?: (worldX: number, worldY: number, nodeId: string | null) => void;
+  activeGuideIdRef?: React.MutableRefObject<string | null>;
 }
 
 export function cursorForTool(tool: ToolType): string {
@@ -99,6 +106,7 @@ export function cursorForTool(tool: ToolType): string {
       return 'zoom-in';
     case 'text':
       return 'text';
+    case 'comment':
     case 'lasso':
     case 'eyedropper':
     case 'pen':

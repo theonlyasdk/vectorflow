@@ -11,7 +11,7 @@ import {
   worldToScreen,
 } from '../math';
 import { hexToRgba } from '../colorUtils';
-import { getCornerRadiusHandles } from '../geom';
+import { getCornerRadiusHandles, getEllipseArcHandles } from '../geom';
 
 export interface OverlayRenderState {
   page: Page;
@@ -31,6 +31,7 @@ export interface OverlayRenderState {
   accentColor: string;
   inspectorTab?: 'design' | 'prototype' | 'inspect';
   prototypeDraft?: { sourceId: string; currentWorld: Point2D } | null;
+  activeGuideId?: string | null;
 }
 
 export function renderOverlayCanvas(
@@ -49,6 +50,32 @@ export function renderOverlayCanvas(
   ctx.save();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
+
+  // Persistent Manual Ruler Guide Lines (behind selection/tool overlays)
+  if (page.guides && page.guides.length > 0) {
+    ctx.save();
+    for (const mg of page.guides) {
+      const isActive = ov.activeGuideId === mg.id;
+      ctx.strokeStyle = isActive ? '#0284C7' : 'rgba(14, 165, 233, 0.72)';
+      ctx.lineWidth = isActive ? 1.5 : 1;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      if (mg.orientation === 'v') {
+        const sx = Math.round(worldToScreen(mg.position, 0, camera).x) + 0.5;
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx, cssH);
+        ctx.stroke();
+        if (isActive) drawDimensionTag(ctx, sx + 22, 26, `X: ${mg.position}`, '#0284C7');
+      } else {
+        const sy = Math.round(worldToScreen(0, mg.position, camera).y) + 0.5;
+        ctx.moveTo(0, sy);
+        ctx.lineTo(cssW, sy);
+        ctx.stroke();
+        if (isActive) drawDimensionTag(ctx, 44, sy - 12, `Y: ${mg.position}`, '#0284C7');
+      }
+    }
+    ctx.restore();
+  }
 
   // Draw top-level frame / component labels (and Flow start badge in Prototype mode)
   ctx.font = '500 11px "IBM Plex Sans", system-ui, sans-serif';
@@ -175,6 +202,14 @@ export function renderOverlayCanvas(
         if (node.type === 'polygon' && node.width * camera.zoom >= 40) {
           const pp = toScreen(node.width * 0.78, node.height * 0.22);
           drawRoundHandle(ctx, pp.x, pp.y, selColor);
+        }
+
+        // Ellipse arc start / sweep / donut handles
+        if (node.type === 'ellipse' && node.width * camera.zoom >= 40 && node.height * camera.zoom >= 40) {
+          for (const eh of getEllipseArcHandles(node)) {
+            const ep = toScreen(eh.x, eh.y);
+            drawRoundHandle(ctx, ep.x, ep.y, selColor);
+          }
         }
 
         // Auto Layout on-canvas gap & padding handles
@@ -462,16 +497,63 @@ export function renderOverlayCanvas(
     for (const srcNode of Object.values(page.nodes)) {
       if (!srcNode.visible || !srcNode.interactions || srcNode.interactions.length === 0) continue;
       const sb = getWorldBounds(page, srcNode.id);
-      const startPt = worldToScreen(sb.x + sb.width, sb.y + sb.height / 2, camera);
-      const isHighlighted = ov.selectedIds.includes(srcNode.id);
-      for (const inter of srcNode.interactions) {
-        if (!inter.targetFrameId) continue;
+      const isHighlighted = ov.selectedIds.includes(srcNode.id) || ov.hoveredId === srcNode.id;
+      const targetInters = srcNode.interactions.filter((inter) => Boolean(inter.targetFrameId));
+      targetInters.forEach((inter, interIdx) => {
+        if (!inter.targetFrameId) return;
         const tgt = page.nodes[inter.targetFrameId];
-        if (!tgt || !tgt.visible) continue;
+        if (!tgt || !tgt.visible) return;
         const tb = getWorldBounds(page, tgt.id);
-        const endPt = worldToScreen(tb.x, tb.y + tb.height / 2, camera);
+        const yOffset = targetInters.length > 1 ? (interIdx - (targetInters.length - 1) / 2) * 14 : 0;
+        const startPt = worldToScreen(sb.x + sb.width, sb.y + sb.height / 2 + yOffset, camera);
+        const endPt = worldToScreen(tb.x, tb.y + tb.height / 2 + yOffset, camera);
         drawNoodle(startPt.x, startPt.y, endPt.x, endPt.y, isHighlighted);
-      }
+        if (isHighlighted) {
+          const midX = (startPt.x + endPt.x) / 2;
+          const midY = (startPt.y + endPt.y) / 2;
+          const transLabel =
+            inter.transition === 'smart-animate'
+              ? 'Smart'
+              : inter.transition === 'instant'
+                ? 'Instant'
+                : inter.transition;
+          drawDimensionTag(
+            ctx,
+            midX,
+            midY - 12,
+            `${inter.trigger === 'hover' ? 'Hover' : 'Click'} · ${transLabel}`,
+            accent
+          );
+        }
+      });
+    }
+
+    // Draw interactive + noodle handle on hovered node as well as selected node
+    const noodleSourceId =
+      ov.selectedIds.length === 1 ? ov.selectedIds[0] : ov.hoveredId;
+    if (noodleSourceId && !ov.prototypeDraft && page.nodes[noodleSourceId]?.visible) {
+      const n = page.nodes[noodleSourceId];
+      const wb = getWorldBounds(page, n.id);
+      const handlePt = worldToScreen(wb.x + wb.width, wb.y + wb.height / 2, camera);
+      const hx = handlePt.x + 10;
+      const hy = handlePt.y;
+      ctx.save();
+      ctx.fillStyle = accent;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(hx, hy, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(hx - 3, hy);
+      ctx.lineTo(hx + 3, hy);
+      ctx.moveTo(hx, hy - 3);
+      ctx.lineTo(hx, hy + 3);
+      ctx.stroke();
+      ctx.restore();
     }
 
     if (ov.prototypeDraft && page.nodes[ov.prototypeDraft.sourceId]) {

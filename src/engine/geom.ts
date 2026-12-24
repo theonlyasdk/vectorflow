@@ -455,6 +455,9 @@ export type HandleType =
   | 'radius-sw'
   | 'star-inner'
   | 'polygon-sides'
+  | 'ellipse-arc-start'
+  | 'ellipse-arc-sweep'
+  | 'ellipse-donut'
   | 'al-gap'
   | 'al-pad-x'
   | 'al-pad-y';
@@ -491,6 +494,45 @@ export function getCornerRadiusHandles(
     { type: 'radius-se', index: 2, x: node.width - rSE, y: node.height - rSE },
     { type: 'radius-sw', index: 3, x: rSW, y: node.height - rSW },
   ];
+}
+
+export function getEllipseArcHandles(
+  node: SceneNode
+): Array<{ type: 'ellipse-arc-start' | 'ellipse-arc-sweep' | 'ellipse-donut'; x: number; y: number }> {
+  const cx = node.width / 2;
+  const cy = node.height / 2;
+  const rx = cx;
+  const ry = cy;
+  const startDeg = node.arcStart ?? 0;
+  const sweepDeg = node.arcSweep ?? 360;
+  const donut = node.donutRatio ?? 0;
+  const out: Array<{ type: 'ellipse-arc-start' | 'ellipse-arc-sweep' | 'ellipse-donut'; x: number; y: number }> = [];
+
+  if (sweepDeg < 359.5) {
+    const startRad = (startDeg * Math.PI) / 180;
+    out.push({
+      type: 'ellipse-arc-start',
+      x: cx + Math.cos(startRad) * rx * 0.75,
+      y: cy + Math.sin(startRad) * ry * 0.75,
+    });
+  }
+
+  const sweepRad = ((startDeg + (sweepDeg >= 360 ? 0 : sweepDeg)) * Math.PI) / 180;
+  out.push({
+    type: 'ellipse-arc-sweep',
+    x: cx + Math.cos(sweepRad) * rx * 0.75,
+    y: cy + Math.sin(sweepRad) * ry * 0.75,
+  });
+
+  const midRad = ((startDeg + sweepDeg / 2) * Math.PI) / 180;
+  const donutMult = Math.max(0.06, Math.min(0.95, donut));
+  out.push({
+    type: 'ellipse-donut',
+    x: cx + Math.cos(midRad) * rx * donutMult,
+    y: cy + Math.sin(midRad) * ry * donutMult,
+  });
+
+  return out;
 }
 
 export function hitTestHandles(
@@ -544,6 +586,16 @@ export function hitTestHandles(
       const p = toScreen(node.width * 0.78, node.height * 0.22);
       if (Math.hypot(screenPt.x - p.x, screenPt.y - p.y) <= hitR) {
         return { type: 'polygon-sides', nodeId: node.id };
+      }
+    }
+
+    // Ellipse arc / sweep / donut inner-ratio handles
+    if (node.type === 'ellipse' && node.width * camera.zoom >= 40 && node.height * camera.zoom >= 40) {
+      for (const eh of getEllipseArcHandles(node)) {
+        const ep = toScreen(eh.x, eh.y);
+        if (Math.hypot(screenPt.x - ep.x, screenPt.y - ep.y) <= hitR) {
+          return { type: eh.type, nodeId: node.id };
+        }
       }
     }
 

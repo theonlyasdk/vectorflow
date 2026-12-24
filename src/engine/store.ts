@@ -1,18 +1,24 @@
 import {
   AutoLayoutConfig,
+  BlendMode,
   BooleanOp,
   BrushConfig,
   Camera,
+  CanvasComment,
+  CanvasGuide,
   ColorStyle,
   ComponentPropertyDef,
   DEFAULT_AUTO_LAYOUT,
   DEFAULT_CONSTRAINTS,
   DEFAULT_IMAGE_ADJUSTMENTS,
   DesignVariable,
+  DropShadowEffect,
   ENGINE_CONSTANTS,
+  FillStyle,
   FrameThemeMode,
   GuideLine,
   LayoutConstraints,
+  NodeEffect,
   NodeType,
   Page,
   PathPoint,
@@ -21,6 +27,8 @@ import {
   PrototypeInteraction,
   Rect2D,
   SceneNode,
+  StrokeStyle,
+  TextAlign,
   TextStyle,
   ToolType,
   VariableMode,
@@ -103,6 +111,27 @@ export {
   loadProjectFromIDB,
 };
 
+export interface CopiedNodeStyle {
+  fills: FillStyle[];
+  strokes: StrokeStyle[];
+  shadows?: DropShadowEffect[];
+  shadow?: DropShadowEffect;
+  effects?: NodeEffect[];
+  opacity: number;
+  blendMode: BlendMode;
+  cornerRadius: number;
+  cornerRadii?: [number, number, number, number];
+  blur?: number;
+  backdropBlur?: number;
+  fontFamily?: string;
+  fontSize?: number;
+  fontWeight?: number;
+  lineHeight?: number;
+  letterSpacing?: number;
+  textAlign?: TextAlign;
+  textColor?: string;
+}
+
 export interface EditorState {
   doc: ProjectDocument;
   selectedIds: string[];
@@ -119,6 +148,7 @@ export interface EditorState {
   brush: BrushConfig;
   showGrid: boolean;
   clipboard: SceneNode[];
+  styleClipboard: CopiedNodeStyle | null;
   canUndo: boolean;
   canRedo: boolean;
 }
@@ -170,6 +200,7 @@ export class DesignStore {
       },
       showGrid: false,
       clipboard: [],
+      styleClipboard: null,
       canUndo: false,
       canRedo: false,
     };
@@ -762,6 +793,151 @@ export class DesignStore {
     if (topNodes.length > 0) {
       this.setSelection(createdTop);
     }
+  }
+
+  public copyStyle(): boolean {
+    const firstId = this.state.selectedIds[0];
+    if (!firstId) return false;
+    const node = this.getActivePage().nodes[firstId];
+    if (!node) return false;
+    this.state.styleClipboard = JSON.parse(
+      JSON.stringify({
+        fills: node.fills,
+        strokes: node.strokes,
+        shadows: node.shadows,
+        shadow: node.shadow,
+        effects: node.effects,
+        opacity: node.opacity,
+        blendMode: node.blendMode,
+        cornerRadius: node.cornerRadius,
+        cornerRadii: node.cornerRadii,
+        blur: node.blur,
+        backdropBlur: node.backdropBlur,
+        fontFamily: node.fontFamily,
+        fontSize: node.fontSize,
+        fontWeight: node.fontWeight,
+        lineHeight: node.lineHeight,
+        letterSpacing: node.letterSpacing,
+        textAlign: node.textAlign,
+        textColor: node.textColor,
+      })
+    ) as CopiedNodeStyle;
+    this.emit(true);
+    return true;
+  }
+
+  public pasteStyle(): void {
+    const s = this.state.styleClipboard;
+    if (!s || this.state.selectedIds.length === 0) return;
+    const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+    this.updateNodes(this.state.selectedIds, (n) => {
+      n.fills = clone(s.fills);
+      n.strokes = clone(s.strokes);
+      n.shadows = s.shadows ? clone(s.shadows) : undefined;
+      n.shadow = s.shadow ? clone(s.shadow) : undefined;
+      n.effects = s.effects ? clone(s.effects) : undefined;
+      n.opacity = s.opacity;
+      n.blendMode = s.blendMode;
+      n.cornerRadius = s.cornerRadius;
+      n.cornerRadii = s.cornerRadii ? [...s.cornerRadii] : undefined;
+      n.blur = s.blur;
+      n.backdropBlur = s.backdropBlur;
+      if (s.fontFamily) n.fontFamily = s.fontFamily;
+      if (s.fontSize !== undefined) n.fontSize = s.fontSize;
+      if (s.fontWeight !== undefined) n.fontWeight = s.fontWeight;
+      if (s.lineHeight !== undefined) n.lineHeight = s.lineHeight;
+      if (s.letterSpacing !== undefined) n.letterSpacing = s.letterSpacing;
+      if (s.textAlign !== undefined) n.textAlign = s.textAlign;
+      if (s.textColor !== undefined) n.textColor = s.textColor;
+    });
+  }
+
+  // Persistent Ruler Guides
+  public addPageGuide(orientation: 'h' | 'v', position: number): string {
+    const id = createUid('guide');
+    const rounded = Math.round(position);
+    this.mutateDoc((_doc, page) => {
+      if (!page.guides) page.guides = [];
+      page.guides.push({ id, orientation, position: rounded });
+    });
+    return id;
+  }
+
+  public updatePageGuide(id: string, position: number, recordHistory = false): void {
+    const rounded = Math.round(position);
+    this.mutateDoc((_doc, page) => {
+      const g = page.guides?.find((item) => item.id === id);
+      if (g) g.position = rounded;
+    }, recordHistory);
+  }
+
+  public removePageGuide(id: string): void {
+    this.mutateDoc((_doc, page) => {
+      if (!page.guides) return;
+      page.guides = page.guides.filter((g) => g.id !== id);
+    });
+  }
+
+  public clearPageGuides(): void {
+    this.mutateDoc((_doc, page) => {
+      page.guides = [];
+    });
+  }
+
+  // On-Canvas Annotations / Comments
+  public addComment(x: number, y: number, text: string, nodeId?: string | null, author = 'You'): string {
+    const id = createUid('cmt');
+    const comment: CanvasComment = {
+      id,
+      x: Math.round(x),
+      y: Math.round(y),
+      nodeId: nodeId || null,
+      author,
+      text: text.trim() || 'Comment',
+      createdAt: Date.now(),
+      resolved: false,
+      replies: [],
+    };
+    this.mutateDoc((_doc, page) => {
+      if (!page.comments) page.comments = [];
+      page.comments.push(comment);
+    });
+    return id;
+  }
+
+  public replyToComment(commentId: string, text: string, author = 'You'): void {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    this.mutateDoc((_doc, page) => {
+      const c = page.comments?.find((item) => item.id === commentId);
+      if (!c) return;
+      if (!c.replies) c.replies = [];
+      c.replies.push({ id: createUid('rep'), author, text: trimmed, createdAt: Date.now() });
+    });
+  }
+
+  public toggleCommentResolved(commentId: string): void {
+    this.mutateDoc((_doc, page) => {
+      const c = page.comments?.find((item) => item.id === commentId);
+      if (c) c.resolved = !c.resolved;
+    });
+  }
+
+  public moveComment(commentId: string, x: number, y: number, recordHistory = true): void {
+    this.mutateDoc((_doc, page) => {
+      const c = page.comments?.find((item) => item.id === commentId);
+      if (c) {
+        c.x = Math.round(x);
+        c.y = Math.round(y);
+      }
+    }, recordHistory);
+  }
+
+  public deleteComment(commentId: string): void {
+    this.mutateDoc((_doc, page) => {
+      if (!page.comments) return;
+      page.comments = page.comments.filter((c) => c.id !== commentId);
+    });
   }
 
   // Pages

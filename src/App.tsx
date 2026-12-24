@@ -46,6 +46,8 @@ import { AiImageModal } from './components/ai/AiImageModal';
 import { AiSearchModal } from './components/ai/AiSearchModal';
 import { PreferencesCategory, PreferencesModal } from './components/PreferencesModal';
 import { DocumentsModal } from './components/DocumentsModal';
+import { FindReplaceModal } from './components/FindReplaceModal';
+import { createDocumentSnapshot } from './engine/documentLibrary';
 import { PrototypePlayer } from './components/PrototypePlayer';
 import { IconifyModal, fetchIconifySvg } from './components/IconifyModal';
 import { TopBar } from './components/TopBar';
@@ -100,6 +102,7 @@ export default function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [documentsOpen, setDocumentsOpen] = useState(false);
+  const [findReplaceOpen, setFindReplaceOpen] = useState(false);
   const [iconifyOpen, setIconifyOpen] = useState(false);
   const [activeLibraryDocId, setActiveLibraryDocId] = useState<string | null>(null);
   const [prototypeOpen, setPrototypeOpen] = useState(false);
@@ -305,8 +308,8 @@ export default function App() {
       store, prefs, setPrefs, isDark, shortcuts, viewportRef, selectedImageSource,
       fileInputRef, imageInputRef, kitImportInputRef, fitAll, fitSelection, zoomToPercent, saveJson,
       shortcutsOpen, commandOpen, exportOpen, documentsOpen, prototypeOpen, prefsCategory, schemaModalTab,
-      aiModalMode, aiImageModalMode, aiSearchOpen, setPanelsHidden, setCommandOpen, setExportOpen,
-      setDocumentsOpen, setPrefsCategory, setShortcutsOpen, setSchemaModalTab, setAiDesignerInitialPrompt,
+      aiModalMode, aiImageModalMode, aiSearchOpen, findReplaceOpen, setPanelsHidden, setCommandOpen, setExportOpen,
+      setDocumentsOpen, setFindReplaceOpen, setPrefsCategory, setShortcutsOpen, setSchemaModalTab, setAiDesignerInitialPrompt,
       setAiModalMode, setAiImageModalMode, setAiSearchOpen, setContextMenu, setIconifyOpen,
     });
 
@@ -432,6 +435,15 @@ export default function App() {
         setShortcutsOpen={setShortcutsOpen}
         setExportOpen={setExportOpen}
         setDocumentsOpen={setDocumentsOpen}
+        setFindReplaceOpen={setFindReplaceOpen}
+        onSaveCheckpoint={() => {
+          createDocumentSnapshot(
+            store.state.doc,
+            `Snapshot ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+            activeLibraryDocId
+          );
+          setDocumentsOpen(true);
+        }}
         setVersion={setVersion}
         mcpEnabled={mcpEnabled}
         setMcpStartupPrompt={setMcpStartupPrompt}
@@ -470,6 +482,9 @@ export default function App() {
           smoothScroll={prefs.smoothScroll}
           smoothZoom={prefs.smoothZoom}
           zoomStepPercent={prefs.zoomStepPercent}
+          showRulers={prefs.showRulers}
+          showMinimap={prefs.showMinimap}
+          showComments={prefs.showComments}
           draggedKitItem={draggedKitItem}
           activeColorMap={activeColorMap}
           onDragKitItemEnd={() => handleDragKitItemStart(null)}
@@ -690,6 +705,14 @@ export default function App() {
         <PrototypePlayer
           store={store}
           onClose={() => setPrototypeOpen(false)}
+        />
+      )}
+
+      {findReplaceOpen && (
+        <FindReplaceModal
+          store={store}
+          version={version}
+          onClose={() => setFindReplaceOpen(false)}
         />
       )}
 

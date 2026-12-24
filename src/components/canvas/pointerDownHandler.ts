@@ -145,6 +145,13 @@ export function runPointerDown(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
       return;
     }
 
+    // Comment Pin tool
+    if (tool === 'comment') {
+      const hitNodeId = hitTestPage(page, worldPt, cam.zoom, { deep: false });
+      ctx.onRequestAddComment?.(worldPt.x, worldPt.y, hitNodeId);
+      return;
+    }
+
     // Freehand Vector Pencil tool
     if (tool === 'pencil') {
       ctx.dragRef.current = { kind: 'pencil', points: [worldPt] };
@@ -268,19 +275,47 @@ export function runPointerDown(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
       ctx.store.state.selectedPathPointIdx = null;
     }
 
-    // Prototype mode: check + noodle handle on selected node
-    if (ctx.store.state.inspectorTab === 'prototype' && ctx.store.state.selectedIds.length === 1) {
-      const selNode = page.nodes[ctx.store.state.selectedIds[0]];
+    // Prototype mode: check + noodle handle on selected or hovered node
+    if (ctx.store.state.inspectorTab === 'prototype') {
+      const noodleSourceId =
+        ctx.store.state.selectedIds.length === 1
+          ? ctx.store.state.selectedIds[0]
+          : ctx.store.state.hoveredId;
+      const selNode = noodleSourceId ? page.nodes[noodleSourceId] : null;
       if (selNode && selNode.visible) {
-        const m = getWorldMatrix(page, selNode.id);
-        const wEdge = applyMatrix(m, { x: selNode.width, y: selNode.height / 2 });
-        const sEdge = worldToScreen(wEdge.x, wEdge.y, cam);
-        if (Math.hypot(screenPt.x - (sEdge.x + 10), screenPt.y - sEdge.y) <= 11) {
+        const wb = getWorldBounds(page, selNode.id);
+        const sEdge = worldToScreen(wb.x + wb.width, wb.y + wb.height / 2, cam);
+        if (Math.hypot(screenPt.x - (sEdge.x + 10), screenPt.y - sEdge.y) <= 12) {
+          ctx.store.setSelection([selNode.id]);
           ctx.store.state.prototypeDraft = { sourceId: selNode.id, currentWorld: worldPt };
           ctx.dragRef.current = { kind: 'protoNoodle', sourceId: selNode.id };
           ctx.store.emit(false);
           return;
         }
+      }
+    }
+
+    // Persistent Manual Guide Line drag
+    if (tool === 'select' && page.guides && page.guides.length > 0) {
+      const hitGuide = page.guides.find((g) => {
+        if (g.orientation === 'v') {
+          const sx = worldToScreen(g.position, 0, cam).x;
+          return Math.abs(screenPt.x - sx) <= 5;
+        }
+        const sy = worldToScreen(0, g.position, cam).y;
+        return Math.abs(screenPt.y - sy) <= 5;
+      });
+      if (hitGuide) {
+        ctx.store.beginBatch();
+        if (ctx.activeGuideIdRef) ctx.activeGuideIdRef.current = hitGuide.id;
+        ctx.dragRef.current = {
+          kind: 'guideDrag',
+          guideId: hitGuide.id,
+          orientation: hitGuide.orientation,
+        };
+        ctx.setCursorStyle(hitGuide.orientation === 'v' ? 'ew-resize' : 'ns-resize');
+        ctx.store.emit(false);
+        return;
       }
     }
 

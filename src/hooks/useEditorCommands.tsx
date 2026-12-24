@@ -92,10 +92,12 @@ export function useEditorCommands(opts: {
   aiModalMode: AiTargetMode | null;
   aiImageModalMode: 'create' | 'edit' | null;
   aiSearchOpen: boolean;
+  findReplaceOpen?: boolean;
   setPanelsHidden: React.Dispatch<React.SetStateAction<boolean>>;
   setCommandOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setExportOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setDocumentsOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  setFindReplaceOpen?: React.Dispatch<React.SetStateAction<boolean>>;
   setPrefsCategory: React.Dispatch<React.SetStateAction<PreferencesCategory | null>>;
   setShortcutsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setSchemaModalTab: React.Dispatch<React.SetStateAction<'prompt' | 'project' | 'kit' | 'import' | null>>;
@@ -131,10 +133,12 @@ export function useEditorCommands(opts: {
     aiModalMode,
     aiImageModalMode,
     aiSearchOpen,
+    findReplaceOpen,
     setPanelsHidden,
     setCommandOpen,
     setExportOpen,
     setDocumentsOpen,
+    setFindReplaceOpen,
     setPrefsCategory,
     setShortcutsOpen,
     setSchemaModalTab,
@@ -173,12 +177,16 @@ export function useEditorCommands(opts: {
         case 'tool.measure': store.setTool('measure'); break;
         case 'tool.hand': store.setTool('hand'); break;
         case 'tool.zoom': store.setTool('zoom'); break;
+        case 'tool.comment': store.setTool('comment'); break;
         case 'edit.undo': store.undo(); break;
         case 'edit.redo': store.redo(); break;
         case 'edit.duplicate': store.duplicateSelection(); break;
         case 'edit.selectAll': store.setSelection([...store.getActivePage().rootIds]); break;
         case 'edit.copy': store.copySelection(); break;
         case 'edit.paste': store.pasteClipboard(); break;
+        case 'edit.copyStyle': store.copyStyle(); break;
+        case 'edit.pasteStyle': store.pasteStyle(); break;
+        case 'edit.findReplace': setFindReplaceOpen?.((v) => !v); break;
         case 'edit.delete': store.deleteNodes(store.state.selectedIds); break;
         case 'arrange.group': store.groupSelection(); break;
         case 'arrange.ungroup': store.ungroupSelection(); break;
@@ -193,13 +201,15 @@ export function useEditorCommands(opts: {
         case 'view.zoom100': zoomToPercent(1); break;
         case 'view.zoomIn': zoomToPercent(store.getTargetCamera().zoom * (1 + prefs.zoomStepPercent / 100)); break;
         case 'view.zoomOut': zoomToPercent(store.getTargetCamera().zoom / (1 + prefs.zoomStepPercent / 100)); break;
+        case 'view.toggleRulers': setPrefs((p) => ({ ...p, showRulers: !p.showRulers })); break;
+        case 'view.toggleMinimap': setPrefs((p) => ({ ...p, showMinimap: !p.showMinimap })); break;
         case 'view.toggleUI': setPanelsHidden((h) => !h); break;
         case 'view.commandPalette': setCommandOpen((o) => !o); break;
         case 'file.saveJson': saveJson(); break;
         case 'file.export': setExportOpen(true); break;
       }
     },
-    [store, prefs.zoomStepPercent, fitAll, fitSelection, zoomToPercent, saveJson, setPanelsHidden, setCommandOpen, setExportOpen]
+    [store, prefs.zoomStepPercent, setPrefs, fitAll, fitSelection, zoomToPercent, saveJson, setPanelsHidden, setCommandOpen, setExportOpen, setFindReplaceOpen]
   );
 
   const buildCanvasContextMenu = useCallback((): ContextMenuItemDef[] => {
@@ -208,6 +218,8 @@ export function useEditorCommands(opts: {
     return [
       { label: 'Copy', icon: <IconCopy />, shortcut: keyFor('edit.copy'), disabled: !hasSel, action: () => store.copySelection() },
       { label: 'Paste', icon: <IconPaste />, shortcut: keyFor('edit.paste'), disabled: store.state.clipboard.length === 0, action: () => store.pasteClipboard() },
+      { label: 'Copy Style', icon: <IconEyedropper />, shortcut: keyFor('edit.copyStyle'), disabled: !hasSel, action: () => store.copyStyle() },
+      { label: 'Paste Style', icon: <IconBrush />, shortcut: keyFor('edit.pasteStyle'), disabled: !hasSel || !store.state.styleClipboard, action: () => store.pasteStyle() },
       { label: 'Duplicate', icon: <IconDuplicate />, shortcut: keyFor('edit.duplicate'), disabled: !hasSel, action: () => store.duplicateSelection() },
       ...(prefs.aiEnabled
         ? [
@@ -305,7 +317,8 @@ export function useEditorCommands(opts: {
         schemaModalTab === null &&
         aiModalMode === null &&
         aiImageModalMode === null &&
-        !aiSearchOpen
+        !aiSearchOpen &&
+        !findReplaceOpen
       ) {
         e.preventDefault();
         setPrefsCategory((cur) => (cur ? null : 'appearance'));
@@ -322,7 +335,8 @@ export function useEditorCommands(opts: {
         schemaModalTab !== null ||
         aiModalMode !== null ||
         aiImageModalMode !== null ||
-        aiSearchOpen
+        aiSearchOpen ||
+        findReplaceOpen
       ) {
         return;
       }
@@ -380,8 +394,8 @@ export function useEditorCommands(opts: {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    shortcuts, shortcutsOpen, commandOpen, exportOpen, prototypeOpen, prefsCategory,
-    schemaModalTab, aiModalMode, aiImageModalMode, aiSearchOpen,
+    shortcuts, shortcutsOpen, commandOpen, exportOpen, documentsOpen, prototypeOpen, prefsCategory,
+    schemaModalTab, aiModalMode, aiImageModalMode, aiSearchOpen, findReplaceOpen,
     prefs.nudgeSmall, prefs.nudgeLarge, store, runActionById, setPrefsCategory,
   ]);
 
@@ -443,12 +457,16 @@ export function useEditorCommands(opts: {
         case 'tool.measure': return <IconRuler />;
         case 'tool.hand': return <IconHand />;
         case 'tool.zoom': return <IconZoom />;
+        case 'tool.comment': return <IconSparkles />;
         case 'edit.undo': return <IconUndo />;
         case 'edit.redo': return <IconRedo />;
         case 'edit.duplicate': return <IconDuplicate />;
         case 'edit.selectAll': return <IconLayers />;
         case 'edit.copy': return <IconCopy />;
         case 'edit.paste': return <IconPaste />;
+        case 'edit.copyStyle': return <IconEyedropper />;
+        case 'edit.pasteStyle': return <IconBrush />;
+        case 'edit.findReplace': return <IconGlobeSearch />;
         case 'edit.delete': return <IconTrash />;
         case 'arrange.group': return <IconGroup />;
         case 'arrange.ungroup': return <IconGroup />;
@@ -463,6 +481,8 @@ export function useEditorCommands(opts: {
         case 'view.zoom100': return <IconZoom />;
         case 'view.zoomIn': return <IconZoomIn />;
         case 'view.zoomOut': return <IconZoomOut />;
+        case 'view.toggleRulers': return <IconRuler />;
+        case 'view.toggleMinimap': return <IconGrid />;
         case 'view.toggleUI': return <IconSidebarLeft />;
         case 'view.commandPalette': return <IconCommand />;
         case 'file.saveJson': return <IconSave />;
@@ -495,6 +515,18 @@ export function useEditorCommands(opts: {
           store.state.showGrid = !store.state.showGrid;
           store.emit(true);
         },
+      },
+      {
+        id: 'view.comments',
+        label: prefs.showComments ? 'Hide Comments' : 'Show Comments',
+        icon: <IconLayers />,
+        run: () => setPrefs((p) => ({ ...p, showComments: !p.showComments })),
+      },
+      {
+        id: 'view.clearGuides',
+        label: 'Clear Ruler Guides',
+        icon: <IconRuler />,
+        run: () => store.clearPageGuides(),
       },
       ...(prefs.aiEnabled
         ? [

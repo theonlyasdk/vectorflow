@@ -7,6 +7,7 @@ import {
   Frame,
   Hand,
   Lasso,
+  MessageSquare,
   MousePointer2,
   Paintbrush,
   Pencil,
@@ -78,7 +79,8 @@ type PillSlot =
   | 'eyedropper'
   | 'measure'
   | 'hand'
-  | 'zoom';
+  | 'zoom'
+  | 'comment';
 
 function slotForTool(tool: ToolType): PillSlot {
   if (tool === 'select' || tool === 'lasso') return 'selectGroup';
@@ -775,6 +777,19 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
           }}
         >
           <Search {...TOOL_ICON_PROPS} />
+        </ToolBtn>
+
+        {/* Comment Pin */}
+        <ToolBtn
+          btnRef={setBtnRef('comment')}
+          title={`Comment${getKey('tool.comment')}`}
+          active={activeTool === 'comment'}
+          onSelect={() => {
+            store.setTool('comment');
+            closeMenu();
+          }}
+        >
+          <MessageSquare {...TOOL_ICON_PROPS} />
         </ToolBtn>
       </div>
     </div>

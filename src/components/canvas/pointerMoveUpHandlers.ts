@@ -15,6 +15,7 @@ import {
   RAD_TO_DEG,
   rectsIntersect,
   screenToWorld,
+  worldToScreen,
 } from '../../engine/math';
 import { paintRasterStroke, sampleCanvasHex, serializeRasterCanvas } from '../../engine/renderer';
 import { applyAxisConstraint } from '../../engine/store';
@@ -76,6 +77,17 @@ export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
           ctx.setCursorStyle('default');
         }
         const hov = hitTestPage(page, worldPt, cam.zoom, { deep: e.altKey || e.metaKey || e.ctrlKey });
+        if (!hHit && page.guides && page.guides.length > 0) {
+          const hitGuide = page.guides.find((g) => {
+            if (g.orientation === 'v') {
+              return Math.abs(screenPt.x - worldToScreen(g.position, 0, cam).x) <= 5;
+            }
+            return Math.abs(screenPt.y - worldToScreen(0, g.position, cam).y) <= 5;
+          });
+          if (hitGuide) {
+            ctx.setCursorStyle(hitGuide.orientation === 'v' ? 'ew-resize' : 'ns-resize');
+          }
+        }
         const hovChanged = hov !== ctx.store.state.hoveredId;
         if (hovChanged) {
           ctx.store.state.hoveredId = hov;
@@ -103,6 +115,12 @@ export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
     if (drag.kind === 'protoNoodle') {
       ctx.store.state.prototypeDraft = { sourceId: drag.sourceId, currentWorld: worldPt };
       ctx.store.emit(false);
+      return;
+    }
+
+    if (drag.kind === 'guideDrag') {
+      const pos = drag.orientation === 'v' ? Math.round(worldPt.x) : Math.round(worldPt.y);
+      ctx.store.updatePageGuide(drag.guideId, pos, false);
       return;
     }
 
@@ -292,7 +310,7 @@ export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
         hType === 'radius-ne' ||
         hType === 'radius-se' ||
         hType === 'radius-sw';
-      if (drag.handle.nodeId && (isCornerRadiusHandle || hType === 'star-inner' || hType === 'polygon-sides' || hType === 'al-gap' || hType === 'al-pad-x' || hType === 'al-pad-y')) {
+      if (drag.handle.nodeId && (isCornerRadiusHandle || hType === 'star-inner' || hType === 'polygon-sides' || hType === 'ellipse-arc-start' || hType === 'ellipse-arc-sweep' || hType === 'ellipse-donut' || hType === 'al-gap' || hType === 'al-pad-x' || hType === 'al-pad-y')) {
         const n = page.nodes[drag.handle.nodeId];
         const init = drag.initNodes.get(drag.handle.nodeId);
         if (!n || !init) return;
@@ -332,6 +350,30 @@ export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
         } else if (hType === 'polygon-sides') {
           const sides = Math.round((init.sides ?? 3) + dx / 18);
           n.sides = Math.max(3, Math.min(16, sides));
+        } else if (hType === 'ellipse-arc-start' || hType === 'ellipse-arc-sweep' || hType === 'ellipse-donut') {
+          const inv = invertMatrix(getWorldMatrix(page, n.id));
+          const localPt = applyMatrix(inv, worldPt);
+          const rx = Math.max(1, n.width / 2);
+          const ry = Math.max(1, n.height / 2);
+          const nx = (localPt.x - rx) / rx;
+          const ny = (localPt.y - ry) / ry;
+          let deg = Math.round((Math.atan2(ny, nx) * 180) / Math.PI);
+          if (deg < 0) deg += 360;
+          if (hType === 'ellipse-donut') {
+            const dist = Math.hypot(nx, ny);
+            n.donutRatio = Number(Math.max(0, Math.min(0.95, dist)).toFixed(2));
+          } else if (hType === 'ellipse-arc-start') {
+            const oldStart = n.arcStart ?? 0;
+            const oldEnd = oldStart + (n.arcSweep ?? 360);
+            const newSweep = ((oldEnd - deg) % 360 + 360) % 360;
+            n.arcStart = deg;
+            n.arcSweep = newSweep < 4 ? 4 : newSweep;
+          } else {
+            const startDeg = n.arcStart ?? 0;
+            let sweep = ((deg - startDeg) % 360 + 360) % 360;
+            if (sweep < 4) sweep = 360;
+            n.arcSweep = sweep;
+          }
         } else if (hType === 'al-gap' && n.autoLayout) {
           const delta = n.autoLayout.mode === 'horizontal' ? dx : dy;
           n.autoLayout.gap = Math.max(0, Math.round((init.gap ?? 12) + delta));
@@ -604,6 +646,19 @@ export function runPointerUp(ctx: CanvasPointerCtx, e: React.PointerEvent<HTMLDi
     if (drag.kind === 'pan') {
       ctx.setCursorStyle(ctx.spaceHeldRef.current ? 'grab' : cursorForTool(ctx.store.state.activeTool));
       ctx.store.emit(true);
+      return;
+    }
+
+    if (drag.kind === 'guideDrag') {
+      const sp = ctx.getLocalScreenPt(e.clientX, e.clientY);
+      if (ctx.activeGuideIdRef) ctx.activeGuideIdRef.current = null;
+      if ((drag.orientation === 'v' && sp.x < 18) || (drag.orientation === 'h' && sp.y < 18)) {
+        ctx.store.removePageGuide(drag.guideId);
+        ctx.store.commitBatch();
+      } else {
+        ctx.store.commitBatch();
+      }
+      ctx.setCursorStyle(cursorForTool(ctx.store.state.activeTool));
       return;
     }
 

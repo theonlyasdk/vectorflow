@@ -35,7 +35,8 @@ export type ToolType =
   | 'eyedropper'
   | 'measure'
   | 'hand'
-  | 'zoom';
+  | 'zoom'
+  | 'comment';
 
 export type BlendMode =
   | 'source-over'
@@ -118,7 +119,7 @@ export interface LayoutConstraints {
 
 export type PrototypeTrigger = 'click' | 'hover';
 export type PrototypeActionType = 'navigate' | 'back' | 'overlay' | 'close-overlay' | 'url';
-export type PrototypeTransition = 'instant' | 'dissolve' | 'slide-left' | 'slide-right' | 'slide-up';
+export type PrototypeTransition = 'instant' | 'dissolve' | 'slide-left' | 'slide-right' | 'slide-up' | 'smart-animate';
 
 export interface PrototypeInteraction {
   id: string;
@@ -297,6 +298,8 @@ export interface SceneNode {
   themeMode?: FrameThemeMode;
   // Prototyping
   interactions?: PrototypeInteraction[];
+  scrollDirection?: 'none' | 'vertical' | 'horizontal' | 'both';
+  fixedWhenScrolling?: boolean;
   // Component / Instance
   componentId?: string | null;
   componentProperties?: ComponentPropertyDef[];
@@ -304,6 +307,31 @@ export interface SceneNode {
   variantProperties?: Record<string, string>;
   propertyValues?: Record<string, string | boolean>;
   overrides?: Record<string, unknown>;
+}
+
+export interface CanvasGuide {
+  id: string;
+  orientation: 'h' | 'v';
+  position: number;
+}
+
+export interface CanvasCommentReply {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: number;
+}
+
+export interface CanvasComment {
+  id: string;
+  x: number;
+  y: number;
+  nodeId?: string | null;
+  author: string;
+  text: string;
+  createdAt: number;
+  resolved?: boolean;
+  replies?: CanvasCommentReply[];
 }
 
 export interface Page {
@@ -314,6 +342,8 @@ export interface Page {
   nodes: Record<string, SceneNode>;
   camera: Camera;
   prototypeStartFrameId?: string | null;
+  guides?: CanvasGuide[];
+  comments?: CanvasComment[];
 }
 
 export interface Camera {

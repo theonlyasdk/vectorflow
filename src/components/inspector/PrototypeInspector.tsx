@@ -46,9 +46,17 @@ const ACTION_OPTIONS: { value: PrototypeActionType; label: string }[] = [
 const TRANSITION_OPTIONS: { value: PrototypeTransition; label: string }[] = [
   { value: 'instant', label: 'Instant' },
   { value: 'dissolve', label: 'Dissolve' },
+  { value: 'smart-animate', label: 'Smart Animate' },
   { value: 'slide-left', label: 'Slide Left' },
   { value: 'slide-right', label: 'Slide Right' },
   { value: 'slide-up', label: 'Slide Up' },
+];
+
+const SCROLL_DIRECTION_OPTIONS: { value: NonNullable<SceneNode['scrollDirection']>; label: string }[] = [
+  { value: 'none', label: 'No Scrolling' },
+  { value: 'vertical', label: 'Vertical Scroll' },
+  { value: 'horizontal', label: 'Horizontal Scroll' },
+  { value: 'both', label: 'Both Axes' },
 ];
 
 export const PrototypeInspector: React.FC<{
@@ -264,6 +272,42 @@ export const PrototypeInspector: React.FC<{
           </div>
         )}
       </div>
+
+      {/* Scroll Behavior & Sticky Pinning */}
+      {primary && (
+        <div className="p-2.5 space-y-2">
+          <span className="text-[0.875rem] font-medium text-[var(--text-secondary)]">
+            Scroll Behavior
+          </span>
+          {(primary.type === 'frame' || primary.type === 'component') && (
+            <div className="space-y-1">
+              <span className="text-[0.8333rem] text-[var(--text-muted)]">Overflow Scrolling</span>
+              <CustomSelect<NonNullable<SceneNode['scrollDirection']>>
+                value={primary.scrollDirection || 'none'}
+                options={SCROLL_DIRECTION_OPTIONS}
+                onChange={(val) =>
+                  store.updateNodes([primary.id], (n) => {
+                    n.scrollDirection = val;
+                    if (val !== 'none') n.clipContent = true;
+                  })
+                }
+                title="Overflow Scrolling"
+              />
+            </div>
+          )}
+          {primary.parentId && page.nodes[primary.parentId] && (
+            <CustomCheckbox
+              checked={Boolean(primary.fixedWhenScrolling)}
+              onChange={(checked) =>
+                store.updateNodes([primary.id], (n) => {
+                  n.fixedWhenScrolling = checked;
+                })
+              }
+              label="Fix position when scrolling"
+            />
+          )}
+        </div>
+      )}
 
       {/* Active Page Flows Overview */}
       {pageFlows.length > 0 && (

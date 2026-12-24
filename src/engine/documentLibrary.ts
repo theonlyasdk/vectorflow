@@ -10,6 +10,20 @@ import { DEFAULT_AUTO_LAYOUT } from './types';
 
 const DOCUMENTS_STORAGE_KEY = 'vectorflow_saved_documents_v1';
 const DOCUMENTS_VIEW_KEY = 'vectorflow_documents_view_v1';
+const SNAPSHOTS_STORAGE_KEY = 'vectorflow_doc_snapshots_v1';
+
+export interface DocumentSnapshot {
+  id: string;
+  docKey: string;
+  name: string;
+  createdAt: number;
+  pageCount: number;
+  nodeCount: number;
+  width: number;
+  height: number;
+  thumbnail: string | null;
+  doc: ProjectDocument;
+}
 
 export type DocumentGalleryView = 'large' | 'list' | 'details';
 
@@ -221,6 +235,90 @@ export function deleteSavedDocument(id: string): SavedDocumentEntry[] {
   const next = loadSavedDocuments().filter((e) => e.id !== id);
   writeSavedDocuments(next);
   return next;
+}
+
+export function getDocumentSnapshotKey(
+  doc: ProjectDocument,
+  libraryDocId?: string | null
+): string {
+  if (libraryDocId) return libraryDocId;
+  return `doc:${(doc.name || 'untitled').trim().toLowerCase()}`;
+}
+
+function loadAllSnapshotsRaw(): DocumentSnapshot[] {
+  try {
+    const raw = localStorage.getItem(SNAPSHOTS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (s): s is DocumentSnapshot =>
+        Boolean(s) && typeof s.id === 'string' && typeof s.docKey === 'string' && Boolean(s.doc)
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function loadSnapshotsForDoc(docKey: string): DocumentSnapshot[] {
+  return loadAllSnapshotsRaw()
+    .filter((s) => s.docKey === docKey)
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+export function createDocumentSnapshot(
+  doc: ProjectDocument,
+  name: string,
+  libraryDocId?: string | null
+): { snapshots: DocumentSnapshot[]; created: DocumentSnapshot; error: string | null } {
+  const docKey = getDocumentSnapshotKey(doc, libraryDocId);
+  const serialized = serializeDocForStorage(doc);
+  const metrics = getDocumentMetrics(serialized);
+  const thumbnail = renderDocumentThumbnail(serialized);
+  const now = Date.now();
+  const existingAll = loadAllSnapshotsRaw();
+  const docSnaps = existingAll.filter((s) => s.docKey === docKey);
+
+  const created: DocumentSnapshot = {
+    id: createUid('snap'),
+    docKey,
+    name: name.trim() || `Snapshot ${docSnaps.length + 1}`,
+    createdAt: now,
+    pageCount: metrics.pageCount,
+    nodeCount: metrics.nodeCount,
+    width: metrics.width,
+    height: metrics.height,
+    thumbnail,
+    doc: serialized,
+  };
+
+  const trimmedForDoc = [created, ...docSnaps].slice(0, 25);
+  const nextAll = [...trimmedForDoc, ...existingAll.filter((s) => s.docKey !== docKey)];
+
+  try {
+    localStorage.setItem(SNAPSHOTS_STORAGE_KEY, JSON.stringify(nextAll));
+    return { snapshots: trimmedForDoc, created, error: null };
+  } catch {
+    return {
+      snapshots: docSnaps,
+      created,
+      error: 'Local storage is full. Delete older snapshots before creating more.',
+    };
+  }
+}
+
+export function deleteDocumentSnapshot(docKey: string, snapshotId: string): DocumentSnapshot[] {
+  const nextAll = loadAllSnapshotsRaw().filter(
+    (s) => !(s.docKey === docKey && s.id === snapshotId)
+  );
+  try {
+    localStorage.setItem(SNAPSHOTS_STORAGE_KEY, JSON.stringify(nextAll));
+  } catch {
+    // ignore storage failures
+  }
+  return nextAll
+    .filter((s) => s.docKey === docKey)
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 }
 
 export function downloadDocumentAsJson(doc: ProjectDocument): void {

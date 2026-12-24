@@ -113,6 +113,8 @@ export interface TopBarProps {
   setShortcutsOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setExportOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setDocumentsOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  setFindReplaceOpen?: React.Dispatch<React.SetStateAction<boolean>>;
+  onSaveCheckpoint?: () => void;
   setVersion: React.Dispatch<React.SetStateAction<number>>;
   mcpEnabled: boolean;
   setMcpStartupPrompt: React.Dispatch<React.SetStateAction<boolean>>;
@@ -125,7 +127,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   zoomTimerRef, zoomPercent, zoomToPercent, fitAll, fitSelection, saveJson, keyFor, imageInputRef,
   kitImportInputRef, aiGenerating, aiImageModalMode, aiSearchOpen, selectedImageSource,
   setAiDesignerInitialPrompt, setAiModalMode, setAiImageModalMode, setAiSearchOpen, setSchemaModalTab,
-  setCommandOpen, prefsCategory, setPrefsCategory, setShortcutsOpen, setExportOpen, setDocumentsOpen, setVersion, mcpEnabled, setMcpStartupPrompt, setMcpModalOpen,
+  setCommandOpen, prefsCategory, setPrefsCategory, setShortcutsOpen, setExportOpen, setDocumentsOpen, setFindReplaceOpen, onSaveCheckpoint, setVersion, mcpEnabled, setMcpStartupPrompt, setMcpModalOpen,
 }) => {
   const [activeSubmenu, setActiveSubmenu] = useState<'file' | 'edit' | 'view' | 'ai' | null>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
@@ -203,6 +205,9 @@ export const TopBar: React.FC<TopBarProps> = ({
                     {activeSubmenu === 'file' && (
                       <div className="absolute left-[calc(100%+4px)] -top-1.5 w-[17.5rem] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.6667em] py-1.5 z-50">
                         <MenuRow icon={<IconFolderOpen />} label="Documents..." onClick={() => { setDocumentsOpen(true); closeFileMenu(); }} />
+                        {onSaveCheckpoint && (
+                          <MenuRow icon={<IconSave />} label="Save Snapshot..." onClick={() => { onSaveCheckpoint(); closeFileMenu(); }} />
+                        )}
                         <MenuRow icon={<IconSave />} label="Save Project JSON" shortcut={keyFor('file.saveJson')} onClick={() => { saveJson(); closeFileMenu(); }} />
                         <hr className="my-1 border-0 border-t border-[var(--border-hairline)]" />
                         <MenuRow icon={<IconImage />} label="Import Image / SVG..." onClick={() => { imageInputRef.current?.click(); closeFileMenu(); }} />
@@ -227,6 +232,29 @@ export const TopBar: React.FC<TopBarProps> = ({
                       <div className="absolute left-[calc(100%+4px)] -top-1.5 w-[16.5rem] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] rounded-[0.6667em] py-1.5 z-50">
                         <MenuRow icon={<IconUndo />} label="Undo" shortcut={keyFor('edit.undo')} disabled={!store.state.canUndo} onClick={() => { store.undo(); closeFileMenu(); }} />
                         <MenuRow icon={<IconRedo />} label="Redo" shortcut={keyFor('edit.redo')} disabled={!store.state.canRedo} onClick={() => { store.redo(); closeFileMenu(); }} />
+                        <hr className="my-1 border-0 border-t border-[var(--border-hairline)]" />
+                        <MenuRow
+                          icon={<IconEyedropper />}
+                          label="Copy Style"
+                          shortcut={keyFor('edit.copyStyle')}
+                          disabled={store.state.selectedIds.length === 0}
+                          onClick={() => { store.copyStyle(); closeFileMenu(); }}
+                        />
+                        <MenuRow
+                          icon={<IconBrush />}
+                          label="Paste Style"
+                          shortcut={keyFor('edit.pasteStyle')}
+                          disabled={store.state.selectedIds.length === 0 || !store.state.styleClipboard}
+                          onClick={() => { store.pasteStyle(); closeFileMenu(); }}
+                        />
+                        {setFindReplaceOpen && (
+                          <MenuRow
+                            icon={<IconGlobeSearch />}
+                            label="Find & Replace..."
+                            shortcut={keyFor('edit.findReplace')}
+                            onClick={() => { setFindReplaceOpen(true); closeFileMenu(); }}
+                          />
+                        )}
                         <hr className="my-1 border-0 border-t border-[var(--border-hairline)]" />
                         <MenuRow icon={<IconPage />} label="New Page" onClick={() => { store.addPage(prefs.defaultPageBg); closeFileMenu(); }} />
                         <MenuRow icon={<IconDuplicate />} label="Duplicate Page" onClick={() => { store.duplicatePage(page.id); closeFileMenu(); }} />
@@ -254,6 +282,32 @@ export const TopBar: React.FC<TopBarProps> = ({
                           onClick={() => {
                             store.state.showGrid = !store.state.showGrid;
                             store.emit(true);
+                            closeFileMenu();
+                          }}
+                        />
+                        <MenuRow
+                          icon={<IconRuler />}
+                          label={prefs.showRulers ? 'Hide Rulers' : 'Show Rulers'}
+                          shortcut={keyFor('view.toggleRulers')}
+                          onClick={() => {
+                            setPrefs((p) => ({ ...p, showRulers: !p.showRulers }));
+                            closeFileMenu();
+                          }}
+                        />
+                        <MenuRow
+                          icon={<IconGrid />}
+                          label={prefs.showMinimap ? 'Hide Minimap' : 'Show Minimap'}
+                          shortcut={keyFor('view.toggleMinimap')}
+                          onClick={() => {
+                            setPrefs((p) => ({ ...p, showMinimap: !p.showMinimap }));
+                            closeFileMenu();
+                          }}
+                        />
+                        <MenuRow
+                          icon={<IconLayers />}
+                          label={prefs.showComments ? 'Hide Comments' : 'Show Comments'}
+                          onClick={() => {
+                            setPrefs((p) => ({ ...p, showComments: !p.showComments }));
                             closeFileMenu();
                           }}
                         />

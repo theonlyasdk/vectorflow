@@ -568,7 +568,7 @@ export function registerKitAndExportTools(server: McpServer, bridge: VectorFlowB
           .optional(),
         targetFrameId: z.string().nullable().optional(),
         transition: z
-          .enum(['instant', 'dissolve', 'slide-left', 'slide-right', 'slide-up'])
+          .enum(['instant', 'dissolve', 'slide-left', 'slide-right', 'slide-up', 'smart-animate'])
           .optional(),
         durationMs: z.number().optional(),
         url: z.string().optional(),
