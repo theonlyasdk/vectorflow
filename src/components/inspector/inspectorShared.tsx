@@ -4,7 +4,7 @@ import { CustomSelect } from '../Controls';
 import { IconVariable } from '../Icons';
 
 export type ActivePopover = null | {
-  kind: 'canvasBg' | 'fill' | 'stroke' | 'shadowColor' | 'selectionColor' | 'gridColor';
+  kind: 'canvasBg' | 'fill' | 'stroke' | 'shadowColor' | 'selectionColor' | 'gridColor' | 'textColor';
   index?: number;
   hex?: string;
   top: number;
@@ -45,6 +45,10 @@ export function collectSelectionColors(
     for (const s of node.strokes) {
       if (!s.visible) continue;
       const hex = s.color.toUpperCase();
+      counts.set(hex, (counts.get(hex) || 0) + 1);
+    }
+    if (node.textColor) {
+      const hex = node.textColor.toUpperCase();
       counts.set(hex, (counts.get(hex) || 0) + 1);
     }
     for (const cid of node.children) walk(cid);

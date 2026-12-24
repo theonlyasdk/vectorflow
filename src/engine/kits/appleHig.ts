@@ -1,5 +1,6 @@
 import type { DropShadowEffect } from '../types';
 import {
+  chevronDownIcon,
   chevronLeftIcon,
   chevronRightIcon,
   createTextHelper,
@@ -478,6 +479,69 @@ export const APPLE_HIG_KIT: KitDefinition = {
           ],
           { strokeColor: HIG_C.secondaryLabel, strokeWidth: 2.5 }
         ),
+      ]
+    ),
+
+    /* ============================= ACCORDION ============================== */
+    makeKitItem(
+      'hig-disclosure-group',
+      'Disclosure Group (Accordion)',
+      'Lists',
+      344,
+      206,
+      {
+        rootName: 'HIG / Disclosure Group',
+        r: 12,
+        fill: HIG_C.surfaceLowest,
+        clipContent: true,
+      },
+      [
+        { ...t('Row 1 Title', 'Appearance', 16, 0, 276, 44, { size: 15, weight: 600 }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+        { ...chevronDownIcon('Row 1 Chev', 316, 19, HIG_C.primary, 1.8, 10), constraints: { horizontal: 'right', vertical: 'top' } },
+        {
+          ...t('Row 1 Body', 'Automatically adjusts display tone between\nLight and Dark modes at sunset.', 28, 42, 296, 40, {
+            size: 13,
+            weight: 400,
+            color: HIG_C.secondaryLabel,
+            lh: 1.35,
+            vAlign: 'top',
+          }),
+          constraints: { horizontal: 'left-right', vertical: 'top-bottom' },
+        },
+        { ...rectNode('Pill Bg', 28, 86, 128, 22, { fill: HIG_C.primarySoft, r: 11 }), constraints: { horizontal: 'left', vertical: 'top' } },
+        { ...t('Pill Lbl', 'Automatic Schedule', 28, 86, 128, 22, { size: 11, weight: 600, color: HIG_C.primary, align: 'center' }), constraints: { horizontal: 'left', vertical: 'top' } },
+        { ...hDivider('Div 1', 16, 117, 328, HIG_C.surfaceContainer), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...t('Row 2 Title', 'Accessibility', 16, 118, 276, 44, { size: 15, weight: 400 }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...chevronRightIcon('Row 2 Chev', 320, 135, HIG_C.primary, 1.8, 10), constraints: { horizontal: 'right', vertical: 'bottom' } },
+        { ...hDivider('Div 2', 16, 161, 328, HIG_C.surfaceContainer), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...t('Row 3 Title', 'Privacy & Security', 16, 162, 276, 44, { size: 15, weight: 400 }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...chevronRightIcon('Row 3 Chev', 320, 179, HIG_C.primary, 1.8, 10), constraints: { horizontal: 'right', vertical: 'bottom' } },
+      ]
+    ),
+    makeKitItem(
+      'hig-macos-disclosure',
+      'macOS Disclosure Section',
+      'Lists',
+      280,
+      148,
+      {
+        rootName: 'HIG / macOS Disclosure',
+        r: 10,
+        fill: HIG_C.surfaceLow,
+        strokeColor: HIG_C.outline,
+        strokeWidth: 0.75,
+      },
+      [
+        { ...chevronDownIcon('Disc 1', 12, 16, HIG_C.secondaryLabel, 1.6, 8), constraints: { horizontal: 'left', vertical: 'top' } },
+        { ...t('Header 1', 'Layout & Constraints', 28, 8, 236, 22, { size: 12, weight: 600 }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+        { ...rectNode('Bar Track', 28, 38, 236, 26, { fill: HIG_C.surfaceContainer, r: 6 }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+        { ...rectNode('Bar Active', 30, 40, 114, 22, { fill: HIG_C.surfaceLowest, r: 5, shadow: shadowThumb }), constraints: { horizontal: 'left', vertical: 'top' } },
+        { ...t('Seg 1', 'Fixed', 30, 40, 114, 22, { size: 11, weight: 600, align: 'center' }), constraints: { horizontal: 'left', vertical: 'top' } },
+        { ...t('Seg 2', 'Scale', 148, 40, 112, 22, { size: 11, weight: 500, color: HIG_C.secondaryLabel, align: 'center' }), constraints: { horizontal: 'right', vertical: 'top' } },
+        { ...t('Hint', 'Pin edges to parent container bounds', 28, 74, 236, 18, { size: 11, weight: 400, color: HIG_C.secondaryLabel, vAlign: 'top' }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+        { ...hDivider('Div', 0, 108, 280, HIG_C.surfaceContainer), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...chevronRightIcon('Disc 2', 14, 123, HIG_C.secondaryLabel, 1.6, 8), constraints: { horizontal: 'left', vertical: 'bottom' } },
+        { ...t('Header 2', 'Shadows & Effects', 28, 114, 236, 26, { size: 12, weight: 600 }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
       ]
     ),
 

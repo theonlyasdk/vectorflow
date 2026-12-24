@@ -52,60 +52,23 @@ export function reparentNodeOp(store: CanvasOpsContext,
       }
 
       let newParentId: string | null = null;
-      if (position === 'inside' && targetId && p.nodes[targetId]) {
-        const target = p.nodes[targetId];
-        // Dropping onto a shape creates a layer mask!
-        const isContainer =
-          target.type === 'frame' ||
-          target.type === 'group' ||
-          target.type === 'component' ||
-          target.type === 'instance';
-        if (!isContainer) {
-          // Create mask group containing shape (mask) + dropped node
-          const maskGroupId = createUid('group');
-          const tb = getWorldBounds(p, targetId);
-          const tParent = target.parentId;
-          const tList = tParent && p.nodes[tParent] ? p.nodes[tParent].children : p.rootIds;
-          const tIdx = tList.indexOf(targetId);
-          const tParentInv = tParent ? invertMatrix(getWorldMatrix(p, tParent)) : null;
-          const gLocal = tParentInv ? applyMatrix(tParentInv, { x: tb.x, y: tb.y }) : { x: tb.x, y: tb.y };
+      const targetNode = targetId ? p.nodes[targetId] : undefined;
+      const targetIsContainer = Boolean(
+        targetNode &&
+          (targetNode.type === 'frame' ||
+            targetNode.type === 'group' ||
+            targetNode.type === 'component' ||
+            targetNode.type === 'instance')
+      );
 
-          p.nodes[maskGroupId] = {
-            id: maskGroupId,
-            type: 'group',
-            name: 'Mask Group',
-            parentId: tParent,
-            children: [targetId, sourceId],
-            x: Math.round(gLocal.x),
-            y: Math.round(gLocal.y),
-            width: Math.max(1, Math.round(tb.width)),
-            height: Math.max(1, Math.round(tb.height)),
-            rotation: 0,
-            opacity: 1,
-            visible: true,
-            locked: false,
-            blendMode: 'source-over',
-            fills: [],
-            strokes: [],
-            cornerRadius: 0,
-          };
-          target.isMask = true;
-          target.parentId = maskGroupId;
-          target.x = 0;
-          target.y = 0;
-          node.parentId = maskGroupId;
-          node.x = Math.round(worldOrigin.x - tb.x);
-          node.y = Math.round(worldOrigin.y - tb.y);
-          tList.splice(tIdx >= 0 ? tIdx : tList.length, 1, maskGroupId);
-          return;
-        }
+      if (position === 'inside' && targetId && targetNode && targetIsContainer) {
         newParentId = targetId;
-        target.children.push(sourceId);
-      } else if (targetId && p.nodes[targetId]) {
-        const target = p.nodes[targetId];
-        newParentId = target.parentId;
+        targetNode.children.push(sourceId);
+      } else if (targetId && targetNode) {
+        newParentId = targetNode.parentId;
         const list = newParentId && p.nodes[newParentId] ? p.nodes[newParentId].children : p.rootIds;
         const idx = list.indexOf(targetId);
+        // Dropping onto a non-container shape places the layer right under it ('before' in z-order)
         const insertAt = position === 'after' ? idx + 1 : Math.max(0, idx);
         list.splice(insertAt, 0, sourceId);
       } else {
@@ -339,6 +302,9 @@ export function replaceSelectionColorOp(store: CanvasOpsContext, rootIds: string
             s.color = next;
             s.colorStyleId = null;
           }
+        }
+        if (node.textColor && node.textColor.toUpperCase() === target) {
+          node.textColor = next;
         }
         for (const cid of node.children) walk(cid);
       };

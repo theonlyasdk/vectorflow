@@ -11,9 +11,9 @@ import {
   screenToWorld,
   worldToScreen,
 } from '../engine/math';
-import { renderMainCanvas, renderOverlayCanvas } from '../engine/renderer';
+import { getShapeTextBox, renderMainCanvas, renderOverlayCanvas, resolveShapeTextColor } from '../engine/renderer';
 import { DesignStore } from '../engine/store';
-import { ENGINE_CONSTANTS, Point2D, Rect2D, SceneNode, ToolType } from '../engine/types';
+import { ENGINE_CONSTANTS, isTextCapableShape, Point2D, Rect2D, SceneNode, ToolType } from '../engine/types';
 import {
   IconAutoLayout,
   IconBoolSubtract,
@@ -111,6 +111,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   const [radialBrushMenu, setRadialBrushMenu] = useState<{ x: number; y: number } | null>(null);
   const [dragGhostScreen, setDragGhostScreen] = useState<Point2D | null>(null);
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
+  const shapeTextHadInitialRef = useRef<boolean>(false);
 
   // Sync canvasRef to parent for eyedropper / export access
   useEffect(() => {
@@ -637,6 +638,20 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
 
     store.setSelection([hitId]);
     if (node.type === 'text') {
+      shapeTextHadInitialRef.current = true;
+      store.beginBatch();
+      store.state.editingTextId = hitId;
+      store.emit(true);
+    } else if (isTextCapableShape(node.type)) {
+      shapeTextHadInitialRef.current = Boolean(node.text && node.text.length > 0);
+      store.beginBatch();
+      if (!node.fontFamily) node.fontFamily = 'IBM Plex Sans';
+      if (!node.fontSize) node.fontSize = 14;
+      if (!node.fontWeight) node.fontWeight = 500;
+      if (!node.lineHeight) node.lineHeight = 1.35;
+      if (!node.textAlign) node.textAlign = 'center';
+      if (!node.textVerticalAlign) node.textVerticalAlign = 'middle';
+      if (node.text === undefined) node.text = '';
       store.state.editingTextId = hitId;
       store.emit(true);
     } else if (node.type === 'path') {
@@ -650,9 +665,22 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
     const tid = store.state.editingTextId;
     if (!tid) return;
     store.state.editingTextId = null;
+    const node = store.getActivePage().nodes[tid];
+    if (node && isTextCapableShape(node.type) && textDraft.trim() === '') {
+      if (!shapeTextHadInitialRef.current) {
+        store.cancelBatch();
+        return;
+      }
+      store.updateNodes([tid], (n) => {
+        n.text = undefined;
+      });
+      store.commitBatch();
+      return;
+    }
     store.updateNodes([tid], (n) => {
       n.text = textDraft;
     });
+    store.commitBatch();
   };
 
   // Drag & Drop from OS (Images, SVGs, JSON) or from Kits sidebar with live ghost preview
@@ -708,22 +736,26 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
     ? Math.round(Math.max(8, Math.min(vw - ctxBarW - 8, floatBarPos.centerX - ctxBarW / 2)))
     : 0;
 
-  // Compute In-Place Textarea overlay box (respects both horizontal & vertical alignment)
+  // Compute In-Place Textarea overlay box (respects both horizontal & vertical alignment, and shape padding)
   let textWrapperStyle: React.CSSProperties | null = null;
   let textInputStyle: React.CSSProperties | null = null;
   if (editingTextId && page.nodes[editingTextId]) {
     const tn = page.nodes[editingTextId];
+    const isShape = tn.type !== 'text';
+    const box = getShapeTextBox(tn);
     const m = getWorldMatrix(page, tn.id);
-    const origin = worldToScreen(applyMatrix(m, { x: 0, y: 0 }).x, applyMatrix(m, { x: 0, y: 0 }).y, page.camera);
+    const topLeftWorld = applyMatrix(m, { x: box.x, y: box.y });
+    const origin = worldToScreen(topLeftWorld.x, topLeftWorld.y, page.camera);
     const zoom = page.camera.zoom;
     const fill = tn.fills.find((f) => f.visible);
-    const vAlign = tn.textVerticalAlign || 'top';
+    const vAlign = tn.textVerticalAlign || (isShape ? 'middle' : 'top');
+    const hAlign = tn.textAlign || (isShape ? 'center' : 'left');
     textWrapperStyle = {
       position: 'absolute',
       left: origin.x,
       top: origin.y,
-      width: Math.max(40, tn.width * zoom),
-      height: Math.max(20, tn.height * zoom),
+      width: Math.max(24, box.width * zoom),
+      height: Math.max(20, box.height * zoom),
       display: 'flex',
       flexDirection: 'column',
       justifyContent: vAlign === 'middle' ? 'center' : vAlign === 'bottom' ? 'flex-end' : 'flex-start',
@@ -732,14 +764,14 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
     };
     textInputStyle = {
       width: '100%',
-      fontSize: (tn.fontSize || 16) * zoom,
-      fontWeight: tn.fontWeight || 400,
+      fontSize: (tn.fontSize || (isShape ? 14 : 16)) * zoom,
+      fontWeight: tn.fontWeight || (isShape ? 500 : 400),
       fontFamily: `"${tn.fontFamily || 'IBM Plex Sans'}", system-ui, sans-serif`,
       lineHeight: tn.lineHeight || 1.35,
       letterSpacing: tn.letterSpacing ? `${tn.letterSpacing * zoom}px` : undefined,
-      textAlign: tn.textAlign || 'left',
+      textAlign: hAlign,
       textTransform: tn.textCase && tn.textCase !== 'none' ? tn.textCase : undefined,
-      color: fill?.color || '#141518',
+      color: isShape ? resolveShapeTextColor(tn) : fill?.color || '#141518',
     };
   }
 

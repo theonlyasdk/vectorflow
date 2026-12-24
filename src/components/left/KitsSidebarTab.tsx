@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { DesignStore } from '../../engine/store';
 import {
+  ALL_KITS_ID,
   buildKitColorRemap,
   BUILTIN_KITS,
   COLOR_PALETTE_PRESETS,
@@ -35,7 +36,7 @@ interface KitsSidebarTabProps {
   onSelectKitId?: (id: string) => void;
   onImportKitJson: (file: File) => void;
   onUpdateKitTokens: (kitId: string, nextTokens: KitColorToken[]) => void;
-  onDragKitItemStart: (item: KitItemDefinition | null) => void;
+  onDragKitItemStart: (item: KitItemDefinition | null, colorMap?: Record<string, string>) => void;
   onOpenAiKitGenerator?: () => void;
   isAiGenerating?: boolean;
   onOpenContextMenu: (x: number, y: number, items: ContextMenuItemDef[]) => void;
@@ -66,7 +67,12 @@ export const KitsSidebarTab: React.FC<KitsSidebarTabProps> = ({
   };
 
   const [kitQuery, setKitQuery] = useState('');
-  const [hoveredKitItem, setHoveredKitItem] = useState<{ item: KitItemDefinition; top: number } | null>(null);
+  const [hoveredKitItem, setHoveredKitItem] = useState<{
+    item: KitItemDefinition;
+    colorMap?: Record<string, string>;
+    kitName?: string;
+    top: number;
+  } | null>(null);
   const [editingSwatch, setEditingSwatch] = useState<{ kitId: string; index: number; top: number } | null>(null);
   const [kitMenuOpen, setKitMenuOpen] = useState(false);
   const kitMenuRef = useRef<HTMLDivElement>(null);
@@ -106,15 +112,27 @@ export const KitsSidebarTab: React.FC<KitsSidebarTabProps> = ({
   }, [editingSwatch]);
 
   const page = store.getActivePage();
-  const activeKit = kits.find((k) => k.id === activeKitId) || kits[0];
+  const isAllKits = activeKitId === ALL_KITS_ID;
+  const activeKit = isAllKits ? undefined : (kits.find((k) => k.id === activeKitId) || kits[0]);
   const activeBaseTokens = activeKit ? BUILTIN_KITS.find((b) => b.id === activeKit.id)?.tokens : undefined;
   const activeColorMap = buildKitColorRemap(activeKit?.tokens, activeBaseTokens);
 
-  const insertKitAtCenter = (item: KitItemDefinition) => {
+  const colorMapByKitId = useMemo(() => {
+    const map = new Map<string, Record<string, string> | undefined>();
+    for (const k of kits) {
+      const base = BUILTIN_KITS.find((b) => b.id === k.id)?.tokens;
+      map.set(k.id, buildKitColorRemap(k.tokens, base));
+    }
+    return map;
+  }, [kits]);
+
+  const totalKitItems = useMemo(() => kits.reduce((sum, k) => sum + k.items.length, 0), [kits]);
+
+  const insertKitAtCenter = (item: KitItemDefinition, colorMap?: Record<string, string>) => {
     const cam = page.camera;
     const wx = ((viewportRef.current.width || 800) / 2 - cam.x) / cam.zoom;
     const wy = ((viewportRef.current.height || 600) / 2 - cam.y) / cam.zoom;
-    store.insertKitItem(item, wx, wy, activeColorMap);
+    store.insertKitItem(item, wx, wy, colorMap);
     onCloseOverlay?.();
   };
 
@@ -149,11 +167,21 @@ export const KitsSidebarTab: React.FC<KitsSidebarTabProps> = ({
   ];
 
   const editingToken = editingSwatch && activeKit && editingSwatch.kitId === activeKit.id ? activeKit.tokens[editingSwatch.index] || null : null;
-  const filteredItems = activeKit
-    ? activeKit.items.filter(
-        (c) => !kitQuery.trim() || c.name.toLowerCase().includes(kitQuery.toLowerCase()) || c.category.toLowerCase().includes(kitQuery.toLowerCase())
-      )
-    : [];
+  const trimmedQuery = kitQuery.trim().toLowerCase();
+  const filteredEntries = useMemo(() => {
+    const source = isAllKits
+      ? kits.flatMap((k) => k.items.map((item) => ({ kit: k, item, colorMap: colorMapByKitId.get(k.id) })))
+      : activeKit
+        ? activeKit.items.map((item) => ({ kit: activeKit, item, colorMap: activeColorMap }))
+        : [];
+    if (!trimmedQuery) return source;
+    return source.filter(
+      ({ kit, item }) =>
+        item.name.toLowerCase().includes(trimmedQuery) ||
+        item.category.toLowerCase().includes(trimmedQuery) ||
+        (isAllKits && kit.name.toLowerCase().includes(trimmedQuery))
+    );
+  }, [isAllKits, kits, activeKit, activeColorMap, colorMapByKitId, trimmedQuery]);
 
   return (
     <>
@@ -171,9 +199,15 @@ export const KitsSidebarTab: React.FC<KitsSidebarTabProps> = ({
       <div className="flex-1 flex flex-col overflow-hidden">
         <div className="p-2 flex items-center gap-1 shrink-0">
           <CustomSelect
-            value={activeKit?.id || ''}
-            options={kits.map((k) => ({ value: k.id, label: k.name, icon: <IconM3Kit />, meta: `${k.items.length}` }))}
-            onChange={(val) => setActiveKitId(val)}
+            value={isAllKits ? ALL_KITS_ID : (activeKit?.id || '')}
+            options={[
+              { value: ALL_KITS_ID, label: 'All Kits', icon: <IconM3Kit />, meta: `${totalKitItems}` },
+              ...kits.map((k) => ({ value: k.id, label: k.name, icon: <IconM3Kit />, meta: `${k.items.length}` })),
+            ]}
+            onChange={(val) => {
+              setEditingSwatch(null);
+              setActiveKitId(val);
+            }}
             title="Select Kit"
             className="flex-1 min-w-0"
           />
@@ -250,7 +284,7 @@ export const KitsSidebarTab: React.FC<KitsSidebarTabProps> = ({
               type="text"
               value={kitQuery}
               onChange={(e) => setKitQuery(e.target.value)}
-              placeholder="Search kit items"
+              placeholder={isAllKits ? 'Search all kits' : 'Search kit items'}
               className="w-full bg-transparent outline-none text-[0.9167rem]"
             />
           </div>
@@ -259,7 +293,7 @@ export const KitsSidebarTab: React.FC<KitsSidebarTabProps> = ({
         <hr className="border-0 border-t border-[var(--border-hairline)] m-0 shrink-0" />
 
         <div className="flex-1 overflow-y-auto panel-scroll">
-          {filteredItems.length === 0 ? (
+          {filteredEntries.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
               <Search size={30} strokeWidth={2} className="text-[var(--text-muted)] mb-2.5" />
               <div className="text-[1rem] font-medium text-[var(--text-primary)]">No matching items</div>
@@ -269,47 +303,57 @@ export const KitsSidebarTab: React.FC<KitsSidebarTabProps> = ({
             </div>
           ) : (
             <div className="p-2 grid grid-cols-1 gap-2">
-              {filteredItems.map((item) => (
+              {filteredEntries.map(({ kit, item, colorMap }) => (
                 <div
-                  key={item.id}
+                  key={`${kit.id}:${item.id}`}
                   draggable
-                  onMouseEnter={(e) => setHoveredKitItem({ item, top: e.currentTarget.getBoundingClientRect().top })}
+                  onMouseEnter={(e) =>
+                    setHoveredKitItem({
+                      item,
+                      colorMap,
+                      kitName: isAllKits ? kit.name : undefined,
+                      top: e.currentTarget.getBoundingClientRect().top,
+                    })
+                  }
                   onMouseLeave={() => setHoveredKitItem(null)}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
                     onOpenContextMenu(e.clientX, e.clientY, [
-                      { label: 'Insert to Canvas', icon: <IconPlus />, action: () => insertKitAtCenter(item) },
-                      ...(activeKit ? [{ label: 'Export Kit JSON', icon: <IconExport />, action: () => exportKitAsJson(activeKit) }] : []),
+                      { label: 'Insert to Canvas', icon: <IconPlus />, action: () => insertKitAtCenter(item, colorMap) },
+                      { label: 'Export Kit JSON', icon: <IconExport />, action: () => exportKitAsJson(kit) },
                     ]);
                   }}
                   onDragStart={(e) => {
                     e.dataTransfer.setData('application/x-vecta-kit-item', JSON.stringify(item));
+                    if (colorMap) {
+                      e.dataTransfer.setData('application/x-vecta-kit-colormap', JSON.stringify(colorMap));
+                    }
                     e.dataTransfer.effectAllowed = 'copy';
                     const dragCanvas = document.createElement('canvas');
                     const dw = Math.min(220, Math.max(80, item.width));
                     const dh = Math.min(140, Math.max(48, item.height));
-                    renderKitItemToCanvas(dragCanvas, item, dw, dh, 4, activeColorMap);
+                    renderKitItemToCanvas(dragCanvas, item, dw, dh, 4, colorMap);
                     dragCanvas.style.position = 'fixed';
                     dragCanvas.style.top = '-9999px';
                     document.body.appendChild(dragCanvas);
                     e.dataTransfer.setDragImage(dragCanvas, dw / 2, dh / 2);
                     requestAnimationFrame(() => document.body.removeChild(dragCanvas));
-                    onDragKitItemStart(item);
+                    onDragKitItemStart(item, colorMap);
                     setHoveredKitItem(null);
                   }}
                   onDragEnd={() => onDragKitItemStart(null)}
-                  onClick={() => insertKitAtCenter(item)}
+                  onClick={() => insertKitAtCenter(item, colorMap)}
                   className="group rounded-[0.5em] bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--accent)] cursor-grab active:cursor-grabbing overflow-hidden transition-colors duration-100"
                 >
                   <div className="h-[5.6667rem] flex items-center justify-center bg-[var(--bg-app)]/60 overflow-hidden">
-                    <KitItemThumbnail item={item} width={200} height={64} colorMap={activeColorMap} />
+                    <KitItemThumbnail item={item} width={200} height={64} colorMap={colorMap} />
                   </div>
                   <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
                   <div className="h-7 px-2 flex items-center justify-between gap-2">
                     <span className="truncate text-[0.9167rem] font-medium text-[var(--text-primary)]">{item.name}</span>
                     <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)] shrink-0">
-                      {item.width}×{item.height}
+                      {isAllKits ? `${kit.name} · ` : ''}{item.width}×{item.height}
                     </span>
                   </div>
                 </div>
@@ -398,13 +442,13 @@ export const KitsSidebarTab: React.FC<KitsSidebarTabProps> = ({
           className="fixed z-40 w-[20rem] rounded-[0.6667em] bg-[var(--bg-panel)] border border-[var(--border-hairline)] shadow-[var(--shadow-float)] pointer-events-none overflow-hidden"
         >
           <div className="h-[11.3333rem] flex items-center justify-center bg-[var(--bg-canvas)]">
-            <KitItemThumbnail item={hoveredKitItem.item} width={224} height={124} colorMap={activeColorMap} />
+            <KitItemThumbnail item={hoveredKitItem.item} width={224} height={124} colorMap={hoveredKitItem.colorMap} />
           </div>
           <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
-          <div className="h-8 px-2.5 flex items-center justify-between text-[0.9167rem]">
+          <div className="h-8 px-2.5 flex items-center justify-between gap-2 text-[0.9167rem]">
             <span className="font-medium truncate">{hoveredKitItem.item.name}</span>
-            <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)]">
-              {hoveredKitItem.item.width}×{hoveredKitItem.item.height}
+            <span className="font-mono-num text-[0.8333rem] text-[var(--text-muted)] shrink-0">
+              {hoveredKitItem.kitName ? `${hoveredKitItem.kitName} · ` : ''}{hoveredKitItem.item.width}×{hoveredKitItem.item.height}
             </span>
           </div>
         </div>

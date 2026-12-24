@@ -1,5 +1,37 @@
 import { SceneNode } from '../types';
+import { hexToRgb } from '../colorUtils';
 import { resolveFillStyle } from './fillAndShape';
+
+export function getShapeTextBox(node: SceneNode): { x: number; y: number; width: number; height: number } {
+  if (node.type === 'text') {
+    return { x: 0, y: 0, width: node.width, height: node.height };
+  }
+  const padX = Math.min(16, Math.max(4, Math.round(node.width * 0.1)));
+  const padY = Math.min(12, Math.max(4, Math.round(node.height * 0.08)));
+  return {
+    x: padX,
+    y: padY,
+    width: Math.max(12, node.width - padX * 2),
+    height: Math.max(12, node.height - padY * 2),
+  };
+}
+
+export function resolveShapeTextColor(node: SceneNode): string {
+  if (node.textColor) return node.textColor;
+  const visibleFill = [...node.fills].reverse().find((f) => f.visible && f.opacity >= 0.35);
+  if (visibleFill) {
+    const hex =
+      visibleFill.type === 'solid'
+        ? visibleFill.color
+        : visibleFill.gradientStops?.[0]?.color;
+    if (hex) {
+      const { r, g, b } = hexToRgb(hex);
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (lum < 145) return '#FFFFFF';
+    }
+  }
+  return '#141518';
+}
 
 export function applyTextCaseTransform(text: string, textCase?: SceneNode['textCase']): string {
   if (!textCase || textCase === 'none') return text;
@@ -61,8 +93,10 @@ export function wrapTextLines(
 
 
 export function drawTextNode(ctx: CanvasRenderingContext2D, node: SceneNode): void {
-  const fontSize = node.fontSize || 16;
-  const fontWeight = node.fontWeight || 400;
+  const isShape = node.type !== 'text';
+  const box = getShapeTextBox(node);
+  const fontSize = node.fontSize || (isShape ? 14 : 16);
+  const fontWeight = node.fontWeight || (isShape ? 500 : 400);
   const fontFamily = node.fontFamily || 'IBM Plex Sans';
   const lineHeightPx = fontSize * (node.lineHeight || 1.35);
   const paraSpacing = node.paragraphSpacing || 0;
@@ -76,8 +110,8 @@ export function drawTextNode(ctx: CanvasRenderingContext2D, node: SceneNode): vo
   }
 
   const rawText = applyTextCaseTransform(node.text || '', node.textCase);
-  const noWrap = node.textAutoResize === 'auto-width';
-  let lines = wrapTextLinesRich(ctx, rawText, node.width, noWrap);
+  const noWrap = !isShape && node.textAutoResize === 'auto-width';
+  let lines = wrapTextLinesRich(ctx, rawText, box.width, noWrap);
 
   // Measure font metrics for cross-browser vertical alignment
   const mFull = ctx.measureText('Hg');
@@ -96,13 +130,13 @@ export function drawTextNode(ctx: CanvasRenderingContext2D, node: SceneNode): vo
       : fontSize * 0.72;
 
   // Truncate overflowing lines with ellipsis when enabled
-  if (node.textTruncate && node.height > 0) {
-    const maxVisibleLines = Math.max(1, Math.floor((node.height + lineHeightPx * 0.15) / lineHeightPx));
+  if (node.textTruncate && box.height > 0) {
+    const maxVisibleLines = Math.max(1, Math.floor((box.height + lineHeightPx * 0.15) / lineHeightPx));
     if (lines.length > maxVisibleLines) {
       lines = lines.slice(0, maxVisibleLines);
       const last = lines[lines.length - 1];
       let trimmed = last.text;
-      while (trimmed.length > 0 && ctx.measureText(`${trimmed}…`).width > Math.max(8, node.width)) {
+      while (trimmed.length > 0 && ctx.measureText(`${trimmed}…`).width > Math.max(8, box.width)) {
         trimmed = trimmed.slice(0, -1);
       }
       lines[lines.length - 1] = { text: `${trimmed}…`, isParaEnd: true };
@@ -117,26 +151,27 @@ export function drawTextNode(ctx: CanvasRenderingContext2D, node: SceneNode): vo
     accY += lineHeightPx + (lines[i].isParaEnd && i < lines.length - 1 ? paraSpacing : 0);
   }
   const multiLineSpan = yOffsets.length > 0 ? yOffsets[yOffsets.length - 1] : 0;
-  const vAlign = node.textVerticalAlign || 'top';
+  const vAlign = node.textVerticalAlign || (isShape ? 'middle' : 'top');
 
   let firstBaselineY: number;
   if (vAlign === 'middle') {
-    firstBaselineY = (node.height - multiLineSpan + capHeight) / 2;
+    firstBaselineY = box.y + (box.height - multiLineSpan + capHeight) / 2;
   } else if (vAlign === 'bottom') {
-    firstBaselineY = node.height - fontDescent - multiLineSpan;
+    firstBaselineY = box.y + box.height - fontDescent - multiLineSpan;
   } else {
-    firstBaselineY = fontAscent;
+    firstBaselineY = box.y + fontAscent;
   }
 
-  const hAlign = node.textAlign || 'left';
+  const hAlign = node.textAlign || (isShape ? 'center' : 'left');
   ctx.textAlign = hAlign === 'justify' ? 'left' : hAlign;
   const alignX =
-    hAlign === 'center' ? node.width / 2 : hAlign === 'right' ? node.width : 0;
+    hAlign === 'center' ? box.x + box.width / 2 : hAlign === 'right' ? box.x + box.width : box.x;
 
-  const visibleFills = node.fills.filter((f) => f.visible);
-  const visibleStrokes = node.strokes.filter((s) => s.visible && s.width > 0);
-  const fillsToDraw =
-    visibleFills.length > 0
+  const visibleFills = !isShape ? node.fills.filter((f) => f.visible) : [];
+  const visibleStrokes = !isShape ? node.strokes.filter((s) => s.visible && s.width > 0) : [];
+  const fillsToDraw = isShape
+    ? [{ type: 'solid' as const, color: resolveShapeTextColor(node), opacity: 1, visible: true }]
+    : visibleFills.length > 0
       ? visibleFills
       : [{ type: 'solid' as const, color: '#141518', opacity: 1, visible: true }];
 
@@ -150,8 +185,8 @@ export function drawTextNode(ctx: CanvasRenderingContext2D, node: SceneNode): vo
       if (words.length > 1) {
         const wordWidths = words.map((w) => ctx.measureText(w).width);
         const totalWordsW = wordWidths.reduce((s, v) => s + v, 0);
-        const spaceW = Math.max(2, (node.width - totalWordsW) / (words.length - 1));
-        let curX = 0;
+        const spaceW = Math.max(2, (box.width - totalWordsW) / (words.length - 1));
+        let curX = box.x;
         for (let wi = 0; wi < words.length; wi++) {
           drawWord(words[wi], curX, y);
           curX += wordWidths[wi] + spaceW;
@@ -165,7 +200,7 @@ export function drawTextNode(ctx: CanvasRenderingContext2D, node: SceneNode): vo
   for (const fill of fillsToDraw) {
     ctx.save();
     ctx.globalAlpha *= fill.opacity;
-    ctx.fillStyle = resolveFillStyle(ctx, fill, node.width, node.height);
+    ctx.fillStyle = resolveFillStyle(ctx, fill, box.width, box.height);
     for (let i = 0; i < lines.length; i++) {
       const baselineY = firstBaselineY + yOffsets[i];
       renderLine(lines[i], baselineY, (s, x, y) => ctx.fillText(s, x, y));
@@ -174,11 +209,11 @@ export function drawTextNode(ctx: CanvasRenderingContext2D, node: SceneNode): vo
         const lw = ctx.measureText(lines[i].text).width;
         const lineStartX =
           hAlign === 'center'
-            ? node.width / 2 - lw / 2
+            ? box.x + box.width / 2 - lw / 2
             : hAlign === 'right'
-              ? node.width - lw
-              : 0;
-        const decW = hAlign === 'justify' && !lines[i].isParaEnd ? node.width : lw;
+              ? box.x + box.width - lw
+              : box.x;
+        const decW = hAlign === 'justify' && !lines[i].isParaEnd ? box.width : lw;
         const decY =
           node.textDecoration === 'underline'
             ? baselineY + Math.max(1.5, fontSize * 0.1)

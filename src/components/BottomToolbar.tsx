@@ -16,6 +16,7 @@ import {
   Ruler,
   Search,
   Slash,
+  Smile,
   Square,
   Star,
   Type,
@@ -31,6 +32,8 @@ interface BottomToolbarProps {
   viewportRef: React.MutableRefObject<{ width: number; height: number }>;
   isLayerUnderToolbar?: boolean;
   toolbarBoxRef?: React.RefObject<HTMLDivElement | null>;
+  iconifyOpen?: boolean;
+  onToggleIconify?: () => void;
 }
 
 const TOOL_ICON_PROPS = { size: 20, strokeWidth: 1.75 } as const;
@@ -97,6 +100,8 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
   viewportRef,
   isLayerUnderToolbar = false,
   toolbarBoxRef,
+  iconifyOpen = false,
+  onToggleIconify,
 }) => {
   const [openMenu, setOpenMenu] = useState<ToolbarMenuKind | null>(null);
   const [closingMenu, setClosingMenu] = useState<ToolbarMenuKind | null>(null);
@@ -580,6 +585,31 @@ export const BottomToolbar: React.FC<BottomToolbarProps> = ({
         >
           <Type {...TOOL_ICON_PROPS} />
         </ToolBtn>
+
+        {/* Insert Icon (Iconify) */}
+        {onToggleIconify && (
+          <button
+            type="button"
+            data-toolbar-chevron="true"
+            title="Insert Icon (Iconify)"
+            aria-label="Insert Icon"
+            aria-pressed={iconifyOpen}
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              e.preventDefault();
+              e.stopPropagation();
+              closeMenu();
+              onToggleIconify();
+            }}
+            className={`relative z-10 w-11 h-11 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+              iconifyOpen
+                ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                : 'text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+            }`}
+          >
+            <Smile {...TOOL_ICON_PROPS} />
+          </button>
+        )}
 
         <div className="relative z-10 w-px h-7 bg-[var(--border-hairline)] mx-1.5 shrink-0" />
 

@@ -13,6 +13,10 @@ export type NodeType =
   | 'component'
   | 'instance';
 
+export function isTextCapableShape(type: NodeType): boolean {
+  return type === 'rect' || type === 'ellipse' || type === 'polygon' || type === 'star';
+}
+
 export type ToolType =
   | 'select'
   | 'lasso'
@@ -262,8 +266,9 @@ export interface SceneNode {
   // Path specific
   points?: PathPoint[];
   closed?: boolean;
-  // Text specific
+  // Text specific (and optional centered label text on shapes)
   text?: string;
+  textColor?: string;
   fontFamily?: string;
   fontSize?: number;
   fontWeight?: number;

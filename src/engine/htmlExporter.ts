@@ -1,6 +1,7 @@
-import { DropShadowEffect, FillStyle, Page, ProjectDocument, Rect2D, SceneNode } from './types';
+import { DropShadowEffect, FillStyle, isTextCapableShape, Page, ProjectDocument, Rect2D, SceneNode } from './types';
 import { getPolygonVertices, getStarVertices, getWorldBounds } from './math';
 import { hexToRgb } from './colorUtils';
+import { getShapeTextBox, resolveShapeTextColor } from './renderer/textRenderer';
 
 function escapeHtml(str: string): string {
   return str
@@ -221,7 +222,18 @@ export function buildHtmlDocument(
       const filter = imageFilterCss(node);
       if (filter) decls.push(`filter: ${filter};`);
       rules.push(`.${cls} {\n  ${decls.join('\n  ')}\n}`);
-      return buildVectorSvgElement(node, cls, indent);
+      const svgEl = buildVectorSvgElement(node, cls, indent);
+      if (isTextCapableShape(node.type) && node.text && node.text.length > 0) {
+        const box = getShapeTextBox(node);
+        const fs = Math.round(node.fontSize || 14);
+        const fw = node.fontWeight || 500;
+        const col = resolveShapeTextColor(node);
+        const vAlign = node.textVerticalAlign || 'middle';
+        const hAlign = node.textAlign || 'center';
+        const jc = vAlign === 'middle' ? 'center' : vAlign === 'bottom' ? 'flex-end' : 'flex-start';
+        return `${indent}<div style="position:relative;display:inline-flex;">\n${svgEl}\n${indent}  <span style="position:absolute;left:${box.x}px;top:${box.y}px;width:${box.width}px;height:${box.height}px;display:flex;flex-direction:column;justify-content:${jc};text-align:${hAlign};font-family:'${escapeHtml(node.fontFamily || 'IBM Plex Sans')}',sans-serif;font-size:${fs}px;font-weight:${fw};line-height:${node.lineHeight || 1.35};color:${col};white-space:pre-wrap;pointer-events:none;">${escapeHtml(node.text)}</span>\n${indent}</div>`;
+      }
+      return svgEl;
     }
 
     if (node.type === 'image' || node.type === 'raster') {
@@ -334,6 +346,24 @@ export function buildHtmlDocument(
       decls.push(`backdrop-filter: blur(${Math.round(node.backdropBlur)}px);`);
     }
 
+    const hasShapeText = (node.type === 'rect' || node.type === 'ellipse') && Boolean(node.text && node.text.length > 0);
+    if (hasShapeText) {
+      const box = getShapeTextBox(node);
+      const vAlign = node.textVerticalAlign || 'middle';
+      const hAlign = node.textAlign || 'center';
+      decls.push('display: flex;');
+      decls.push('flex-direction: column;');
+      decls.push(`justify-content: ${vAlign === 'middle' ? 'center' : vAlign === 'bottom' ? 'flex-end' : 'flex-start'};`);
+      decls.push(`padding: ${box.y}px ${box.x}px;`);
+      decls.push(`text-align: ${hAlign};`);
+      decls.push(`font-family: "${escapeHtml(node.fontFamily || 'IBM Plex Sans')}", system-ui, -apple-system, sans-serif;`);
+      decls.push(`font-size: ${Math.round(node.fontSize || 14)}px;`);
+      decls.push(`font-weight: ${node.fontWeight || 500};`);
+      decls.push(`line-height: ${node.lineHeight || 1.35};`);
+      decls.push(`color: ${resolveShapeTextColor(node)};`);
+      decls.push('white-space: pre-wrap;');
+    }
+
     rules.push(`.${cls} {\n  ${decls.join('\n  ')}\n}`);
 
     const childrenMarkup = node.children
@@ -345,6 +375,9 @@ export function buildHtmlDocument(
 
     if (childrenMarkup) {
       return `${indent}<div class="${cls}">\n${childrenMarkup}\n${indent}</div>`;
+    }
+    if (hasShapeText) {
+      return `${indent}<div class="${cls}">${escapeHtml(node.text || '')}</div>`;
     }
     return `${indent}<div class="${cls}"></div>`;
   };

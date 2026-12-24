@@ -4,10 +4,12 @@ import {
   computePageContentBounds,
   exportProject,
   importFileToCanvas,
+  placeImageDataUrl,
 } from './engine/exporter';
 import { getSelectionBounds } from './engine/math';
 import { loadShortcuts, saveShortcuts } from './engine/shortcuts';
 import {
+  ALL_KITS_ID,
   BUILTIN_KITS,
   buildKitColorRemap,
   KitColorToken,
@@ -45,6 +47,7 @@ import { AiSearchModal } from './components/ai/AiSearchModal';
 import { PreferencesCategory, PreferencesModal } from './components/PreferencesModal';
 import { DocumentsModal } from './components/DocumentsModal';
 import { PrototypePlayer } from './components/PrototypePlayer';
+import { IconifyModal, fetchIconifySvg } from './components/IconifyModal';
 import { TopBar } from './components/TopBar';
 import { useLiveAndMcpSync } from './hooks/useLiveAndMcpSync';
 import { useAiWorkspaceActions } from './hooks/useAiWorkspaceActions';
@@ -83,6 +86,7 @@ export default function App() {
   const [kits, setKits] = useState<KitDefinition[]>(() => loadAllKits());
   const [activeKitId, setActiveKitId] = useState<string>(() => loadAllKits()[0]?.id || 'material-3');
   const [draggedKitItem, setDraggedKitItem] = useState<KitItemDefinition | null>(null);
+  const [draggedKitColorMap, setDraggedKitColorMap] = useState<Record<string, string> | undefined>(undefined);
   const [shortcuts, setShortcuts] = useState<ShortcutBinding[]>(() => loadShortcuts());
 
   const [fileMenuPhase, setFileMenuPhase] = useState<'closed' | 'open' | 'closing'>('closed');
@@ -96,6 +100,7 @@ export default function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [documentsOpen, setDocumentsOpen] = useState(false);
+  const [iconifyOpen, setIconifyOpen] = useState(false);
   const [activeLibraryDocId, setActiveLibraryDocId] = useState<string | null>(null);
   const [prototypeOpen, setPrototypeOpen] = useState(false);
   const [prefsCategory, setPrefsCategory] = useState<PreferencesCategory | null>(null);
@@ -108,12 +113,18 @@ export default function App() {
   const [contextMenu, setContextMenu] = useState<ActiveContextMenu | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
-  const activeKit = kits.find((k) => k.id === activeKitId) || kits[0];
+  const activeKit = activeKitId === ALL_KITS_ID ? kits[0] : (kits.find((k) => k.id === activeKitId) || kits[0]);
   const activeColorMap = useMemo(() => {
+    if (activeKitId === ALL_KITS_ID) return draggedKitColorMap;
     if (!activeKit) return undefined;
     const baseTokens = BUILTIN_KITS.find((b) => b.id === activeKit.id)?.tokens;
     return buildKitColorRemap(activeKit.tokens, baseTokens);
-  }, [activeKit]);
+  }, [activeKitId, activeKit, draggedKitColorMap]);
+
+  const handleDragKitItemStart = useCallback((item: KitItemDefinition | null, colorMap?: Record<string, string>) => {
+    setDraggedKitItem(item);
+    setDraggedKitColorMap(item ? colorMap : undefined);
+  }, []);
 
   const isDark = prefs.theme === 'dark' || (prefs.theme === 'system' && systemDark);
   const resolvedAccent = useMemo(() => {
@@ -296,7 +307,7 @@ export default function App() {
       shortcutsOpen, commandOpen, exportOpen, documentsOpen, prototypeOpen, prefsCategory, schemaModalTab,
       aiModalMode, aiImageModalMode, aiSearchOpen, setPanelsHidden, setCommandOpen, setExportOpen,
       setDocumentsOpen, setPrefsCategory, setShortcutsOpen, setSchemaModalTab, setAiDesignerInitialPrompt,
-      setAiModalMode, setAiImageModalMode, setAiSearchOpen, setContextMenu,
+      setAiModalMode, setAiImageModalMode, setAiSearchOpen, setContextMenu, setIconifyOpen,
     });
 
   const page = store.getActivePage();
@@ -440,7 +451,7 @@ export default function App() {
             onSelectKitId={setActiveKitId}
             onImportKitJson={handleImportKitFile}
             onUpdateKitTokens={handleUpdateKitTokens}
-            onDragKitItemStart={setDraggedKitItem}
+            onDragKitItemStart={handleDragKitItemStart}
             onOpenAiKitGenerator={prefs.aiEnabled ? () => setAiModalMode('kit') : undefined}
             onModifySelectionWithAi={prefs.aiEnabled ? () => setAiModalMode('modify') : undefined}
             isAiGenerating={aiGenerating}
@@ -460,7 +471,7 @@ export default function App() {
           smoothZoom={prefs.smoothZoom}
           draggedKitItem={draggedKitItem}
           activeColorMap={activeColorMap}
-          onDragKitItemEnd={() => setDraggedKitItem(null)}
+          onDragKitItemEnd={() => handleDragKitItemStart(null)}
           onImportError={showError}
           onModifySelectionWithAi={prefs.aiEnabled ? () => setAiModalMode('modify') : undefined}
           viewportRef={viewportRef}
@@ -509,7 +520,7 @@ export default function App() {
                   onSelectKitId={setActiveKitId}
                   onImportKitJson={handleImportKitFile}
                   onUpdateKitTokens={handleUpdateKitTokens}
-                  onDragKitItemStart={setDraggedKitItem}
+                  onDragKitItemStart={handleDragKitItemStart}
                   onOpenAiKitGenerator={
                     prefs.aiEnabled
                       ? () => {
@@ -581,7 +592,30 @@ export default function App() {
         viewportRef={viewportRef}
         isLayerUnderToolbar={isLayerUnderToolbar}
         toolbarBoxRef={toolbarElRef}
+        iconifyOpen={iconifyOpen}
+        onToggleIconify={() => setIconifyOpen((v) => !v)}
       />
+
+      {iconifyOpen && (
+        <IconifyModal
+          onInsertIcon={(icon, size, color) => {
+            const cam = store.getActivePage().camera;
+            const vw = viewportRef.current.width || 800;
+            const vh = viewportRef.current.height || 600;
+            const wx = (vw / 2 - cam.x) / cam.zoom;
+            const wy = (vh / 2 - cam.y) / cam.zoom;
+            void fetchIconifySvg(icon, size, color)
+              .then((svg) => {
+                const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+                placeImageDataUrl(dataUrl, icon, store, wx, wy);
+              })
+              .catch((err) => {
+                showError(err instanceof Error ? err.message : 'Failed to load Iconify icon.');
+              });
+          }}
+          onClose={() => setIconifyOpen(false)}
+        />
+      )}
 
       {/* OVERLAYS */}
       <ContextMenu

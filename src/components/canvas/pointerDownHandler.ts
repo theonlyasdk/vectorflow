@@ -322,17 +322,33 @@ export function runPointerDown(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
       >();
       const initDescendants = new Map<
         string,
-        { rootId: string; isFrameChild: boolean; constraints?: LayoutConstraints; x: number; y: number; width: number; height: number; fontSize?: number; points?: PathPoint[] }
+        {
+          parentId: string;
+          parentIsConstraintContainer: boolean;
+          parentInitWidth: number;
+          parentInitHeight: number;
+          constraints?: LayoutConstraints;
+          x: number;
+          y: number;
+          width: number;
+          height: number;
+          fontSize?: number;
+          points?: PathPoint[];
+        }
       >();
-      const collectDescendants = (rootId: string, curId: string, rootIsFrame: boolean) => {
-        const cur = page.nodes[curId];
+      const collectDescendants = (parentId: string) => {
+        const cur = page.nodes[parentId];
         if (!cur) return;
+        const parentIsConstraintContainer =
+          cur.type === 'frame' || cur.type === 'component' || cur.type === 'instance';
         for (const cid of cur.children) {
           const child = page.nodes[cid];
           if (!child) continue;
           initDescendants.set(cid, {
-            rootId,
-            isFrameChild: rootIsFrame && curId === rootId,
+            parentId,
+            parentIsConstraintContainer,
+            parentInitWidth: cur.width,
+            parentInitHeight: cur.height,
             constraints: child.constraints ? { ...child.constraints } : { ...DEFAULT_CONSTRAINTS },
             x: child.x,
             y: child.y,
@@ -342,7 +358,7 @@ export function runPointerDown(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
             points: child.points ? child.points.map((pt) => ({ ...pt })) : undefined,
           });
           if (!child.autoLayout || child.autoLayout.mode === 'none') {
-            collectDescendants(rootId, cid, false);
+            collectDescendants(cid);
           }
         }
       };
@@ -366,7 +382,7 @@ export function runPointerDown(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
         });
         const usesAutoLayout = Boolean(n.autoLayout && n.autoLayout.mode !== 'none');
         if (!usesAutoLayout && n.children.length > 0) {
-          collectDescendants(id, id, n.type === 'frame' || n.type === 'component');
+          collectDescendants(id);
         }
       }
       ctx.dragRef.current = {

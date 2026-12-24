@@ -57,6 +57,7 @@ import {
   IconSidebarLeft,
   IconSliders,
   IconSparkles,
+  IconStar,
   IconSun,
   IconText,
   IconTrash,
@@ -103,6 +104,7 @@ export function useEditorCommands(opts: {
   setAiImageModalMode: React.Dispatch<React.SetStateAction<'create' | 'edit' | null>>;
   setAiSearchOpen: React.Dispatch<React.SetStateAction<boolean>>;
   setContextMenu: React.Dispatch<React.SetStateAction<ActiveContextMenu | null>>;
+  setIconifyOpen?: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
   const {
     store,
@@ -141,6 +143,7 @@ export function useEditorCommands(opts: {
     setAiImageModalMode,
     setAiSearchOpen,
     setContextMenu,
+    setIconifyOpen,
   } = opts;
 
   const keyFor = useCallback(
@@ -522,6 +525,7 @@ export function useEditorCommands(opts: {
       },
       { id: 'file.open', label: 'Open Project JSON', icon: <IconFolderOpen />, run: () => fileInputRef.current?.click() },
       { id: 'file.importImg', label: 'Import Image or SVG', icon: <IconImage />, run: () => imageInputRef.current?.click() },
+      ...(setIconifyOpen ? [{ id: 'insert.icon', label: 'Insert Icon (Iconify)...', icon: <IconStar />, run: () => setIconifyOpen(true) }] : []),
       { id: 'file.importKit', label: 'Import Kit JSON', icon: <IconImport />, run: () => kitImportInputRef.current?.click() },
       { id: 'file.new', label: 'New Document', icon: <IconFileNew />, run: () => store.resetDocument() }
     );
@@ -529,7 +533,7 @@ export function useEditorCommands(opts: {
   }, [
     shortcuts, runActionById, isDark, store, prefs.aiEnabled, fileInputRef, imageInputRef, kitImportInputRef,
     setPrefsCategory, setShortcutsOpen, setDocumentsOpen, setPrefs, setAiDesignerInitialPrompt, setAiModalMode,
-    setAiImageModalMode, setAiSearchOpen, setSchemaModalTab,
+    setAiImageModalMode, setAiSearchOpen, setSchemaModalTab, setIconifyOpen,
   ]);
 
   return { keyFor, runActionById, buildCanvasContextMenu, openGlobalChromeContextMenu, commandList };

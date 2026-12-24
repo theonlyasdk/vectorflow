@@ -1,6 +1,7 @@
 import {
   Camera,
   DropShadowEffect,
+  isTextCapableShape,
   Page,
   Rect2D,
   SceneNode,
@@ -32,6 +33,8 @@ export {
   applyTextCaseTransform,
   wrapTextLinesRich,
   wrapTextLines,
+  getShapeTextBox,
+  resolveShapeTextColor,
   type TextLineInfo,
 } from './renderer/textRenderer';
 export { renderOverlayCanvas, type OverlayRenderState } from './renderer/overlayRenderer';
@@ -380,6 +383,24 @@ export function renderNodeTree(
       }
       ctx.restore();
     }
+  }
+
+  // Draw centered shape label text if present
+  if (
+    isTextCapableShape(node.type) &&
+    node.text &&
+    node.text.length > 0 &&
+    options.editingTextId !== node.id
+  ) {
+    ctx.save();
+    traceNodeShape(ctx, node);
+    ctx.clip(node.type === 'ellipse' && (node.donutRatio ?? 0) > 0 ? 'evenodd' : 'nonzero');
+    if (node.flipX || node.flipY) {
+      ctx.translate(node.flipX ? node.width : 0, node.flipY ? node.height : 0);
+      ctx.scale(node.flipX ? -1 : 1, node.flipY ? -1 : 1);
+    }
+    drawTextNode(ctx, node);
+    ctx.restore();
   }
 
   ctx.restore();

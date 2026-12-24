@@ -3,6 +3,7 @@ import { DesignStore } from '../../engine/store';
 import { KitColorToken } from '../../engine/kits';
 import { Page, SceneNode } from '../../engine/types';
 import { ColorPickerPopover } from '../Controls';
+import { resolveShapeTextColor } from '../../engine/renderer';
 import { ActivePopover, getNodeShadows, mutateNodeShadows } from './inspectorShared';
 
 export const InspectorPopovers: React.FC<{
@@ -162,6 +163,20 @@ export const InspectorPopovers: React.FC<{
               />
             );
           })()}
+
+          {popover.kind === 'textColor' && primary && (
+            <ColorPickerPopover
+              color={resolveShapeTextColor(primary)}
+              headerLabel="Shape Text Color"
+              swatches={kitTokens}
+              onChangeColor={(hex) =>
+                store.updateNodes(selIds, (n) => {
+                  n.textColor = hex;
+                }, false)
+              }
+              onClose={() => setPopover(null)}
+            />
+          )}
 
           {popover.kind === 'shadowColor' && primary && (() => {
             const shIdx = popover.index ?? 0;

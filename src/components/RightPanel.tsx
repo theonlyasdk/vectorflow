@@ -70,7 +70,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   const inAutoLayoutParent = Boolean(primaryParent?.autoLayout && primaryParent.autoLayout.mode !== 'none');
   const inNonAutoLayoutFrame = Boolean(
     primaryParent &&
-      (primaryParent.type === 'frame' || primaryParent.type === 'component') &&
+      (primaryParent.type === 'frame' || primaryParent.type === 'component' || primaryParent.type === 'instance') &&
       (!primaryParent.autoLayout || primaryParent.autoLayout.mode === 'none')
   );
   const isSelfAutoLayout = Boolean(primary?.autoLayout && primary.autoLayout.mode !== 'none');

@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   applyMatrix,
+  computeResizeSmartGuides,
   computeSmartGuides,
   getLocalMatrix,
   getParentWorldMatrix,
@@ -346,6 +347,7 @@ export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
           n.autoLayout.paddingBottom = pad;
           ctx.store.reflowAutoLayout(page, n.id);
         }
+        ctx.store.state.guides = [];
         ctx.store.emit(false);
         return;
       }
@@ -357,14 +359,19 @@ export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
       let newW = ib.width;
       let newH = ib.height;
 
-      if (hType.includes('e')) newW = Math.max(2, ib.width + dx);
-      if (hType.includes('s')) newH = Math.max(2, ib.height + dy);
-      if (hType.includes('w')) {
+      const resizeW = hType.includes('w');
+      const resizeE = hType.includes('e');
+      const resizeN = hType.includes('n');
+      const resizeS = hType.includes('s');
+
+      if (resizeE) newW = Math.max(2, ib.width + dx);
+      if (resizeS) newH = Math.max(2, ib.height + dy);
+      if (resizeW) {
         const clampedDx = Math.min(dx, ib.width - 2);
         newX = ib.x + clampedDx;
         newW = ib.width - clampedDx;
       }
-      if (hType.includes('n')) {
+      if (resizeN) {
         const clampedDy = Math.min(dy, ib.height - 2);
         newY = ib.y + clampedDy;
         newH = ib.height - clampedDy;
@@ -373,20 +380,84 @@ export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
       const anyAspectLocked = Array.from(drag.initNodes.keys()).some(
         (id) => page.nodes[id]?.lockAspectRatio
       );
-      if ((e.shiftKey || anyAspectLocked) && ib.width > 0 && ib.height > 0) {
-        const aspect = ib.width / ib.height;
-        if (newW / newH > aspect) newW = newH * aspect;
-        else newH = newW / aspect;
+      const aspectLocked = (e.shiftKey || anyAspectLocked) && ib.width > 0 && ib.height > 0;
+      const aspect = ib.width / Math.max(1, ib.height);
+      const applyAspectLock = (preferAxis: 'x' | 'y' | 'auto' = 'auto') => {
+        if (!aspectLocked) return;
+        if (preferAxis === 'x' || (preferAxis === 'auto' && newW / newH <= aspect)) {
+          newH = Math.max(2, newW / aspect);
+        } else {
+          newW = Math.max(2, newH * aspect);
+        }
+        if (resizeW) newX = ib.x + ib.width - newW;
+        if (resizeN) newY = ib.y + ib.height - newH;
+      };
+      applyAspectLock();
+
+      // Smart guides & snapping during resize (same toggle & Ctrl/Cmd override as move)
+      if (ctx.snapToGuides && !e.ctrlKey && !e.metaKey) {
+        const resizingIds = new Set(drag.initNodes.keys());
+        const snap = computeResizeSmartGuides(
+          page,
+          resizingIds,
+          { x: newX, y: newY, width: newW, height: newH },
+          { left: resizeW, right: resizeE, top: resizeN, bottom: resizeS },
+          cam.zoom,
+          ctx.snapThresholdPx
+        );
+        if (snap.dxLeft !== 0) {
+          const nextW = Math.max(2, newW - snap.dxLeft);
+          newX = newX + newW - nextW;
+          newW = nextW;
+        }
+        if (snap.dxRight !== 0) {
+          newW = Math.max(2, newW + snap.dxRight);
+        }
+        if (snap.dyTop !== 0) {
+          const nextH = Math.max(2, newH - snap.dyTop);
+          newY = newY + newH - nextH;
+          newH = nextH;
+        }
+        if (snap.dyBottom !== 0) {
+          newH = Math.max(2, newH + snap.dyBottom);
+        }
+        if (aspectLocked && (snap.dxLeft !== 0 || snap.dxRight !== 0 || snap.dyTop !== 0 || snap.dyBottom !== 0)) {
+          const xDelta = Math.abs(snap.dxLeft || snap.dxRight);
+          const yDelta = Math.abs(snap.dyTop || snap.dyBottom);
+          const hasXSnap = snap.dxLeft !== 0 || snap.dxRight !== 0;
+          const hasYSnap = snap.dyTop !== 0 || snap.dyBottom !== 0;
+          const preferAxis: 'x' | 'y' =
+            hasXSnap && (!hasYSnap || xDelta <= yDelta) ? 'x' : 'y';
+          applyAspectLock(preferAxis);
+          // Recompute guides against final aspect-locked bounds so only active matching guides show
+          const finalSnap = computeResizeSmartGuides(
+            page,
+            resizingIds,
+            { x: newX, y: newY, width: newW, height: newH },
+            { left: resizeW, right: resizeE, top: resizeN, bottom: resizeS },
+            cam.zoom,
+            0.5 * cam.zoom
+          );
+          ctx.store.state.guides = finalSnap.guides;
+        } else {
+          ctx.store.state.guides = snap.guides;
+        }
+      } else {
+        ctx.store.state.guides = [];
       }
 
       if (drag.initNodes.size === 1) {
         const [onlyId] = Array.from(drag.initNodes.keys());
         const onlyNode = page.nodes[onlyId];
         if (onlyNode) {
+          const prevW = newW;
+          const prevH = newH;
           if (typeof onlyNode.minWidth === 'number') newW = Math.max(onlyNode.minWidth, newW);
           if (typeof onlyNode.maxWidth === 'number') newW = Math.min(onlyNode.maxWidth, newW);
           if (typeof onlyNode.minHeight === 'number') newH = Math.max(onlyNode.minHeight, newH);
           if (typeof onlyNode.maxHeight === 'number') newH = Math.min(onlyNode.maxHeight, newH);
+          if (resizeW && newW !== prevW) newX = ib.x + ib.width - newW;
+          if (resizeN && newH !== prevH) newY = ib.y + ib.height - newH;
         }
       }
 
@@ -428,61 +499,53 @@ export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
         }
       });
 
-      // Apply Frame Constraints for non-autolayout frames/components, or proportional scale for groups
+      // Recursively propagate Frame/Component/Instance Constraints or proportional Group scale top-down
       drag.initDescendants.forEach((descInit, descId) => {
         const desc = page.nodes[descId];
-        const rootInit = drag.initNodes.get(descInit.rootId);
-        const rootNow = page.nodes[descInit.rootId];
-        if (!desc || !rootInit || !rootNow) return;
+        const parentNow = page.nodes[descInit.parentId];
+        if (!desc || !parentNow) return;
 
-        if (descInit.isFrameChild) {
+        const prevW = desc.width;
+        const prevH = desc.height;
+        const pInitW = Math.max(1, descInit.parentInitWidth);
+        const pInitH = Math.max(1, descInit.parentInitHeight);
+
+        if (descInit.parentIsConstraintContainer) {
           const c = descInit.constraints || DEFAULT_CONSTRAINTS;
-          const hRes = applyAxisConstraint(c.horizontal, descInit.x, descInit.width, rootInit.width, rootNow.width);
-          const vRes = applyAxisConstraint(c.vertical, descInit.y, descInit.height, rootInit.height, rootNow.height);
-          const prevW = desc.width;
-          const prevH = desc.height;
+          const hRes = applyAxisConstraint(c.horizontal, descInit.x, descInit.width, pInitW, parentNow.width);
+          const vRes = applyAxisConstraint(c.vertical, descInit.y, descInit.height, pInitH, parentNow.height);
           desc.x = Math.round(hRes.pos);
-          desc.width = Math.max(1, Math.round(hRes.size));
+          desc.width = desc.type === 'line' && descInit.width === 0 ? 0 : Math.max(1, Math.round(hRes.size));
           desc.y = Math.round(vRes.pos);
-          desc.height = Math.max(1, Math.round(vRes.size));
-          if (desc.type === 'path' && descInit.points) {
-            const psx = desc.width / Math.max(1, descInit.width);
-            const psy = desc.height / Math.max(1, descInit.height);
-            desc.points = descInit.points.map((pt) => ({
-              ...pt,
-              x: Number((pt.x * psx).toFixed(2)),
-              y: Number((pt.y * psy).toFixed(2)),
-              inX: pt.inX !== undefined ? Number((pt.inX * psx).toFixed(2)) : undefined,
-              inY: pt.inY !== undefined ? Number((pt.inY * psy).toFixed(2)) : undefined,
-              outX: pt.outX !== undefined ? Number((pt.outX * psx).toFixed(2)) : undefined,
-              outY: pt.outY !== undefined ? Number((pt.outY * psy).toFixed(2)) : undefined,
-            }));
+          desc.height = desc.type === 'line' && descInit.height === 0 ? 0 : Math.max(1, Math.round(vRes.size));
+        } else {
+          const sx = parentNow.width / pInitW;
+          const sy = parentNow.height / pInitH;
+          desc.x = Math.round(descInit.x * sx);
+          desc.y = Math.round(descInit.y * sy);
+          desc.width = desc.type === 'line' && descInit.width === 0 ? 0 : Math.max(1, Math.round(descInit.width * sx));
+          desc.height = desc.type === 'line' && descInit.height === 0 ? 0 : Math.max(1, Math.round(descInit.height * sy));
+          if (desc.type === 'text' && descInit.fontSize && e.shiftKey) {
+            desc.fontSize = Math.max(6, Math.round(descInit.fontSize * Math.min(sx, sy)));
           }
-          if (desc.autoLayout && desc.autoLayout.mode !== 'none' && (desc.width !== prevW || desc.height !== prevH)) {
-            ctx.store.reflowAutoLayout(page, desc.id);
-          }
-          return;
         }
 
-        const sx = rootNow.width / Math.max(1, rootInit.width);
-        const sy = rootNow.height / Math.max(1, rootInit.height);
-        desc.x = Math.round(descInit.x * sx);
-        desc.y = Math.round(descInit.y * sy);
-        desc.width = Math.max(1, Math.round(descInit.width * sx));
-        desc.height = Math.max(1, Math.round(descInit.height * sy));
         if (desc.type === 'path' && descInit.points) {
+          const psx = desc.width / Math.max(1, descInit.width);
+          const psy = desc.height / Math.max(1, descInit.height);
           desc.points = descInit.points.map((pt) => ({
             ...pt,
-            x: Number((pt.x * sx).toFixed(2)),
-            y: Number((pt.y * sy).toFixed(2)),
-            inX: pt.inX !== undefined ? Number((pt.inX * sx).toFixed(2)) : undefined,
-            inY: pt.inY !== undefined ? Number((pt.inY * sy).toFixed(2)) : undefined,
-            outX: pt.outX !== undefined ? Number((pt.outX * sx).toFixed(2)) : undefined,
-            outY: pt.outY !== undefined ? Number((pt.outY * sy).toFixed(2)) : undefined,
+            x: Number((pt.x * psx).toFixed(2)),
+            y: Number((pt.y * psy).toFixed(2)),
+            inX: pt.inX !== undefined ? Number((pt.inX * psx).toFixed(2)) : undefined,
+            inY: pt.inY !== undefined ? Number((pt.inY * psy).toFixed(2)) : undefined,
+            outX: pt.outX !== undefined ? Number((pt.outX * psx).toFixed(2)) : undefined,
+            outY: pt.outY !== undefined ? Number((pt.outY * psy).toFixed(2)) : undefined,
           }));
         }
-        if (desc.type === 'text' && descInit.fontSize && e.shiftKey) {
-          desc.fontSize = Math.max(6, Math.round(descInit.fontSize * Math.min(sx, sy)));
+
+        if (desc.autoLayout && desc.autoLayout.mode !== 'none' && (desc.width !== prevW || desc.height !== prevH)) {
+          ctx.store.reflowAutoLayout(page, desc.id);
         }
       });
 

@@ -290,7 +290,7 @@ function onChildResizedByLayout(
     }
     if (child.autoLayout && child.autoLayout.mode !== 'none') {
       reflowAutoLayoutInPage(page, child.id, visited);
-    } else if ((child.type === 'frame' || child.type === 'component') && child.children.length > 0) {
+    } else if ((child.type === 'frame' || child.type === 'component' || child.type === 'instance') && child.children.length > 0) {
       applyConstraintsToChildrenInPage(page, child.id, prevW, prevH, child.width, child.height);
     }
   }
@@ -316,14 +316,28 @@ export function applyConstraintsToChildrenInPage(
       const hRes = applyAxisConstraint(c.horizontal, child.x, child.width, oldW, newW);
       const vRes = applyAxisConstraint(c.vertical, child.y, child.height, oldH, newH);
       child.x = Math.round(hRes.pos);
-      child.width = Math.max(1, Math.round(hRes.size));
+      child.width = child.type === 'line' && prevCW === 0 ? 0 : Math.max(1, Math.round(hRes.size));
       child.y = Math.round(vRes.pos);
-      child.height = Math.max(1, Math.round(vRes.size));
+      child.height = child.type === 'line' && prevCH === 0 ? 0 : Math.max(1, Math.round(vRes.size));
+
+      if (child.type === 'path' && child.points && (child.width !== prevCW || child.height !== prevCH)) {
+        const psx = child.width / Math.max(1, prevCW);
+        const psy = child.height / Math.max(1, prevCH);
+        child.points = child.points.map((pt) => ({
+          ...pt,
+          x: Number((pt.x * psx).toFixed(2)),
+          y: Number((pt.y * psy).toFixed(2)),
+          inX: pt.inX !== undefined ? Number((pt.inX * psx).toFixed(2)) : undefined,
+          inY: pt.inY !== undefined ? Number((pt.inY * psy).toFixed(2)) : undefined,
+          outX: pt.outX !== undefined ? Number((pt.outX * psx).toFixed(2)) : undefined,
+          outY: pt.outY !== undefined ? Number((pt.outY * psy).toFixed(2)) : undefined,
+        }));
+      }
 
       if ((child.width !== prevCW || child.height !== prevCH) && child.children.length > 0) {
         if (child.autoLayout && child.autoLayout.mode !== 'none') {
           reflowAutoLayoutInPage(page, child.id);
-        } else if (child.type === 'frame' || child.type === 'component') {
+        } else if (child.type === 'frame' || child.type === 'component' || child.type === 'instance') {
           applyConstraintsToChildrenInPage(page, child.id, prevCW, prevCH, child.width, child.height);
         }
       }

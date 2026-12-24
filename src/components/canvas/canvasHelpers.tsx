@@ -46,7 +46,7 @@ export type DragMode =
       startWorld: Point2D;
       initBounds: Rect2D;
       initNodes: Map<string, { x: number; y: number; width: number; height: number; cornerRadius: number; cornerRadii?: [number, number, number, number]; sides?: number; innerRadius?: number; gap?: number; padX?: number; padY?: number; points?: PathPoint[] }>;
-      initDescendants: Map<string, { rootId: string; isFrameChild: boolean; constraints?: LayoutConstraints; x: number; y: number; width: number; height: number; fontSize?: number; points?: PathPoint[] }>;
+      initDescendants: Map<string, { parentId: string; parentIsConstraintContainer: boolean; parentInitWidth: number; parentInitHeight: number; constraints?: LayoutConstraints; x: number; y: number; width: number; height: number; fontSize?: number; points?: PathPoint[] }>;
     }
   | {
       kind: 'protoNoodle';
@@ -315,7 +315,9 @@ export function handleCanvasDrop(
     if (kitJson) {
       try {
         const parsed = JSON.parse(kitJson) as KitItemDefinition;
-        store.insertKitItem(parsed, worldPt.x, worldPt.y, activeColorMap);
+        const rawColorMap = e.dataTransfer.getData('application/x-vecta-kit-colormap');
+        const resolvedColorMap = rawColorMap ? (JSON.parse(rawColorMap) as Record<string, string>) : activeColorMap;
+        store.insertKitItem(parsed, worldPt.x, worldPt.y, resolvedColorMap);
       } catch {
         onImportError?.('Invalid kit item data.');
       }

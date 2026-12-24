@@ -1,6 +1,127 @@
 import { ENGINE_CONSTANTS, GuideLine, Page, Rect2D } from './types';
 import { getWorldBounds, rectsIntersect } from './geom';
 
+function collectSmartGuideTargetRects(page: Page, excludedIds: Set<string>): Rect2D[] {
+  const targetRects: Rect2D[] = [];
+  for (const id of Object.keys(page.nodes)) {
+    if (excludedIds.has(id)) continue;
+    const node = page.nodes[id];
+    if (!node.visible) continue;
+    // Skip descendants of excluded nodes
+    let isDesc = false;
+    let cur = node.parentId;
+    while (cur) {
+      if (excludedIds.has(cur)) {
+        isDesc = true;
+        break;
+      }
+      cur = page.nodes[cur]?.parentId ?? null;
+    }
+    if (isDesc) continue;
+    targetRects.push(getWorldBounds(page, id));
+  }
+  return targetRects;
+}
+
+export interface ResizeSnapEdges {
+  left: boolean;
+  right: boolean;
+  top: boolean;
+  bottom: boolean;
+}
+
+export function computeResizeSmartGuides(
+  page: Page,
+  resizingIds: Set<string>,
+  bounds: Rect2D,
+  edges: ResizeSnapEdges,
+  zoom: number,
+  thresholdPx: number = ENGINE_CONSTANTS.SNAP_THRESHOLD_PX
+): { dxLeft: number; dxRight: number; dyTop: number; dyBottom: number; guides: GuideLine[] } {
+  const threshold = thresholdPx / zoom;
+  const targetRects = collectSmartGuideTargetRects(page, resizingIds);
+
+  const mLeft = bounds.x;
+  const mRight = bounds.x + bounds.width;
+  const mTop = bounds.y;
+  const mBottom = bounds.y + bounds.height;
+
+  let bestDx = 0;
+  let bestDxAbs = threshold + 1;
+  let bestXTarget: { pos: number; rTop: number; rBottom: number } | null = null;
+
+  let bestDy = 0;
+  let bestDyAbs = threshold + 1;
+  let bestYTarget: { pos: number; rLeft: number; rRight: number } | null = null;
+
+  for (const r of targetRects) {
+    const rLeft = r.x;
+    const rCx = r.x + r.width / 2;
+    const rRight = r.x + r.width;
+    const rTop = r.y;
+    const rCy = r.y + r.height / 2;
+    const rBottom = r.y + r.height;
+
+    if (edges.left || edges.right) {
+      const mVal = edges.left ? mLeft : mRight;
+      for (const rVal of [rLeft, rRight, rCx]) {
+        const diff = rVal - mVal;
+        const absDiff = Math.abs(diff);
+        if (absDiff <= threshold && absDiff < bestDxAbs) {
+          bestDxAbs = absDiff;
+          bestDx = diff;
+          bestXTarget = { pos: rVal, rTop, rBottom };
+        }
+      }
+    }
+
+    if (edges.top || edges.bottom) {
+      const mVal = edges.top ? mTop : mBottom;
+      for (const rVal of [rTop, rBottom, rCy]) {
+        const diff = rVal - mVal;
+        const absDiff = Math.abs(diff);
+        if (absDiff <= threshold && absDiff < bestDyAbs) {
+          bestDyAbs = absDiff;
+          bestDy = diff;
+          bestYTarget = { pos: rVal, rLeft, rRight };
+        }
+      }
+    }
+  }
+
+  const dxLeft = edges.left ? bestDx : 0;
+  const dxRight = edges.right ? bestDx : 0;
+  const dyTop = edges.top ? bestDy : 0;
+  const dyBottom = edges.bottom ? bestDy : 0;
+
+  const snappedLeft = mLeft + dxLeft;
+  const snappedRight = mRight + dxRight;
+  const snappedTop = mTop + dyTop;
+  const snappedBottom = mBottom + dyBottom;
+
+  const guides: GuideLine[] = [];
+  if (bestXTarget) {
+    guides.push({
+      orientation: 'v',
+      position: bestXTarget.pos,
+      start: Math.min(snappedTop, bestXTarget.rTop),
+      end: Math.max(snappedBottom, bestXTarget.rBottom),
+      kind: 'align',
+    });
+  }
+  if (bestYTarget) {
+    guides.push({
+      orientation: 'h',
+      position: bestYTarget.pos,
+      start: Math.min(snappedLeft, bestYTarget.rLeft),
+      end: Math.max(snappedRight, bestYTarget.rRight),
+      kind: 'align',
+    });
+  }
+
+  return { dxLeft, dxRight, dyTop, dyBottom, guides };
+}
+
 export function computeSmartGuides(
   page: Page,
   movingIds: Set<string>,
@@ -11,24 +132,7 @@ export function computeSmartGuides(
   const threshold = thresholdPx / zoom;
   const guides: GuideLine[] = [];
 
-  const targetRects: Rect2D[] = [];
-  for (const id of Object.keys(page.nodes)) {
-    if (movingIds.has(id)) continue;
-    const node = page.nodes[id];
-    if (!node.visible) continue;
-    // Skip ancestors/descendants of moving nodes
-    let isDesc = false;
-    let cur = node.parentId;
-    while (cur) {
-      if (movingIds.has(cur)) {
-        isDesc = true;
-        break;
-      }
-      cur = page.nodes[cur]?.parentId ?? null;
-    }
-    if (isDesc) continue;
-    targetRects.push(getWorldBounds(page, id));
-  }
+  const targetRects = collectSmartGuideTargetRects(page, movingIds);
 
   const mLeft = movingBounds.x;
   const mCx = movingBounds.x + movingBounds.width / 2;

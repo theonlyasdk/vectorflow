@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Layers } from 'lucide-react';
 import { DesignStore } from '../engine/store';
 import { NodeType } from '../engine/types';
@@ -57,7 +57,7 @@ interface LeftPanelProps {
   onSelectKitId?: (id: string) => void;
   onImportKitJson: (file: File) => void;
   onUpdateKitTokens: (kitId: string, tokens: KitColorToken[]) => void;
-  onDragKitItemStart: (item: KitItemDefinition | null) => void;
+  onDragKitItemStart: (item: KitItemDefinition | null, colorMap?: Record<string, string>) => void;
   onOpenAiKitGenerator?: () => void;
   onModifySelectionWithAi?: () => void;
   isAiGenerating?: boolean;
@@ -95,10 +95,29 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
     targetId: string;
     pos: 'before' | 'inside' | 'after';
   } | null>(null);
+  const selectionAnchorIdRef = useRef<string | null>(null);
 
   const doc = store.state.doc;
   const page = store.getActivePage();
   const selectedSet = new Set(store.state.selectedIds);
+
+  // Flat top-to-bottom order of currently visible layer rows (matches rendered tree order)
+  const visibleLayerIds = useMemo(() => {
+    const order: string[] = [];
+    const walk = (ids: string[]) => {
+      for (let i = ids.length - 1; i >= 0; i--) {
+        const nid = ids[i];
+        const n = page.nodes[nid];
+        if (!n) continue;
+        order.push(nid);
+        if (n.children.length > 0 && !collapsedIds.has(nid)) {
+          walk(n.children);
+        }
+      }
+    };
+    walk(page.rootIds);
+    return order;
+  }, [page.rootIds, page.nodes, collapsedIds]);
 
   const toggleCollapse = (id: string) => {
     setCollapsedIds((prev) => {
@@ -130,6 +149,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
     const node = page.nodes[id];
     if (!node) return;
     if (!selectedSet.has(id)) {
+      selectionAnchorIdRef.current = id;
       store.setSelection([id]);
     }
     const isGroup = node.type === 'group';
@@ -264,8 +284,20 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             e.preventDefault();
             const rect = e.currentTarget.getBoundingClientRect();
             const relY = (e.clientY - rect.top) / rect.height;
-            const pos: 'before' | 'inside' | 'after' =
-              relY < 0.25 ? 'after' : relY > 0.75 ? 'before' : 'inside';
+            const isContainer =
+              node.type === 'frame' ||
+              node.type === 'group' ||
+              node.type === 'component' ||
+              node.type === 'instance';
+            const pos: 'before' | 'inside' | 'after' = isContainer
+              ? relY < 0.25
+                ? 'after'
+                : relY > 0.75
+                  ? 'before'
+                  : 'inside'
+              : relY < 0.5
+                ? 'after'
+                : 'before';
             setDropIndicator({ targetId: id, pos });
           }}
           onDragLeave={() => {
@@ -284,12 +316,34 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             setDropIndicator(null);
           }}
           onClick={(e) => {
+            const isCtrl = e.ctrlKey || e.metaKey;
             if (e.shiftKey) {
+              const clickedIdx = visibleLayerIds.indexOf(id);
+              const fallbackAnchor =
+                [...store.state.selectedIds].reverse().find((sid) => visibleLayerIds.includes(sid)) ?? id;
+              const anchorId =
+                selectionAnchorIdRef.current && visibleLayerIds.includes(selectionAnchorIdRef.current)
+                  ? selectionAnchorIdRef.current
+                  : fallbackAnchor;
+              const anchorIdx = visibleLayerIds.indexOf(anchorId);
+              if (clickedIdx >= 0 && anchorIdx >= 0) {
+                const start = Math.min(anchorIdx, clickedIdx);
+                const end = Math.max(anchorIdx, clickedIdx);
+                const range = visibleLayerIds.slice(start, end + 1);
+                if (!selectionAnchorIdRef.current) selectionAnchorIdRef.current = anchorId;
+                store.setSelection(isCtrl ? [...store.state.selectedIds, ...range] : range);
+              } else {
+                selectionAnchorIdRef.current = id;
+                store.setSelection([id]);
+              }
+            } else if (isCtrl) {
               const next = selectedSet.has(id)
                 ? store.state.selectedIds.filter((s) => s !== id)
                 : [...store.state.selectedIds, id];
+              selectionAnchorIdRef.current = id;
               store.setSelection(next);
             } else {
+              selectionAnchorIdRef.current = id;
               store.setSelection([id]);
             }
           }}
@@ -317,6 +371,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
 
           <button
             type="button"
+            onClick={(e) => e.stopPropagation()}
             onPointerDown={(e) => {
               if (e.button !== 0) return;
               e.stopPropagation();

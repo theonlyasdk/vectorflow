@@ -2,6 +2,8 @@ import type {
   AutoLayoutConfig,
   DropShadowEffect,
   FillStyle,
+  LayoutConstraints,
+  LayoutSizing,
   NodeType,
   PathPoint,
   SceneNode,
@@ -9,6 +11,8 @@ import type {
   TextAlign,
   TextVerticalAlign,
 } from '../types.ts';
+
+export const ALL_KITS_ID = '__all_kits__';
 
 /**
  * Pure JSON-serializable Kit schema so every Kit and every item inside it
@@ -57,6 +61,9 @@ export interface KitNodeBlueprint {
   textAlign?: TextAlign;
   textVerticalAlign?: TextVerticalAlign;
   autoLayout?: AutoLayoutConfig;
+  constraints?: LayoutConstraints;
+  layoutSizingHorizontal?: LayoutSizing;
+  layoutSizingVertical?: LayoutSizing;
   children?: KitNodeBlueprint[];
 }
 

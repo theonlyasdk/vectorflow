@@ -4,6 +4,7 @@ import {
   chevronDownIcon,
   chevronLeftIcon,
   chevronRightIcon,
+  chevronUpIcon,
   createTextHelper,
   hDivider,
   makeFoundationsItem,
@@ -642,6 +643,86 @@ export const SHADCN_UI_KIT: KitDefinition = {
         }),
         rectNode('Undo Pill', 242, 18, 54, 28, { fill: SHADCN_C.primary, r: 6 }),
         t('Undo Lbl', 'Undo', 242, 18, 54, 28, { size: 12, weight: 500, color: SHADCN_C.onPrimary, align: 'center' }),
+      ]
+    ),
+
+    /* ============================= ACCORDION ============================== */
+    makeKitItem(
+      'shadcn-accordion',
+      'Accordion',
+      'Data',
+      320,
+      192,
+      { rootName: 'shadcn / Accordion', r: 8, fill: SHADCN_C.surface },
+      [
+        { ...t('Q1', 'Is it accessible?', 0, 0, 288, 44, { size: 13, weight: 500 }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+        { ...chevronUpIcon('Chev 1', 302, 19, SHADCN_C.muted, 1.5, 9), constraints: { horizontal: 'right', vertical: 'top' } },
+        {
+          ...t('A1', 'Yes. It adheres to the WAI-ARIA design pattern.', 0, 42, 304, 42, {
+            size: 13,
+            weight: 400,
+            color: SHADCN_C.muted,
+            lh: 1.4,
+            vAlign: 'top',
+          }),
+          constraints: { horizontal: 'left-right', vertical: 'top-bottom' },
+        },
+        { ...hDivider('Div 1', 0, 95, 320, SHADCN_C.outline), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...t('Q2', 'Is it styled?', 0, 96, 288, 48, { size: 13, weight: 500 }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...chevronDownIcon('Chev 2', 302, 117, SHADCN_C.muted, 1.5, 9), constraints: { horizontal: 'right', vertical: 'bottom' } },
+        { ...hDivider('Div 2', 0, 143, 320, SHADCN_C.outline), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...t('Q3', 'Is it animated?', 0, 144, 288, 48, { size: 13, weight: 500 }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...chevronDownIcon('Chev 3', 302, 165, SHADCN_C.muted, 1.5, 9), constraints: { horizontal: 'right', vertical: 'bottom' } },
+        { ...hDivider('Div 3', 0, 191, 320, SHADCN_C.outline), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+      ]
+    ),
+    makeKitItem(
+      'shadcn-collapsible',
+      'Collapsible',
+      'Data',
+      300,
+      168,
+      { rootName: 'shadcn / Collapsible', r: 8, fill: SHADCN_C.surface },
+      [
+        { ...t('Title', '@peduarte starred 3 repositories', 0, 6, 254, 24, { size: 13, weight: 600 }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+        {
+          ...rectNode('Toggle Btn', 270, 2, 28, 28, {
+            fill: SHADCN_C.surface,
+            strokeColor: SHADCN_C.outline,
+            strokeWidth: 1,
+            r: 6,
+            shadow: shadowXs,
+          }),
+          constraints: { horizontal: 'right', vertical: 'top' },
+        },
+        { ...chevronUpIcon('Toggle Up', 280, 10, SHADCN_C.onSurface, 1.4, 8), constraints: { horizontal: 'right', vertical: 'top' } },
+        { ...chevronDownIcon('Toggle Down', 280, 18, SHADCN_C.onSurface, 1.4, 8), constraints: { horizontal: 'right', vertical: 'top' } },
+        ...[
+          '@radix-ui/primitives',
+          '@radix-ui/colors',
+          '@stitches/react',
+        ].flatMap((repo, idx) => {
+          const y = 40 + idx * 42;
+          return [
+            {
+              ...rectNode(`Row ${idx + 1}`, 0, y, 300, 36, {
+                fill: SHADCN_C.surface,
+                strokeColor: SHADCN_C.outline,
+                strokeWidth: 1,
+                r: 6,
+              }),
+              constraints: { horizontal: 'left-right', vertical: 'top' } as const,
+            },
+            {
+              ...t(`Repo ${idx + 1}`, repo, 14, y, 272, 36, {
+                family: 'JetBrains Mono',
+                size: 12,
+                weight: 500,
+              }),
+              constraints: { horizontal: 'left-right', vertical: 'top' } as const,
+            },
+          ];
+        }),
       ]
     ),
 

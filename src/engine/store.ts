@@ -560,7 +560,7 @@ export class DesignStore {
 
         if (node.autoLayout && node.autoLayout.mode !== 'none') {
           parentsToReflow.add(node.id);
-        } else if ((node.type === 'frame' || node.type === 'component') && node.children.length > 0) {
+        } else if ((node.type === 'frame' || node.type === 'component' || node.type === 'instance') && node.children.length > 0) {
           this.applyConstraintsToChildren(page, node.id, oldW, oldH, node.width, node.height);
         } else if (node.type === 'group' && node.children.length > 0 && oldW > 0 && oldH > 0) {
           const sx = node.width / oldW;

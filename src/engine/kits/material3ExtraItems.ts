@@ -1,4 +1,5 @@
 import { KitDefinition, M3, notchedBoxPoints, solid, stroke, shadowSm, shadowMd, txt, rectNode, circleNode, pathNode } from './types';
+import { chevronDownIcon, chevronUpIcon } from './helpers';
 import type { KitItemDefinition } from './types';
 
 export const MATERIAL_3_EXTRA_ITEMS: KitItemDefinition[] = [
@@ -600,6 +601,78 @@ export const MATERIAL_3_EXTRA_ITEMS: KitItemDefinition[] = [
           circleNode('Dot 3', 66, 52, 7, { fill: M3.outlineVariant }),
           circleNode('Dot 4', 80, 52, 7, { fill: M3.outlineVariant }),
           circleNode('Dot 5', 94, 52, 7, { fill: M3.outlineVariant }),
+        ],
+      },
+    },
+
+    /* ============================= ACCORDION ============================== */
+    {
+      id: 'm3-accordion',
+      name: 'Accordion',
+      category: 'Lists',
+      width: 320,
+      height: 208,
+      root: {
+        type: 'component',
+        name: 'M3 / Accordion',
+        x: 0,
+        y: 0,
+        width: 320,
+        height: 208,
+        cornerRadius: 16,
+        clipContent: true,
+        fills: solid(M3.surface),
+        strokes: stroke(M3.outlineVariant, 1),
+        children: [
+          rectNode('Item 1 Header Bg', 0, 0, 320, 48, { fill: M3.secondaryContainer }),
+          txt('Item 1 Title', 'Shipping & Delivery', 16, 0, 260, 48, { size: 14, weight: 600, color: M3.onSurface }),
+          { ...chevronUpIcon('Item 1 Chevron', 290, 21, M3.primary, 1.7, 10), constraints: { horizontal: 'right', vertical: 'center' } },
+          {
+            ...txt('Item 1 Body', 'Orders ship within 24 hours with tracked\nexpress courier options available.', 16, 56, 288, 44, {
+              size: 12,
+              weight: 400,
+              color: M3.onSurfaceVariant,
+              lh: 1.4,
+              vAlign: 'top',
+            }),
+            constraints: { horizontal: 'left-right', vertical: 'top-bottom' },
+          },
+          { ...rectNode('Div 1', 0, 111, 320, 1, { fill: M3.outlineVariant }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+          { ...txt('Item 2 Title', 'Returns & Warranty', 16, 112, 260, 48, { size: 14, weight: 500 }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+          { ...chevronDownIcon('Item 2 Chevron', 290, 133, M3.onSurfaceVariant, 1.6, 10), constraints: { horizontal: 'right', vertical: 'bottom' } },
+          { ...rectNode('Div 2', 0, 159, 320, 1, { fill: M3.outlineVariant }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+          { ...txt('Item 3 Title', 'Payment Methods', 16, 160, 260, 48, { size: 14, weight: 500 }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+          { ...chevronDownIcon('Item 3 Chevron', 290, 181, M3.onSurfaceVariant, 1.6, 10), constraints: { horizontal: 'right', vertical: 'bottom' } },
+        ],
+      },
+    },
+    {
+      id: 'm3-expandable-tile',
+      name: 'Expandable List Tile',
+      category: 'Lists',
+      width: 320,
+      height: 136,
+      root: {
+        type: 'component',
+        name: 'M3 / Expandable Tile',
+        x: 0,
+        y: 0,
+        width: 320,
+        height: 136,
+        cornerRadius: 16,
+        clipContent: true,
+        fills: solid(M3.surfaceLow),
+        strokes: stroke(M3.outlineVariant, 1),
+        children: [
+          { ...circleNode('Badge', 14, 14, 34, { fill: M3.primarySoft }), constraints: { horizontal: 'left', vertical: 'top' } },
+          { ...txt('Badge Glyph', 'S', 14, 14, 34, 34, { size: 13, weight: 600, color: M3.primary, align: 'center' }), constraints: { horizontal: 'left', vertical: 'top' } },
+          { ...txt('Title', 'Storage & Backup', 58, 13, 214, 20, { size: 14, weight: 600, vAlign: 'top' }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+          { ...txt('Subtitle', '12.4 GB of 15 GB used', 58, 33, 214, 16, { size: 12, weight: 400, color: M3.onSurfaceVariant, vAlign: 'top' }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+          { ...chevronUpIcon('Chevron', 290, 28, M3.primary, 1.7, 10), constraints: { horizontal: 'right', vertical: 'top' } },
+          { ...rectNode('Divider', 14, 62, 292, 1, { fill: M3.outlineVariant }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+          { ...txt('Details', 'Automatic daily sync is enabled on Wi-Fi.', 14, 72, 292, 20, { size: 12, weight: 400, color: M3.onSurfaceVariant, vAlign: 'top' }), constraints: { horizontal: 'left-right', vertical: 'top-bottom' } },
+          { ...rectNode('Chip Bg', 14, 98, 92, 26, { fill: M3.secondaryContainer, r: 13 }), constraints: { horizontal: 'left', vertical: 'bottom' } },
+          { ...txt('Chip Lbl', 'Manage Plan', 14, 98, 92, 26, { size: 11, weight: 500, align: 'center' }), constraints: { horizontal: 'left', vertical: 'bottom' } },
         ],
       },
     },

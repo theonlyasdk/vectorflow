@@ -1,5 +1,6 @@
-import { FillStyle, Page, Rect2D } from './types';
+import { FillStyle, isTextCapableShape, Page, Rect2D, SceneNode } from './types';
 import { getPolygonVertices, getSelectionBounds, getStarVertices } from './math';
+import { getShapeTextBox, resolveShapeTextColor } from './renderer/textRenderer';
 
 function escapeXml(str: string): string {
   return str
@@ -224,6 +225,48 @@ export function buildSvgDocument(
       return `<g transform="${transform}"${opacityAttr}${styleAttr}>${bgRect}<g${clipAttr}>${childrenSvg}</g>${extraBgStrokes}</g>`;
     }
 
+    const buildSvgTextElement = (
+      textNode: SceneNode,
+      tAttr: string,
+      fAttr: string,
+      oAttr: string,
+      sAttr: string,
+      tFillAttr: string,
+      tFillOp: number
+    ): string => {
+      const isShape = textNode.type !== 'text';
+      const box = getShapeTextBox(textNode);
+      const fs = textNode.fontSize || (isShape ? 14 : 16);
+      const fw = textNode.fontWeight || (isShape ? 500 : 400);
+      const ff = textNode.fontFamily || 'IBM Plex Sans';
+      const lh = fs * (textNode.lineHeight || 1.35);
+      const hAlign = textNode.textAlign || (isShape ? 'center' : 'left');
+      const anchor = hAlign === 'center' ? 'middle' : hAlign === 'right' ? 'end' : 'start';
+      const ax = hAlign === 'center' ? box.x + box.width / 2 : hAlign === 'right' ? box.x + box.width : box.x;
+      const lines = (textNode.text || '').split('\n');
+      const multiLineSpan = Math.max(0, lines.length - 1) * lh;
+      const vAlign = textNode.textVerticalAlign || (isShape ? 'middle' : 'top');
+      const fontAscent = fs * 0.82;
+      const fontDescent = fs * 0.22;
+      const capHeight = fs * 0.72;
+      const firstBaselineY =
+        vAlign === 'middle'
+          ? box.y + (box.height - multiLineSpan + capHeight) / 2
+          : vAlign === 'bottom'
+            ? box.y + box.height - fontDescent - multiLineSpan
+            : box.y + fontAscent;
+      const tspans = lines
+        .map((line, i) => `<tspan x="${ax}" y="${(firstBaselineY + i * lh).toFixed(2)}">${escapeXml(line)}</tspan>`)
+        .join('');
+      const lsAttr = textNode.letterSpacing ? ` letter-spacing="${textNode.letterSpacing}px"` : '';
+      return `<text transform="${tAttr}" font-family="${escapeXml(ff)}, sans-serif" font-size="${fs}" font-weight="${fw}"${lsAttr} text-anchor="${anchor}" fill="${tFillAttr}" fill-opacity="${tFillOp}"${fAttr}${oAttr}${sAttr}>${tspans}</text>`;
+    };
+
+    const shapeLabelSvg = (n: SceneNode): string =>
+      isTextCapableShape(n.type) && n.text && n.text.length > 0
+        ? buildSvgTextElement(n, transform, '', opacityAttr, '', resolveShapeTextColor(n), 1)
+        : '';
+
     if (node.type === 'rect') {
       const base = makeBoxElement(
         node.width,
@@ -242,13 +285,14 @@ export function buildSvgDocument(
             node.cornerRadii,
             `transform="${transform}" fill="none" ${st}${opacityAttr}`
           )
-        )
+        ) +
+        shapeLabelSvg(node)
       );
     }
 
     if (node.type === 'ellipse') {
       const base = `<ellipse transform="${transform}" cx="${node.width / 2}" cy="${node.height / 2}" rx="${node.width / 2}" ry="${node.height / 2}" fill="${fillAttr}" fill-opacity="${fillOp}" ${strokeAttrs}${filterAttr}${opacityAttr} />`;
-      return base + extraStrokesSvg((st) => `<ellipse transform="${transform}" cx="${node.width / 2}" cy="${node.height / 2}" rx="${node.width / 2}" ry="${node.height / 2}" fill="none" ${st}${opacityAttr} />`);
+      return base + extraStrokesSvg((st) => `<ellipse transform="${transform}" cx="${node.width / 2}" cy="${node.height / 2}" rx="${node.width / 2}" ry="${node.height / 2}" fill="none" ${st}${opacityAttr} />`) + shapeLabelSvg(node);
     }
 
     if (node.type === 'line') {
@@ -263,7 +307,7 @@ export function buildSvgDocument(
           : getStarVertices(node.width, node.height, node.sides || 5, node.innerRadius || 0.42);
       const ptsStr = pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
       const base = `<polygon transform="${transform}" points="${ptsStr}" fill="${fillAttr}" fill-opacity="${fillOp}" ${strokeAttrs}${filterAttr}${opacityAttr} />`;
-      return base + extraStrokesSvg((st) => `<polygon transform="${transform}" points="${ptsStr}" fill="none" ${st}${opacityAttr} />`);
+      return base + extraStrokesSvg((st) => `<polygon transform="${transform}" points="${ptsStr}" fill="none" ${st}${opacityAttr} />`) + shapeLabelSvg(node);
     }
 
     if (node.type === 'path' && node.points && node.points.length > 0) {
@@ -285,29 +329,7 @@ export function buildSvgDocument(
     }
 
     if (node.type === 'text') {
-      const fs = node.fontSize || 16;
-      const fw = node.fontWeight || 400;
-      const ff = node.fontFamily || 'IBM Plex Sans';
-      const lh = fs * (node.lineHeight || 1.35);
-      const anchor = node.textAlign === 'center' ? 'middle' : node.textAlign === 'right' ? 'end' : 'start';
-      const ax = node.textAlign === 'center' ? node.width / 2 : node.textAlign === 'right' ? node.width : 0;
-      const lines = (node.text || '').split('\n');
-      const multiLineSpan = Math.max(0, lines.length - 1) * lh;
-      const vAlign = node.textVerticalAlign || 'top';
-      const fontAscent = fs * 0.82;
-      const fontDescent = fs * 0.22;
-      const capHeight = fs * 0.72;
-      const firstBaselineY =
-        vAlign === 'middle'
-          ? (node.height - multiLineSpan + capHeight) / 2
-          : vAlign === 'bottom'
-            ? node.height - fontDescent - multiLineSpan
-            : fontAscent;
-      const tspans = lines
-        .map((line, i) => `<tspan x="${ax}" y="${(firstBaselineY + i * lh).toFixed(2)}">${escapeXml(line)}</tspan>`)
-        .join('');
-      const lsAttr = node.letterSpacing ? ` letter-spacing="${node.letterSpacing}px"` : '';
-      return `<text transform="${transform}" font-family="${escapeXml(ff)}, sans-serif" font-size="${fs}" font-weight="${fw}"${lsAttr} text-anchor="${anchor}" fill="${fillAttr}" fill-opacity="${fillOp}"${filterAttr}${opacityAttr}${styleAttr}>${tspans}</text>`;
+      return buildSvgTextElement(node, transform, filterAttr, opacityAttr, styleAttr, fillAttr, fillOp);
     }
 
     if (node.type === 'image' || node.type === 'raster') {

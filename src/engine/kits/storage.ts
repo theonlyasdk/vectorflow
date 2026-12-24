@@ -1,4 +1,4 @@
-import type { FillStyle, SceneNode, StrokeStyle } from '../types.ts';
+import type { FillStyle, HorizontalConstraint, LayoutConstraints, SceneNode, StrokeStyle, VerticalConstraint } from '../types.ts';
 import { CUSTOM_KITS_STORAGE_KEY, CUSTOM_KIT_TOKENS_STORAGE_KEY, KitColorToken, KitDefinition, KitItemDefinition, KitNodeBlueprint, M3 } from './types';
 import { MATERIAL_3_KIT } from './material3';
 import { SHADCN_UI_KIT } from './shadcn';
@@ -186,6 +186,83 @@ function remapHex(hex: string, colorMap?: Record<string, string>): string {
 }
 
 /**
+ * Infer Figma-style resize constraints for a kit child when none are explicitly provided,
+ * so resizing any dragged-out kit component adapts its inner boxes, dividers, icons, and labels.
+ */
+function inferKitChildConstraints(
+  bp: KitNodeBlueprint,
+  parentW: number,
+  parentH: number,
+  siblings: KitNodeBlueprint[]
+): LayoutConstraints {
+  const safeW = Math.max(1, parentW);
+  const safeH = Math.max(1, parentH);
+  const left = bp.x;
+  const right = safeW - (bp.x + bp.width);
+  const top = bp.y;
+  const bottom = safeH - (bp.y + bp.height);
+  const wRatio = bp.width / safeW;
+  const hRatio = bp.height / safeH;
+  const cx = bp.x + bp.width / 2;
+  const cy = bp.y + bp.height / 2;
+  const isHorizontalDivider = bp.height <= 3 && bp.width >= safeW * 0.4;
+  const isTinyIcon = bp.width <= 32 && bp.height <= 32 && bp.type !== 'text';
+
+  let horizontal: HorizontalConstraint = 'left';
+  if (bp.type === 'text' && bp.textAlign === 'center' && Math.abs(cx - safeW / 2) <= 4 && wRatio >= 0.45) {
+    horizontal = 'left-right';
+  } else if (isHorizontalDivider) {
+    horizontal = 'left-right';
+  } else if (!isTinyIcon && wRatio >= 0.55 && left <= safeW * 0.35 && right <= safeW * 0.35) {
+    horizontal = 'left-right';
+  } else if (!isTinyIcon && left <= 28 && right <= 28 && bp.width >= 36) {
+    horizontal = 'left-right';
+  } else {
+    // Detect horizontal multi-column / segmented peers spanning across the container
+    const minPeerW = Math.max(36, safeW * 0.14);
+    const peerBand = siblings.filter((s) => {
+      if (s.width < minPeerW) return false;
+      const yOverlap = Math.min(bp.y + bp.height, s.y + s.height) - Math.max(bp.y, s.y);
+      return yOverlap > 0;
+    });
+    const minPeerLeft = peerBand.reduce((m, s) => Math.min(m, s.x), Infinity);
+    const maxPeerRight = peerBand.reduce((m, s) => Math.max(m, s.x + s.width), -Infinity);
+    const distinctX = new Set(peerBand.map((s) => Math.round(s.x / 8))).size;
+
+    if (
+      !isTinyIcon &&
+      bp.width >= minPeerW &&
+      distinctX >= 2 &&
+      minPeerLeft <= 24 &&
+      maxPeerRight >= safeW - 24
+    ) {
+      horizontal = 'scale';
+    } else if (Math.abs(cx - safeW / 2) <= 3 && wRatio < 0.55) {
+      horizontal = 'center';
+    } else if (right <= 48 && left > right * 1.5) {
+      horizontal = 'right';
+    } else if (left > 36 && right > 36) {
+      horizontal = 'scale';
+    }
+  }
+
+  let vertical: VerticalConstraint = 'top';
+  if (isHorizontalDivider) {
+    vertical = top <= safeH / 2 ? 'top' : 'bottom';
+  } else if (!isTinyIcon && hRatio >= 0.65 && top <= 24 && bottom <= 24) {
+    vertical = 'top-bottom';
+  } else if (Math.abs(cy - safeH / 2) <= 3 && hRatio < 0.65 && safeH <= 84) {
+    vertical = 'center';
+  } else if (bottom <= 48 && top > bottom * 1.5 && safeH > 64) {
+    vertical = 'bottom';
+  } else if (!isTinyIcon && top > 40 && bottom > 40 && hRatio >= 0.2) {
+    vertical = 'top-bottom';
+  }
+
+  return { horizontal, vertical };
+}
+
+/**
  * Instantiate a pure JSON KitItemDefinition into real SceneNodes ready to insert into any Page.
  */
 export function instantiateKitItem(
@@ -197,7 +274,13 @@ export function instantiateKitItem(
 ): { rootId: string; nodes: SceneNode[] } {
   const collected: SceneNode[] = [];
 
-  const buildNode = (bp: KitNodeBlueprint, parentId: string | null, isRoot: boolean): string => {
+  const buildNode = (
+    bp: KitNodeBlueprint,
+    parentId: string | null,
+    parentBp: KitNodeBlueprint | null,
+    siblings: KitNodeBlueprint[],
+    isRoot: boolean
+  ): string => {
     const id = makeId();
     const childIds: string[] = [];
     const fills: FillStyle[] = bp.fills
@@ -216,6 +299,18 @@ export function instantiateKitItem(
           color: remapHex(s.color, colorMap),
         }))
       : [];
+
+    const parentIsConstraintBox = Boolean(
+      parentBp &&
+        (parentBp.type === 'frame' || parentBp.type === 'component' || parentBp.type === 'instance') &&
+        (!parentBp.autoLayout || parentBp.autoLayout.mode === 'none')
+    );
+
+    const constraints = bp.constraints
+      ? { ...bp.constraints }
+      : parentIsConstraintBox && parentBp
+        ? inferKitChildConstraints(bp, parentBp.width, parentBp.height, siblings)
+        : undefined;
 
     const node: SceneNode = {
       id,
@@ -256,17 +351,20 @@ export function instantiateKitItem(
       textAlign: bp.textAlign,
       textVerticalAlign: bp.textVerticalAlign,
       autoLayout: bp.autoLayout ? { ...bp.autoLayout } : undefined,
+      ...(constraints ? { constraints } : {}),
+      ...(bp.layoutSizingHorizontal ? { layoutSizingHorizontal: bp.layoutSizingHorizontal } : {}),
+      ...(bp.layoutSizingVertical ? { layoutSizingVertical: bp.layoutSizingVertical } : {}),
     };
     collected.push(node);
     if (bp.children && bp.children.length > 0) {
       for (const childBp of bp.children) {
-        childIds.push(buildNode(childBp, id, false));
+        childIds.push(buildNode(childBp, id, bp, bp.children, false));
       }
     }
     return id;
   };
 
-  const rootId = buildNode(item.root, null, true);
+  const rootId = buildNode(item.root, null, null, [], true);
   return { rootId, nodes: collected };
 }
 

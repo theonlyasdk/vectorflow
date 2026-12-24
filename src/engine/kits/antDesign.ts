@@ -491,6 +491,73 @@ export const ANT_DESIGN_KIT: KitDefinition = {
       ]
     ),
 
+    /* ============================= ACCORDION ============================== */
+    makeKitItem(
+      'ant-collapse',
+      'Collapse (Accordion)',
+      'Data',
+      340,
+      212,
+      {
+        rootName: 'AntD / Collapse',
+        r: 8,
+        fill: ANT_C.surface,
+        strokeColor: ANT_C.outline,
+        strokeWidth: 1,
+        clipContent: true,
+      },
+      [
+        { ...rectNode('H1 Bg', 0, 0, 340, 44, { fill: ANT_C.surfaceLow }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+        { ...chevronDownIcon('Chev 1', 16, 19, ANT_C.onSurface, 1.4, 9), constraints: { horizontal: 'left', vertical: 'top' } },
+        { ...t('H1', 'This is panel header 1', 34, 0, 290, 44, { size: 13, weight: 500 }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+        { ...hDivider('Div 1', 0, 44, 340, ANT_C.outline), constraints: { horizontal: 'left-right', vertical: 'top' } },
+        {
+          ...t('B1', 'A dog is a type of domesticated animal. Known\nfor its loyalty and faithfulness.', 16, 56, 308, 52, {
+            size: 13,
+            weight: 400,
+            lh: 1.45,
+            vAlign: 'top',
+          }),
+          constraints: { horizontal: 'left-right', vertical: 'top-bottom' },
+        },
+        { ...hDivider('Div 2', 0, 123, 340, ANT_C.outline), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...rectNode('H2 Bg', 0, 124, 340, 44, { fill: ANT_C.surfaceLow }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...chevronRightIcon('Chev 2', 18, 141, ANT_C.textSecondary, 1.4, 9), constraints: { horizontal: 'left', vertical: 'bottom' } },
+        { ...t('H2', 'This is panel header 2', 34, 124, 290, 44, { size: 13, weight: 400 }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...hDivider('Div 3', 0, 167, 340, ANT_C.outline), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...rectNode('H3 Bg', 0, 168, 340, 44, { fill: ANT_C.surfaceLow }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...chevronRightIcon('Chev 3', 18, 185, ANT_C.textSecondary, 1.4, 9), constraints: { horizontal: 'left', vertical: 'bottom' } },
+        { ...t('H3', 'This is panel header 3', 34, 168, 290, 44, { size: 13, weight: 400 }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+      ]
+    ),
+    makeKitItem(
+      'ant-collapse-ghost',
+      'Ghost Collapse',
+      'Data',
+      340,
+      152,
+      { rootName: 'AntD / Ghost Collapse', r: 6, fill: ANT_C.surface },
+      [
+        { ...chevronDownIcon('Chev 1', 12, 19, ANT_C.primary, 1.5, 9), constraints: { horizontal: 'left', vertical: 'top' } },
+        { ...t('H1', 'Build Pipeline Settings', 30, 0, 220, 42, { size: 13, weight: 600, color: ANT_C.primary }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+        { ...rectNode('Tag Bg', 274, 10, 54, 22, { fill: ANT_C.primarySoft, strokeColor: ANT_C.primaryBorder, strokeWidth: 1, r: 4 }), constraints: { horizontal: 'right', vertical: 'top' } },
+        { ...t('Tag Lbl', 'Active', 274, 10, 54, 22, { size: 11, weight: 400, color: ANT_C.primary, align: 'center' }), constraints: { horizontal: 'right', vertical: 'top' } },
+        {
+          ...t('B1', 'Artifacts are cached per commit hash for 14 days.', 30, 44, 296, 44, {
+            size: 13,
+            weight: 400,
+            color: ANT_C.textSecondary,
+            lh: 1.4,
+            vAlign: 'top',
+          }),
+          constraints: { horizontal: 'left-right', vertical: 'top-bottom' },
+        },
+        { ...hDivider('Div 1', 0, 105, 340, ANT_C.surfaceHigh), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...chevronRightIcon('Chev 2', 14, 125, ANT_C.textSecondary, 1.4, 9), constraints: { horizontal: 'left', vertical: 'bottom' } },
+        { ...t('H2', 'Environment Variables', 30, 108, 290, 42, { size: 13, weight: 500 }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+      ]
+    ),
+
     /* ============================ FOUNDATIONS ============================= */
     makeFoundationsItem({
       id: 'ant-foundations',

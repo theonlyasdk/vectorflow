@@ -10,6 +10,7 @@ import {
   stroke,
   txt,
 } from './types';
+import { chevronDownIcon, chevronUpIcon } from './helpers';
 
 /**
  * Material Design 2 (Baseline) color tokens.
@@ -770,6 +771,71 @@ export const MATERIAL_2_KIT: KitDefinition = {
             color: M2.primary,
             align: 'center',
           }),
+        ],
+      },
+    },
+
+    // ------------------------------------------------------------------------
+    // EXPANSION PANELS (ACCORDION)
+    // ------------------------------------------------------------------------
+    {
+      id: 'm2-expansion-panels',
+      name: 'Expansion Panels (Accordion)',
+      category: 'Lists',
+      width: 344,
+      height: 224,
+      root: {
+        type: 'component',
+        name: 'M2 / Expansion Panels',
+        x: 0,
+        y: 0,
+        width: 344,
+        height: 224,
+        cornerRadius: 4,
+        fills: solid(M2.surface),
+        strokes: stroke(M2.outline, 1),
+        shadow: shadowSm,
+        children: [
+          { ...txt('P1 Title', 'Personal data', 16, 0, 112, 48, { size: 14, weight: 500, color: M2.onSurface }), constraints: { horizontal: 'left', vertical: 'top' } },
+          { ...txt('P1 Summary', 'Type your name', 132, 0, 168, 48, { size: 13, weight: 400, color: M2.onSurfaceMuted }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+          { ...chevronUpIcon('Chev 1', 316, 21, M2.onSurfaceMedium, 1.6, 10), constraints: { horizontal: 'right', vertical: 'top' } },
+          { ...txt('P1 Body', 'First and last name shown on your public profile.', 16, 48, 312, 30, { size: 13, weight: 400, color: M2.onSurfaceMedium, vAlign: 'top' }), constraints: { horizontal: 'left-right', vertical: 'top-bottom' } },
+          { ...rectNode('Action Div', 0, 84, 344, 1, { fill: M2.outline }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+          { ...txt('Cancel', 'CANCEL', 214, 92, 58, 28, { size: 12, weight: 600, color: M2.onSurfaceMuted, align: 'center' }), constraints: { horizontal: 'right', vertical: 'bottom' } },
+          { ...txt('Save', 'SAVE', 280, 92, 48, 28, { size: 12, weight: 600, color: M2.primary, align: 'center' }), constraints: { horizontal: 'right', vertical: 'bottom' } },
+          { ...rectNode('Panel Div 1', 0, 127, 344, 1, { fill: M2.outline }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+          { ...txt('P2 Title', 'Users', 16, 128, 112, 48, { size: 14, weight: 500, color: M2.onSurface }), constraints: { horizontal: 'left', vertical: 'bottom' } },
+          { ...txt('P2 Summary', 'You are not an owner', 132, 128, 168, 48, { size: 13, weight: 400, color: M2.onSurfaceMuted }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+          { ...chevronDownIcon('Chev 2', 316, 149, M2.onSurfaceMedium, 1.6, 10), constraints: { horizontal: 'right', vertical: 'bottom' } },
+          { ...rectNode('Panel Div 2', 0, 175, 344, 1, { fill: M2.outline }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+          { ...txt('P3 Title', 'Advanced settings', 16, 176, 140, 48, { size: 14, weight: 500, color: M2.onSurface }), constraints: { horizontal: 'left', vertical: 'bottom' } },
+          { ...chevronDownIcon('Chev 3', 316, 197, M2.onSurfaceMedium, 1.6, 10), constraints: { horizontal: 'right', vertical: 'bottom' } },
+        ],
+      },
+    },
+    {
+      id: 'm2-expandable-panel',
+      name: 'Expandable Panel Row',
+      category: 'Lists',
+      width: 344,
+      height: 116,
+      root: {
+        type: 'component',
+        name: 'M2 / Expandable Panel',
+        x: 0,
+        y: 0,
+        width: 344,
+        height: 116,
+        cornerRadius: 4,
+        clipContent: true,
+        fills: solid(M2.surface),
+        strokes: stroke(M2.outline, 1),
+        shadow: shadowSm,
+        children: [
+          { ...rectNode('Header Tint', 0, 0, 344, 48, { fill: M2.primaryTint }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+          { ...txt('Title', 'Notifications & Alerts', 16, 0, 276, 48, { size: 14, weight: 500, color: M2.primary }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+          { ...chevronUpIcon('Chev Up', 316, 21, M2.primary, 1.7, 10), constraints: { horizontal: 'right', vertical: 'top' } },
+          { ...txt('Body', 'Receive push notifications for mentions,\nassigned reviews, and status changes.', 16, 58, 312, 44, { size: 13, weight: 400, color: M2.onSurfaceMedium, lh: 1.4, vAlign: 'top' }), constraints: { horizontal: 'left-right', vertical: 'top-bottom' } },
         ],
       },
     },

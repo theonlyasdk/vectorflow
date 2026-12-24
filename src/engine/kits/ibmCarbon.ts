@@ -4,6 +4,7 @@ import {
   chevronDownIcon,
   chevronLeftIcon,
   chevronRightIcon,
+  chevronUpIcon,
   closeXIcons,
   createTextHelper,
   hDivider,
@@ -477,6 +478,60 @@ export const IBM_CARBON_KIT: KitDefinition = {
         t('Cancel', 'Cancel', 16, 132, 138, 48, { size: 14, weight: 400, color: CARBON_C.onPrimary }),
         rectNode('Delete Bg', 170, 132, 170, 48, { fill: CARBON_C.error, r: 0 }),
         t('Delete', 'Delete', 186, 132, 138, 48, { size: 14, weight: 400, color: CARBON_C.onPrimary }),
+      ]
+    ),
+
+    /* ============================= ACCORDION ============================== */
+    makeKitItem(
+      'carbon-accordion',
+      'Accordion',
+      'Lists',
+      340,
+      204,
+      { rootName: 'Carbon / Accordion', r: 0, fill: CARBON_C.surface },
+      [
+        { ...hDivider('Top Rule', 0, 0, 340, CARBON_C.surfaceHigh), constraints: { horizontal: 'left-right', vertical: 'top' } },
+        { ...t('H1', 'Section 1 title', 16, 0, 276, 40, { size: 14, weight: 400 }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+        { ...chevronUpIcon('Chev 1', 314, 17, CARBON_C.onSurface, 1.5, 10), constraints: { horizontal: 'right', vertical: 'top' } },
+        {
+          ...t('B1', 'Lorem ipsum dolor sit amet, consectetur\nadipiscing elit, sed do eiusmod tempor.', 16, 42, 292, 46, {
+            size: 13,
+            weight: 400,
+            color: CARBON_C.textSecondary,
+            lh: 1.4,
+            vAlign: 'top',
+          }),
+          constraints: { horizontal: 'left-right', vertical: 'top-bottom' },
+        },
+        { ...hDivider('Rule 2', 0, 107, 340, CARBON_C.surfaceHigh), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...t('H2', 'Section 2 title', 16, 108, 276, 48, { size: 14, weight: 400 }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...chevronDownIcon('Chev 2', 314, 129, CARBON_C.onSurface, 1.5, 10), constraints: { horizontal: 'right', vertical: 'bottom' } },
+        { ...hDivider('Rule 3', 0, 155, 340, CARBON_C.surfaceHigh), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...t('H3', 'Section 3 title', 16, 156, 276, 48, { size: 14, weight: 400 }), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+        { ...chevronDownIcon('Chev 3', 314, 177, CARBON_C.onSurface, 1.5, 10), constraints: { horizontal: 'right', vertical: 'bottom' } },
+        { ...hDivider('Bottom Rule', 0, 203, 340, CARBON_C.surfaceHigh), constraints: { horizontal: 'left-right', vertical: 'bottom' } },
+      ]
+    ),
+    makeKitItem(
+      'carbon-expandable-tile',
+      'Expandable Tile',
+      'Cards',
+      320,
+      168,
+      {
+        rootName: 'Carbon / Expandable Tile',
+        r: 0,
+        fill: CARBON_C.surfaceLow,
+        strokeColor: CARBON_C.surfaceHigh,
+        strokeWidth: 1,
+      },
+      [
+        { ...t('Eyebrow', 'INFRASTRUCTURE', 16, 14, 240, 14, { size: 10, weight: 600, color: CARBON_C.textSecondary, ls: 0.6, vAlign: 'top' }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+        { ...t('Title', 'Cluster Auto-Scaling', 16, 32, 260, 22, { size: 16, weight: 400, vAlign: 'top' }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+        { ...t('Above Fold', 'Scales between 3 and 12 worker nodes.', 16, 58, 260, 18, { size: 12, weight: 400, color: CARBON_C.textSecondary, vAlign: 'top' }), constraints: { horizontal: 'left-right', vertical: 'top' } },
+        { ...hDivider('Fold Div', 16, 88, 288, CARBON_C.surfaceHigh), constraints: { horizontal: 'left-right', vertical: 'top' } },
+        { ...t('Below Fold', 'CPU threshold: 75% · Cooldown: 300s\nRegion: us-south · Multi-AZ enabled', 16, 98, 252, 42, { size: 12, weight: 400, color: CARBON_C.onSurface, lh: 1.4, vAlign: 'top' }), constraints: { horizontal: 'left-right', vertical: 'top-bottom' } },
+        { ...chevronUpIcon('Collapse Chev', 292, 144, CARBON_C.onSurface, 1.5, 10), constraints: { horizontal: 'right', vertical: 'bottom' } },
       ]
     ),
 

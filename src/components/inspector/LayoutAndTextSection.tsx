@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { DesignStore } from '../../engine/store';
-import { DEFAULT_AUTO_LAYOUT, LayoutConstraints, LayoutGrid, SceneNode, TextAutoResize, TextCase, TextDecoration, TextStyle } from '../../engine/types';
+import { resolveShapeTextColor } from '../../engine/renderer';
+import { DEFAULT_AUTO_LAYOUT, isTextCapableShape, LayoutConstraints, LayoutGrid, SceneNode, TextAutoResize, TextCase, TextDecoration, TextStyle } from '../../engine/types';
 import { AL_ALIGN_OPTIONS, FONT_FAMILIES, FONT_WEIGHTS } from '../../engine/editorConstants';
 import { NumberField } from '../NumberField';
 import { CustomSelect, SlidingSegmentedControl } from '../Controls';
@@ -481,10 +482,35 @@ export const LayoutAndTextSection: React.FC<LayoutAndTextProps> = ({
         </>
       )}
 
-      {/* Typography (Text only — with Text Styles + Horizontal & Vertical Alignment) */}
-      {primary && primary.type === 'text' && (
+      {/* Typography (Text & Shapes with Text — with Text Styles + Horizontal & Vertical Alignment + Shape Text Color) */}
+      {primary && (primary.type === 'text' || (isTextCapableShape(primary.type) && primary.text !== undefined)) && (() => {
+        const isShapeText = primary.type !== 'text';
+        const resolvedShapeTextColor = isShapeText ? resolveShapeTextColor(primary) : '#141518';
+        return (
         <>
           <div className="p-2.5 space-y-1.5">
+            {isShapeText && (
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[0.875rem] font-medium text-[var(--text-secondary)]">Shape Text</span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    title="Shape Text Color"
+                    onPointerDown={(e) => {
+                      if (e.button !== 0) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      openPop('textColor', e.currentTarget);
+                    }}
+                    style={{ backgroundColor: resolvedShapeTextColor }}
+                    className="w-6 h-6 rounded-[0.25em] border border-[var(--border-hairline)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+                  />
+                  <span className="font-mono-num text-[0.8333rem] text-[var(--text-secondary)]">
+                    {resolvedShapeTextColor.toUpperCase()}
+                  </span>
+                </div>
+              </div>
+            )}
             <div className="flex items-center gap-1">
               <CustomSelect
                 value={primary.textStyleId || ''}
@@ -547,8 +573,8 @@ export const LayoutAndTextSection: React.FC<LayoutAndTextProps> = ({
                 title="Font Size"
                 min={6}
                 max={400}
-                value={primary.fontSize || 16}
-                mixed={isMixedValue(selectedNodes, (n) => n.fontSize || 16)}
+                value={primary.fontSize || (isShapeText ? 14 : 16)}
+                mixed={isMixedValue(selectedNodes, (n) => n.fontSize || (n.type === 'text' ? 16 : 14))}
                 onChange={(v) => store.updateNodes(selIds, (n) => { n.fontSize = v; n.textStyleId = null; }, false)}
                 onCommit={(v) => store.updateNodes(selIds, (n) => { n.fontSize = v; n.textStyleId = null; }, true)}
               />
@@ -588,37 +614,39 @@ export const LayoutAndTextSection: React.FC<LayoutAndTextProps> = ({
               />
             </div>
 
-            {/* Text Resizing Mode (Auto Width / Auto Height / Fixed) */}
-            <SlidingSegmentedControl<TextAutoResize>
-              size="sm"
-              value={primary.textAutoResize || 'fixed'}
-              options={[
-                { value: 'auto-width', label: 'Auto W', title: 'Auto Width' },
-                { value: 'auto-height', label: 'Auto H', title: 'Auto Height' },
-                { value: 'fixed', label: 'Fixed', title: 'Fixed Size' },
-              ]}
-              onChange={(mode) =>
-                store.updateNodes(selIds, (n) => {
-                  n.textAutoResize = mode;
-                  if (mode === 'auto-width') {
-                    n.layoutSizingHorizontal = 'hug';
-                    n.layoutSizingVertical = 'hug';
-                  } else if (mode === 'auto-height') {
-                    n.layoutSizingHorizontal = 'fixed';
-                    n.layoutSizingVertical = 'hug';
-                  } else {
-                    n.layoutSizingHorizontal = 'fixed';
-                    n.layoutSizingVertical = 'fixed';
-                  }
-                })
-              }
-            />
+            {/* Text Resizing Mode (Auto Width / Auto Height / Fixed — Text nodes only) */}
+            {!isShapeText && (
+              <SlidingSegmentedControl<TextAutoResize>
+                size="sm"
+                value={primary.textAutoResize || 'fixed'}
+                options={[
+                  { value: 'auto-width', label: 'Auto W', title: 'Auto Width' },
+                  { value: 'auto-height', label: 'Auto H', title: 'Auto Height' },
+                  { value: 'fixed', label: 'Fixed', title: 'Fixed Size' },
+                ]}
+                onChange={(mode) =>
+                  store.updateNodes(selIds, (n) => {
+                    n.textAutoResize = mode;
+                    if (mode === 'auto-width') {
+                      n.layoutSizingHorizontal = 'hug';
+                      n.layoutSizingVertical = 'hug';
+                    } else if (mode === 'auto-height') {
+                      n.layoutSizingHorizontal = 'fixed';
+                      n.layoutSizingVertical = 'hug';
+                    } else {
+                      n.layoutSizingHorizontal = 'fixed';
+                      n.layoutSizingVertical = 'fixed';
+                    }
+                  })
+                }
+              />
+            )}
 
             {/* Horizontal (incl. Justify) + Vertical Text Alignment */}
             <div className="grid grid-cols-2 gap-1.5 pt-0.5">
               <SlidingSegmentedControl
                 size="sm"
-                value={primary.textAlign || 'left'}
+                value={primary.textAlign || (isShapeText ? 'center' : 'left')}
                 options={[
                   { value: 'left', label: <IconTextAlignLeft />, title: 'Align Left' },
                   { value: 'center', label: <IconTextAlignCenter />, title: 'Align Center' },
@@ -629,7 +657,7 @@ export const LayoutAndTextSection: React.FC<LayoutAndTextProps> = ({
               />
               <SlidingSegmentedControl
                 size="sm"
-                value={primary.textVerticalAlign || 'top'}
+                value={primary.textVerticalAlign || (isShapeText ? 'middle' : 'top')}
                 options={[
                   { value: 'top', label: <IconTextVAlignTop />, title: 'Vertical Align Top' },
                   { value: 'middle', label: <IconTextVAlignMiddle />, title: 'Vertical Align Middle' },
@@ -679,7 +707,8 @@ export const LayoutAndTextSection: React.FC<LayoutAndTextProps> = ({
           </div>
           <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
         </>
-      )}
+        );
+      })()}
 
     </>
   );

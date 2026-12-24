@@ -147,6 +147,30 @@ export function chevronDownIcon(
   );
 }
 
+export function chevronUpIcon(
+  name: string,
+  x: number,
+  y: number,
+  color: string,
+  strokeWidth = 1.5,
+  width = 10
+): KitNodeBlueprint {
+  const h = width * 0.5;
+  return pathNode(
+    name,
+    x,
+    y,
+    width,
+    h,
+    [
+      { x: 0, y: h },
+      { x: width / 2, y: 0 },
+      { x: width, y: h },
+    ],
+    { strokeColor: color, strokeWidth }
+  );
+}
+
 export function chevronRightIcon(
   name: string,
   x: number,

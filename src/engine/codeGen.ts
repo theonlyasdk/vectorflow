@@ -10,6 +10,7 @@ import {
 } from './types';
 import { getPolygonVertices, getStarVertices } from './math';
 import { hexToRgb } from './colorUtils';
+import { getShapeTextBox, resolveShapeTextColor } from './renderer/textRenderer';
 
 export type CodeExportFormat = 'tailwind' | 'css' | 'react';
 
@@ -340,6 +341,23 @@ function buildTailwindClasses(
     classes.push(`backdrop-blur-[${Math.round(node.backdropBlur)}px]`);
   }
 
+  const hasShapeText = (node.type === 'rect' || node.type === 'ellipse') && Boolean(node.text && node.text.length > 0);
+  if (hasShapeText) {
+    const box = getShapeTextBox(node);
+    const vAlign = node.textVerticalAlign || 'middle';
+    const hAlign = node.textAlign || 'center';
+    classes.push(
+      'flex',
+      'flex-col',
+      vAlign === 'middle' ? 'justify-center' : vAlign === 'bottom' ? 'justify-end' : 'justify-start',
+      hAlign === 'right' ? 'text-right' : hAlign === 'left' ? 'text-left' : 'text-center',
+      `px-[${box.x}px]`,
+      `py-[${box.y}px]`,
+      `text-[${Math.round(node.fontSize || 14)}px]`,
+      `text-[${resolveShapeTextColor(node)}]`
+    );
+  }
+
   return classes;
 }
 
@@ -381,6 +399,10 @@ function renderMarkupTree(
   const typeAttr = isButton ? ' type="button"' : '';
 
   if (!includeChildren || node.children.length === 0) {
+    if ((node.type === 'rect' || node.type === 'ellipse') && node.text && node.text.length > 0) {
+      const content = forJsx ? escapeJsxText(node.text) : escapeHtmlText(node.text);
+      return `${indent}<${tag}${typeAttr} ${classAttr}>${content}</${tag}>`;
+    }
     return `${indent}<${tag}${typeAttr} ${classAttr} />`;
   }
 
@@ -564,6 +586,9 @@ function buildCssOutput(
     if (node.type === 'text') {
       const tag = (node.fontSize || 16) >= 20 ? 'h2' : 'p';
       return `${indent}<${tag} class="${cls}">${escapeHtmlText(node.text || '')}</${tag}>`;
+    }
+    if ((node.type === 'rect' || node.type === 'ellipse') && node.text && node.text.length > 0) {
+      return `${indent}<div class="${cls}">${escapeHtmlText(node.text)}</div>`;
     }
     if (includeChildren && node.children.length > 0) {
       const inner = node.children
