@@ -396,6 +396,9 @@ export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
 
       // Standard 8-direction resize
       const ib = drag.initBounds;
+      const centerX = ib.x + ib.width / 2;
+      const centerY = ib.y + ib.height / 2;
+      const fromCenter = e.altKey;
       let newX = ib.x;
       let newY = ib.y;
       let newW = ib.width;
@@ -406,33 +409,66 @@ export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
       const resizeN = hType.includes('n');
       const resizeS = hType.includes('s');
 
-      if (resizeE) newW = Math.max(2, ib.width + dx);
-      if (resizeS) newH = Math.max(2, ib.height + dy);
-      if (resizeW) {
-        const clampedDx = Math.min(dx, ib.width - 2);
-        newX = ib.x + clampedDx;
-        newW = ib.width - clampedDx;
-      }
-      if (resizeN) {
-        const clampedDy = Math.min(dy, ib.height - 2);
-        newY = ib.y + clampedDy;
-        newH = ib.height - clampedDy;
+      if (fromCenter) {
+        if (resizeE) newW = Math.max(2, ib.width + 2 * dx);
+        else if (resizeW) newW = Math.max(2, ib.width - 2 * dx);
+        if (resizeS) newH = Math.max(2, ib.height + 2 * dy);
+        else if (resizeN) newH = Math.max(2, ib.height - 2 * dy);
+        newX = centerX - newW / 2;
+        newY = centerY - newH / 2;
+      } else {
+        if (resizeE) newW = Math.max(2, ib.width + dx);
+        if (resizeS) newH = Math.max(2, ib.height + dy);
+        if (resizeW) {
+          const clampedDx = Math.min(dx, ib.width - 2);
+          newX = ib.x + clampedDx;
+          newW = ib.width - clampedDx;
+        }
+        if (resizeN) {
+          const clampedDy = Math.min(dy, ib.height - 2);
+          newY = ib.y + clampedDy;
+          newH = ib.height - clampedDy;
+        }
       }
 
-      const anyAspectLocked = Array.from(drag.initNodes.keys()).some(
-        (id) => page.nodes[id]?.lockAspectRatio
-      );
-      const aspectLocked = (e.shiftKey || anyAspectLocked) && ib.width > 0 && ib.height > 0;
+      const anyAspectLocked = Array.from(drag.initNodes.keys()).some((id) => {
+        const node = page.nodes[id];
+        if (!node) return false;
+        if (node.lockAspectRatio !== undefined) return node.lockAspectRatio;
+        const isIconify =
+          node.type === 'image' &&
+          Boolean(node.imageSrc?.startsWith('data:image/svg+xml')) &&
+          /^[a-z0-9-]+:[a-z0-9-]+$/i.test(node.name);
+        return isIconify || node.name.startsWith('Icon · ');
+      });
+      const aspectLocked = !e.ctrlKey && (e.shiftKey || anyAspectLocked) && ib.width > 0 && ib.height > 0;
       const aspect = ib.width / Math.max(1, ib.height);
+      const isHorizontalEdgeOnly = (resizeW || resizeE) && !resizeN && !resizeS;
+      const isVerticalEdgeOnly = (resizeN || resizeS) && !resizeW && !resizeE;
       const applyAspectLock = (preferAxis: 'x' | 'y' | 'auto' = 'auto') => {
         if (!aspectLocked) return;
-        if (preferAxis === 'x' || (preferAxis === 'auto' && newW / newH <= aspect)) {
+        const axis =
+          preferAxis !== 'auto'
+            ? preferAxis
+            : isHorizontalEdgeOnly
+              ? 'x'
+              : isVerticalEdgeOnly
+                ? 'y'
+                : newW / newH <= aspect
+                  ? 'x'
+                  : 'y';
+        if (axis === 'x') {
           newH = Math.max(2, newW / aspect);
         } else {
           newW = Math.max(2, newH * aspect);
         }
-        if (resizeW) newX = ib.x + ib.width - newW;
-        if (resizeN) newY = ib.y + ib.height - newH;
+        if (fromCenter) {
+          newX = centerX - newW / 2;
+          newY = centerY - newH / 2;
+        } else {
+          if (resizeW) newX = ib.x + ib.width - newW;
+          if (resizeN) newY = ib.y + ib.height - newH;
+        }
       };
       applyAspectLock();
 
@@ -443,25 +479,39 @@ export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
           page,
           resizingIds,
           { x: newX, y: newY, width: newW, height: newH },
-          { left: resizeW, right: resizeE, top: resizeN, bottom: resizeS },
+          {
+            left: resizeW || (fromCenter && resizeE),
+            right: resizeE || (fromCenter && resizeW),
+            top: resizeN || (fromCenter && resizeS),
+            bottom: resizeS || (fromCenter && resizeN),
+          },
           cam.zoom,
           ctx.snapThresholdPx
         );
-        if (snap.dxLeft !== 0) {
-          const nextW = Math.max(2, newW - snap.dxLeft);
-          newX = newX + newW - nextW;
-          newW = nextW;
-        }
-        if (snap.dxRight !== 0) {
-          newW = Math.max(2, newW + snap.dxRight);
-        }
-        if (snap.dyTop !== 0) {
-          const nextH = Math.max(2, newH - snap.dyTop);
-          newY = newY + newH - nextH;
-          newH = nextH;
-        }
-        if (snap.dyBottom !== 0) {
-          newH = Math.max(2, newH + snap.dyBottom);
+        if (fromCenter) {
+          if (snap.dxLeft !== 0) newW = Math.max(2, newW - 2 * snap.dxLeft);
+          else if (snap.dxRight !== 0) newW = Math.max(2, newW + 2 * snap.dxRight);
+          if (snap.dyTop !== 0) newH = Math.max(2, newH - 2 * snap.dyTop);
+          else if (snap.dyBottom !== 0) newH = Math.max(2, newH + 2 * snap.dyBottom);
+          newX = centerX - newW / 2;
+          newY = centerY - newH / 2;
+        } else {
+          if (snap.dxLeft !== 0) {
+            const nextW = Math.max(2, newW - snap.dxLeft);
+            newX = newX + newW - nextW;
+            newW = nextW;
+          }
+          if (snap.dxRight !== 0) {
+            newW = Math.max(2, newW + snap.dxRight);
+          }
+          if (snap.dyTop !== 0) {
+            const nextH = Math.max(2, newH - snap.dyTop);
+            newY = newY + newH - nextH;
+            newH = nextH;
+          }
+          if (snap.dyBottom !== 0) {
+            newH = Math.max(2, newH + snap.dyBottom);
+          }
         }
         if (aspectLocked && (snap.dxLeft !== 0 || snap.dxRight !== 0 || snap.dyTop !== 0 || snap.dyBottom !== 0)) {
           const xDelta = Math.abs(snap.dxLeft || snap.dxRight);
@@ -476,7 +526,12 @@ export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
             page,
             resizingIds,
             { x: newX, y: newY, width: newW, height: newH },
-            { left: resizeW, right: resizeE, top: resizeN, bottom: resizeS },
+            {
+              left: resizeW || (fromCenter && resizeE),
+              right: resizeE || (fromCenter && resizeW),
+              top: resizeN || (fromCenter && resizeS),
+              bottom: resizeS || (fromCenter && resizeN),
+            },
             cam.zoom,
             0.5 * cam.zoom
           );
@@ -498,8 +553,13 @@ export function runPointerMove(ctx: CanvasPointerCtx, e: React.PointerEvent<HTML
           if (typeof onlyNode.maxWidth === 'number') newW = Math.min(onlyNode.maxWidth, newW);
           if (typeof onlyNode.minHeight === 'number') newH = Math.max(onlyNode.minHeight, newH);
           if (typeof onlyNode.maxHeight === 'number') newH = Math.min(onlyNode.maxHeight, newH);
-          if (resizeW && newW !== prevW) newX = ib.x + ib.width - newW;
-          if (resizeN && newH !== prevH) newY = ib.y + ib.height - newH;
+          if (fromCenter) {
+            newX = centerX - newW / 2;
+            newY = centerY - newH / 2;
+          } else {
+            if (resizeW && newW !== prevW) newX = ib.x + ib.width - newW;
+            if (resizeN && newH !== prevH) newY = ib.y + ib.height - newH;
+          }
         }
       }
 

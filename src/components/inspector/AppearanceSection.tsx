@@ -5,6 +5,7 @@ import { ColorStyle, DEFAULT_IMAGE_ADJUSTMENTS, FillStyle, Page, SceneNode } fro
 import { BLEND_MODES, STROKE_ALIGNS } from '../../engine/editorConstants';
 import { splitImageByGrid, splitImageByTransparency } from '../../engine/imageSplitter';
 import { NumberField } from '../NumberField';
+import { Slider } from '../ui';
 import { CustomSelect, InlineShadowEditor, SlidingSegmentedControl } from '../Controls';
 import {
   IconAlignBottom,
@@ -531,17 +532,17 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
         </>
       )}
 
-      {/* Non-destructive Image Adjustments */}
+      {/* Non-destructive Image Adjustments & Split/Slice */}
       {primary && primary.type === 'image' && (
         <>
-          <div className="p-2.5 space-y-2">
-            <div className="text-[0.9167rem] font-medium text-[var(--text-primary)]">Split &amp; Slice PNG</div>
+          <div className="p-2.5 space-y-1.5">
+            <div className="text-[0.875rem] font-medium text-[var(--text-secondary)]">Split &amp; Slice PNG</div>
             <button
               type="button"
               onClick={() => {
                 void splitImageByTransparency(primary, store);
               }}
-              className="w-full h-7 rounded-[0.4167em] flex items-center justify-center gap-1.5 bg-[var(--surface-hover)] hover:bg-[var(--accent-soft)] text-[var(--text-primary)] hover:text-[var(--accent)] border border-[var(--border-hairline)] text-[0.9167rem] font-medium transition-colors duration-100"
+              className="w-full h-7 px-2.5 rounded-[0.4167em] flex items-center justify-center gap-1.5 bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] border border-[var(--border-hairline)] text-[0.875rem] font-medium transition-colors duration-100"
               title="Detect separate non-transparent parts and split them into individual layers"
             >
               <span className="[text-box:trim-both_cap_alphabetic]">Auto-Split Parts (Transparency)</span>
@@ -552,7 +553,7 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
                 onClick={() => {
                   void splitImageByGrid(primary, store, 1, 2);
                 }}
-                className="h-6 rounded-[0.3333em] flex items-center justify-center bg-[var(--surface-hover)] hover:bg-[var(--accent-soft)] text-[var(--text-secondary)] hover:text-[var(--accent)] border border-[var(--border-hairline)] text-[0.8333rem] font-medium transition-colors duration-100"
+                className="h-7 px-2 rounded-[0.3333em] flex items-center justify-center bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-hairline)] text-[0.8333rem] font-medium transition-colors duration-100"
               >
                 <span className="[text-box:trim-both_cap_alphabetic]">Split 1×2 (H)</span>
               </button>
@@ -561,7 +562,7 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
                 onClick={() => {
                   void splitImageByGrid(primary, store, 2, 1);
                 }}
-                className="h-6 rounded-[0.3333em] flex items-center justify-center bg-[var(--surface-hover)] hover:bg-[var(--accent-soft)] text-[var(--text-secondary)] hover:text-[var(--accent)] border border-[var(--border-hairline)] text-[0.8333rem] font-medium transition-colors duration-100"
+                className="h-7 px-2 rounded-[0.3333em] flex items-center justify-center bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-hairline)] text-[0.8333rem] font-medium transition-colors duration-100"
               >
                 <span className="[text-box:trim-both_cap_alphabetic]">Split 2×1 (V)</span>
               </button>
@@ -570,7 +571,7 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
                 onClick={() => {
                   void splitImageByGrid(primary, store, 2, 2);
                 }}
-                className="h-6 rounded-[0.3333em] flex items-center justify-center bg-[var(--surface-hover)] hover:bg-[var(--accent-soft)] text-[var(--text-secondary)] hover:text-[var(--accent)] border border-[var(--border-hairline)] text-[0.8333rem] font-medium transition-colors duration-100"
+                className="h-7 px-2 rounded-[0.3333em] flex items-center justify-center bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-hairline)] text-[0.8333rem] font-medium transition-colors duration-100"
               >
                 <span className="[text-box:trim-both_cap_alphabetic]">Grid 2×2</span>
               </button>
@@ -579,7 +580,7 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
                 onClick={() => {
                   void splitImageByGrid(primary, store, 3, 3);
                 }}
-                className="h-6 rounded-[0.3333em] flex items-center justify-center bg-[var(--surface-hover)] hover:bg-[var(--accent-soft)] text-[var(--text-secondary)] hover:text-[var(--accent)] border border-[var(--border-hairline)] text-[0.8333rem] font-medium transition-colors duration-100"
+                className="h-7 px-2 rounded-[0.3333em] flex items-center justify-center bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-hairline)] text-[0.8333rem] font-medium transition-colors duration-100"
               >
                 <span className="[text-box:trim-both_cap_alphabetic]">Grid 3×3</span>
               </button>
@@ -587,49 +588,57 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({
           </div>
           <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
           <div className="p-2.5 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[0.875rem] font-medium text-[var(--text-secondary)]">Adjustments</span>
+              <button
+                type="button"
+                onClick={() =>
+                  store.updateNodes(selIds, (n) => {
+                    n.adjustments = { ...DEFAULT_IMAGE_ADJUSTMENTS };
+                  })
+                }
+                className="h-6 px-2 rounded-[0.3333em] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] border border-[var(--border-hairline)] text-[0.7917rem] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-100"
+              >
+                <span className="[text-box:trim-both_cap_alphabetic]">Reset</span>
+              </button>
+            </div>
             {(['brightness', 'contrast', 'saturation', 'hue', 'blur'] as const).map((key) => {
               const adj = primary.adjustments || DEFAULT_IMAGE_ADJUSTMENTS;
               const min = key === 'blur' ? 0 : key === 'hue' ? -180 : -100;
               const max = key === 'blur' ? 30 : key === 'hue' ? 180 : 100;
               return (
-                <div key={key} className="flex items-center gap-2">
-                  <span className="w-16 text-[0.9167rem] text-[var(--text-secondary)] capitalize">{key}</span>
-                  <input
-                    type="range"
-                    min={min}
-                    max={max}
-                    value={adj[key]}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      store.updateNodes(
-                        selIds,
-                        (n) => {
-                          n.adjustments = { ...(n.adjustments || DEFAULT_IMAGE_ADJUSTMENTS), [key]: val };
-                        },
-                        false
-                      );
-                    }}
-                    onPointerUp={() => store.commitBatch()}
+                <div key={key} className="flex items-center gap-2.5">
+                  <span className="w-[4.75rem] shrink-0 text-[0.875rem] text-[var(--text-secondary)] capitalize truncate">
+                    {key}
+                  </span>
+                  <div
+                    className="flex-1 min-w-0"
                     onPointerDown={() => store.beginBatch()}
-                    className="flex-1 accent-[var(--accent)]"
-                  />
-                  <span className="w-7 text-right font-mono-num text-[0.8333rem] text-[var(--text-muted)]">
+                  >
+                    <Slider
+                      compact
+                      ariaLabel={key}
+                      min={min}
+                      max={max}
+                      value={adj[key]}
+                      onChange={(val) => {
+                        store.updateNodes(
+                          selIds,
+                          (n) => {
+                            n.adjustments = { ...(n.adjustments || DEFAULT_IMAGE_ADJUSTMENTS), [key]: val };
+                          },
+                          false
+                        );
+                      }}
+                      onCommit={() => store.commitBatch()}
+                    />
+                  </div>
+                  <span className="w-8 shrink-0 text-right font-mono-num text-[0.8333rem] text-[var(--text-muted)]">
                     {adj[key]}
                   </span>
                 </div>
               );
             })}
-            <button
-              type="button"
-              onClick={() =>
-                store.updateNodes(selIds, (n) => {
-                  n.adjustments = { ...DEFAULT_IMAGE_ADJUSTMENTS };
-                })
-              }
-              className="w-full h-7 rounded-[0.3333em] flex items-center justify-center text-[0.9167rem] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)]"
-            >
-              <span className="[text-box:trim-both_cap_alphabetic]">Reset Adjustments</span>
-            </button>
           </div>
           <hr className="border-0 border-t border-[var(--border-hairline)] m-0" />
         </>

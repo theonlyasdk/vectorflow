@@ -850,6 +850,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
 
       {showRulers && (
         <CanvasRulers
+          store={store}
           width={viewportRef.current.width || 800}
           height={viewportRef.current.height || 600}
           camera={page.camera}
@@ -898,10 +899,11 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
 
       {showMinimap && (
         <CanvasMinimap
-          page={page}
+          store={store}
           viewportWidth={viewportRef.current.width || 800}
           viewportHeight={viewportRef.current.height || 600}
           accentColor={accentColor || (isDark ? '#2979FF' : '#0B63F6')}
+          showRulers={showRulers}
           onPanToWorld={(wx, wy) => {
             const cam = store.getActivePage().camera;
             const vw = viewportRef.current.width || 800;

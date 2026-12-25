@@ -1,7 +1,9 @@
 import React, { useEffect, useRef } from 'react';
+import { DesignStore } from '../../engine/store';
 import { Camera } from '../../engine/types';
 
 interface CanvasRulersProps {
+  store: DesignStore;
   width: number;
   height: number;
   camera: Camera;
@@ -21,6 +23,7 @@ function pickTickStep(zoom: number): number {
 
 /** Synchronized top and left canvas rulers supporting drag-out persistent guide creation. */
 export const CanvasRulers: React.FC<CanvasRulersProps> = ({
+  store,
   width,
   height,
   camera,
@@ -33,97 +36,111 @@ export const CanvasRulers: React.FC<CanvasRulersProps> = ({
   const vCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    const dpr = window.devicePixelRatio || 1;
-    const step = pickTickStep(camera.zoom);
-    const minor = step / 5;
-    const bg = isDark ? '#1A1C21' : '#F4F5F7';
-    const border = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
-    const tickCol = isDark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.25)';
-    const textCol = isDark ? '#8E94A4' : '#646A78';
+    const drawRulers = () => {
+      const liveCam = store.getActivePage().camera;
+      const dpr = window.devicePixelRatio || 1;
+      const step = pickTickStep(liveCam.zoom);
+      const minor = step / 5;
+      const bg = isDark ? '#1A1C21' : '#F4F5F7';
+      const border = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
+      const tickCol = isDark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.25)';
+      const textCol = isDark ? '#8E94A4' : '#646A78';
 
-    // Top Horizontal Ruler
-    const hc = hCanvasRef.current;
-    const hW = Math.max(1, width - RULER_SIZE);
-    if (hc) {
-      hc.width = Math.round(hW * dpr);
-      hc.height = Math.round(RULER_SIZE * dpr);
-      const ctx = hc.getContext('2d');
-      if (ctx) {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, hW, RULER_SIZE);
-        ctx.fillStyle = border;
-        ctx.fillRect(0, RULER_SIZE - 1, hW, 1);
+      // Top Horizontal Ruler
+      const hc = hCanvasRef.current;
+      const hW = Math.max(1, width - RULER_SIZE);
+      if (hc) {
+        const targetW = Math.round(hW * dpr);
+        const targetH = Math.round(RULER_SIZE * dpr);
+        if (hc.width !== targetW || hc.height !== targetH) {
+          hc.width = targetW;
+          hc.height = targetH;
+        }
+        const ctx = hc.getContext('2d');
+        if (ctx) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, hW, RULER_SIZE);
+          ctx.fillStyle = border;
+          ctx.fillRect(0, RULER_SIZE - 1, hW, 1);
 
-        const worldStart = (RULER_SIZE - camera.x) / camera.zoom;
-        const worldEnd = (width - camera.x) / camera.zoom;
-        const firstTick = Math.floor(worldStart / minor) * minor;
+          const worldStart = (RULER_SIZE - liveCam.x) / liveCam.zoom;
+          const worldEnd = (width - liveCam.x) / liveCam.zoom;
+          const firstTick = Math.floor(worldStart / minor) * minor;
 
-        ctx.strokeStyle = tickCol;
-        ctx.fillStyle = textCol;
-        ctx.font = '500 9px "JetBrains Mono", ui-monospace, monospace';
-        ctx.textBaseline = 'top';
-        ctx.lineWidth = 1;
+          ctx.strokeStyle = tickCol;
+          ctx.fillStyle = textCol;
+          ctx.font = '500 9px "JetBrains Mono", ui-monospace, monospace';
+          ctx.textBaseline = 'top';
+          ctx.lineWidth = 1;
 
-        for (let w = firstTick; w <= worldEnd; w += minor) {
-          const sx = Math.round(w * camera.zoom + camera.x - RULER_SIZE) + 0.5;
-          if (sx < 0 || sx > hW) continue;
-          const isMajor = Math.abs(Math.round(w / step) * step - w) < 0.001;
-          ctx.beginPath();
-          ctx.moveTo(sx, isMajor ? 2 : 11);
-          ctx.lineTo(sx, RULER_SIZE - 1);
-          ctx.stroke();
-          if (isMajor) {
-            ctx.fillText(String(Math.round(w)), sx + 3, 2);
+          for (let w = firstTick; w <= worldEnd; w += minor) {
+            const sx = Math.round(w * liveCam.zoom + liveCam.x - RULER_SIZE) + 0.5;
+            if (sx < 0 || sx > hW) continue;
+            const isMajor = Math.abs(Math.round(w / step) * step - w) < 0.001;
+            ctx.beginPath();
+            ctx.moveTo(sx, isMajor ? 2 : 11);
+            ctx.lineTo(sx, RULER_SIZE - 1);
+            ctx.stroke();
+            if (isMajor) {
+              ctx.fillText(String(Math.round(w)), sx + 3, 2);
+            }
           }
         }
       }
-    }
 
-    // Left Vertical Ruler
-    const vc = vCanvasRef.current;
-    const vH = Math.max(1, height - RULER_SIZE);
-    if (vc) {
-      vc.width = Math.round(RULER_SIZE * dpr);
-      vc.height = Math.round(vH * dpr);
-      const ctx = vc.getContext('2d');
-      if (ctx) {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, RULER_SIZE, vH);
-        ctx.fillStyle = border;
-        ctx.fillRect(RULER_SIZE - 1, 0, 1, vH);
+      // Left Vertical Ruler
+      const vc = vCanvasRef.current;
+      const vH = Math.max(1, height - RULER_SIZE);
+      if (vc) {
+        const targetW = Math.round(RULER_SIZE * dpr);
+        const targetH = Math.round(vH * dpr);
+        if (vc.width !== targetW || vc.height !== targetH) {
+          vc.width = targetW;
+          vc.height = targetH;
+        }
+        const ctx = vc.getContext('2d');
+        if (ctx) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, RULER_SIZE, vH);
+          ctx.fillStyle = border;
+          ctx.fillRect(RULER_SIZE - 1, 0, 1, vH);
 
-        const worldStart = (RULER_SIZE - camera.y) / camera.zoom;
-        const worldEnd = (height - camera.y) / camera.zoom;
-        const firstTick = Math.floor(worldStart / minor) * minor;
+          const worldStart = (RULER_SIZE - liveCam.y) / liveCam.zoom;
+          const worldEnd = (height - liveCam.y) / liveCam.zoom;
+          const firstTick = Math.floor(worldStart / minor) * minor;
 
-        ctx.strokeStyle = tickCol;
-        ctx.fillStyle = textCol;
-        ctx.font = '500 9px "JetBrains Mono", ui-monospace, monospace';
-        ctx.lineWidth = 1;
+          ctx.strokeStyle = tickCol;
+          ctx.fillStyle = textCol;
+          ctx.font = '500 9px "JetBrains Mono", ui-monospace, monospace';
+          ctx.lineWidth = 1;
 
-        for (let w = firstTick; w <= worldEnd; w += minor) {
-          const sy = Math.round(w * camera.zoom + camera.y - RULER_SIZE) + 0.5;
-          if (sy < 0 || sy > vH) continue;
-          const isMajor = Math.abs(Math.round(w / step) * step - w) < 0.001;
-          ctx.beginPath();
-          ctx.moveTo(isMajor ? 2 : 11, sy);
-          ctx.lineTo(RULER_SIZE - 1, sy);
-          ctx.stroke();
-          if (isMajor) {
-            ctx.save();
-            ctx.translate(2, sy + 3);
-            ctx.rotate(-Math.PI / 2);
-            ctx.textAlign = 'right';
-            ctx.textBaseline = 'top';
-            ctx.fillText(String(Math.round(w)), 0, 0);
-            ctx.restore();
+          for (let w = firstTick; w <= worldEnd; w += minor) {
+            const sy = Math.round(w * liveCam.zoom + liveCam.y - RULER_SIZE) + 0.5;
+            if (sy < 0 || sy > vH) continue;
+            const isMajor = Math.abs(Math.round(w / step) * step - w) < 0.001;
+            ctx.beginPath();
+            ctx.moveTo(isMajor ? 2 : 11, sy);
+            ctx.lineTo(RULER_SIZE - 1, sy);
+            ctx.stroke();
+            if (isMajor) {
+              ctx.save();
+              ctx.translate(2, sy + 3);
+              ctx.rotate(-Math.PI / 2);
+              ctx.textAlign = 'right';
+              ctx.textBaseline = 'top';
+              ctx.fillText(String(Math.round(w)), 0, 0);
+              ctx.restore();
+            }
           }
         }
       }
-    }
-  }, [width, height, camera.x, camera.y, camera.zoom, isDark]);
+    };
+
+    drawRulers();
+    return store.subscribeRender(drawRulers);
+  }, [store, width, height, camera.x, camera.y, camera.zoom, isDark]);
 
   return (
     <>

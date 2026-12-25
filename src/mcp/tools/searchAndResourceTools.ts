@@ -617,7 +617,7 @@ export function registerSearchAndResourceTools(server: McpServer, bridge: Vector
           y,
           size,
           size,
-          { ...parsed.frame, width: size, height: size, clipContent: false },
+          { ...parsed.frame, width: size, height: size, clipContent: false, lockAspectRatio: true },
           parentId ?? null
         );
         const childIds: string[] = [];

@@ -201,7 +201,8 @@ export function placeImageDataUrl(
   name: string,
   store: DesignStore,
   worldX: number,
-  worldY: number
+  worldY: number,
+  options?: { lockAspectRatio?: boolean }
 ): void {
   const img = new Image();
   img.onload = () => {
@@ -217,6 +218,7 @@ export function placeImageDataUrl(
       naturalWidth: nw,
       naturalHeight: nh,
       fills: [],
+      ...(options?.lockAspectRatio ? { lockAspectRatio: true } : {}),
     });
     store.setSelection([id]);
   };

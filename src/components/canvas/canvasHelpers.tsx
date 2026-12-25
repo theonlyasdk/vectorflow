@@ -309,7 +309,7 @@ export function handleCanvasDrop(
         void fetchIconifySvg(payload.icon, payload.size, payload.color)
           .then((svg) => {
             const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-            placeImageDataUrl(dataUrl, payload.icon, store, worldPt.x, worldPt.y);
+            placeImageDataUrl(dataUrl, payload.icon, store, worldPt.x, worldPt.y, { lockAspectRatio: true });
           })
           .catch((err) => {
             onImportError?.(err instanceof Error ? err.message : 'Failed to load Iconify icon.');

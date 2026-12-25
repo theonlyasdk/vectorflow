@@ -235,6 +235,11 @@ export default function App() {
     return store.subscribe(() => setVersion((v) => v + 1));
   }, [store]);
 
+  const documentName = store.state.doc.name.trim();
+  useEffect(() => {
+    document.title = `${documentName || 'Untitled'} - VectorFlow`;
+  }, [documentName]);
+
   const updateShortcuts = useCallback((next: ShortcutBinding[]) => {
     setShortcuts(next);
     saveShortcuts(next);
@@ -623,7 +628,7 @@ export default function App() {
             void fetchIconifySvg(icon, size, color)
               .then((svg) => {
                 const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-                placeImageDataUrl(dataUrl, icon, store, wx, wy);
+                placeImageDataUrl(dataUrl, icon, store, wx, wy, { lockAspectRatio: true });
               })
               .catch((err) => {
                 showError(err instanceof Error ? err.message : 'Failed to load Iconify icon.');
